@@ -34,3 +34,17 @@ class OwlV2(Detector):
             outputs, threshold=self.score_threshold, target_sizes=[(side, side)])[0]
         return [Detection(tuple(np.asarray(b.cpu(), dtype=float)), float(s), prompt)
                 for b, s in zip(result['boxes'], result['scores'])]
+
+    def detect_by_example(self, image_rgb, example_rgb, label=''):
+        # One-shot detection: the query image's embedding replaces the text embedding. Its
+        # similarity scores are on another scale than the text scores, hence its own threshold
+        inputs = self._processor(images=image_rgb, query_images=example_rgb,
+                                 return_tensors='pt').to(self.device)
+        with self._torch.inference_mode():
+            outputs = self._model.image_guided_detection(**inputs)
+        side = max(image_rgb.shape[:2])
+        result = self._processor.post_process_image_guided_detection(
+            outputs, threshold=float(self.options.get('example_threshold', 0.9)),
+            nms_threshold=0.3, target_sizes=[(side, side)])[0]
+        return [Detection(tuple(np.asarray(b.cpu(), dtype=float)), float(s), label)
+                for b, s in zip(result['boxes'], result['scores'])]

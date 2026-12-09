@@ -38,3 +38,12 @@ class Detector(ABC):
     @abstractmethod
     def detect(self, image_rgb: np.ndarray, prompt: str) -> list:
         """Return Detection objects above score_threshold, any order."""
+
+    def detect_by_example(self, image_rgb: np.ndarray, example_rgb: np.ndarray,
+                          label: str = '') -> list:
+        """Find the object shown in `example_rgb` (a crop) instead of a text prompt.
+
+        Optional: only models that accept an image as query implement it (offline comparison
+        text vs. example image in vs_evaluation.bench_detectors; the closed loop uses text).
+        """
+        raise NotImplementedError(f'{type(self).__name__} takes text prompts only')

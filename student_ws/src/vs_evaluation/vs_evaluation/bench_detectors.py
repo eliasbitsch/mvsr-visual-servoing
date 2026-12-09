@@ -4,6 +4,10 @@ Ground truth boxes come from projecting the object geometry (targets.yaml poses,
 K saved by run_eval), so every object in a frame is a test case, not only the servo target.
     $VS_PYTHON -m vs_evaluation.bench_detectors --campaign /root/vs_data/eval/final
 Writes <campaign>/bench/results.csv (one row per query) and prints a summary.
+
+Text vs. example image: detectors marked 'example' also get each visible object as a crop of its
+reference frame (top view at the goal pose, nominal block) instead of a text prompt, level
+'example'. The reference frames themselves are not queried that way (the crop comes from them).
 """
 import argparse
 import csv
@@ -28,15 +32,30 @@ PROMPTS = {
     'yellow_ball': {'category': 'ball', 'attribute': 'yellow ball', 'synonym': 'yellow sphere',
                     'description': 'the round object that can roll'},
 }
+# The two marker boards of the lab world, named in words outside everyday object classes
+PROMPTS.update({
+    'aruco': {'rare': 'black and white square marker'},
+    'feature': {'rare': 'textured poster'},
+})
 # Not in the scene: any detection is a false positive
 NEGATIVES = ['purple bottle', 'black phone']
-# Radius for round objects; the box uses its footprint
+# Not in the scene either, but colour and noun each match a different object that is: a detector
+# that matches the words one by one finds the red can for "blue can"
+TRAPS = ['blue can', 'red box', 'green ball', 'yellow cup']
+# Radius for round objects; box and boards use their footprint
 SHAPES = {'red_can': ('cylinder', 0.033), 'green_cup': ('cylinder', 0.04),
-          'yellow_ball': ('sphere', 0.035), 'blue_box': ('box', None)}
+          'yellow_ball': ('sphere', 0.035), 'blue_box': ('box', None),
+          'aruco': ('box', None), 'feature': ('box', None)}
+# Levels without the object in the image: scored only by false positives
+ABSENT_LEVELS = ('negative', 'trap')
+EXAMPLE_TARGETS = ('red_can', 'blue_box', 'green_cup', 'yellow_ball')
+# Context around the object in the example crop, as a fraction of its box size
+EXAMPLE_MARGIN = 0.15
 CONDITIONS = {'main_dino_sam2': 'nominal', 'rob_occl40': 'occlusion 40%',
               'rob_light30': 'light 30%', 'rob_light150': 'light 150%'}
 DETECTORS = {
-    'grounding_dino': {}, 'owlv2': {}, 'yolo_world': {}, 'florence2': {}, 'sam3': {},
+    'grounding_dino': {}, 'owlv2': {'example': True}, 'yolo_world': {}, 'florence2': {},
+    'sam3': {},
     'grounding_dino_base': {'name': 'grounding_dino', 'model_id': 'IDEA-Research/grounding-dino-base'},
     'yoloe': {},
     # ~8 s per call (it repeats its boxes up to the token limit): same subset as Opus
@@ -49,9 +68,16 @@ DETECTORS = {
     'gemma4_e2b_nothink': {'name': 'vlm', 'model': 'gemma4:e2b', 'think': 0, 'conditions': 2},
     # Each call is a CLI round trip on the subscription: a small, fixed subset
     'opus55': {'name': 'vlm', 'model': 'claude-opus-5-5', 'url': 'http://localhost:11436/v1',
-               'conditions': 1, 'starts': ['S1', 'S4', 'S8']},
+               'conditions': 1, 'starts': ['S1', 'S4', 'S8'], 'example': True},
     'gpt6_astra': {'name': 'vlm', 'model': 'gpt-6-astra', 'url': 'http://localhost:11436/v1',
                    'conditions': 1, 'starts': ['S1', 'S4', 'S8']},
+    'astra62': {'name': 'vlm', 'model': 'gpt-6.2-astra', 'url': 'http://localhost:11436/v1',
+                'conditions': 1, 'starts': ['S1', 'S4', 'S8'], 'example': True},
+    # Local VLMs through llama.cpp on the host (scripts/gguf_vlm_server.py), thinking off
+    'qwen4_35b': {'name': 'vlm', 'model': 'qwen4-35b-a3b', 'url': 'http://localhost:8012/v1',
+                  'think': 0, 'conditions': 2, 'example': True},
+    'gemma4_e4b_gguf': {'name': 'vlm', 'model': 'gemma-4-e4b', 'url': 'http://localhost:8012/v1',
+                        'think': 0, 'conditions': 2, 'example': True},
 }
 FIELDS = ['detector', 'condition', 'image', 'object', 'level', 'prompt', 'visible_frac',
           'n_dets', 'iou', 'correct', 'false_positive', 'latency_s']
@@ -133,12 +159,36 @@ def load_frames(campaign, targets_cfg, smoke):
     return frames
 
 
-def queries(frame):
+def load_examples(campaign, targets_cfg, block='main_dino_sam2'):
+    """Object crops from the reference frames of the nominal block: the example images."""
+    examples = {}
+    for name in EXAMPLE_TARGETS:
+        png = os.path.join(campaign, block, 'images', f'{name}_reference.png')
+        if not os.path.exists(png):
+            continue
+        view = json.load(open(png[:-4] + '.json'))
+        img = cv2.cvtColor(cv2.imread(png), cv2.COLOR_BGR2RGB)
+        h, w = img.shape[:2]
+        box, _ = gt_box(view, object_points(targets_cfg[name], name), w, h)
+        if box is None:
+            continue
+        mx, my = EXAMPLE_MARGIN * (box[2] - box[0]), EXAMPLE_MARGIN * (box[3] - box[1])
+        x0, y0 = int(max(box[0] - mx, 0)), int(max(box[1] - my, 0))
+        x1, y1 = int(min(box[2] + mx, w)), int(min(box[3] + my, h))
+        examples[name] = img[y0:y1, x0:x1].copy()
+    return examples
+
+
+def queries(frame, examples=None):
     for name, (box, frac) in frame['objects'].items():
         for level, prompt in PROMPTS[name].items():
             yield name, level, prompt, box, frac
+        if examples and name in examples and not frame['image'].endswith('_reference'):
+            yield name, 'example', f'example image of the {PROMPTS[name]["attribute"]}', box, frac
     for prompt in NEGATIVES:
         yield '', 'negative', prompt, None, 0.0
+    for prompt in TRAPS:
+        yield '', 'trap', prompt, None, 0.0
 
 
 def unload_ollama(url='http://localhost:11434'):
@@ -182,6 +232,7 @@ def main():
         path = os.path.join(get_package_share_directory('vs_sim'), 'config', 'targets.yaml')
     targets_cfg = yaml.safe_load(open(path))['targets']
     frames = load_frames(args.campaign, targets_cfg, args.smoke)
+    examples = load_examples(args.campaign, targets_cfg)
     out_dir = os.path.join(args.campaign, 'bench')
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, 'results.csv')
@@ -237,18 +288,22 @@ def main():
 
             # Same prompt back to back: models that encode the text once per prompt change
             # (YOLO-World) are timed as in the closed loop, where the prompt is fixed
+            own_examples = examples if spec.get('example') else None
             jobs = sorted(((q[2], i, frame, q) for i, frame in enumerate(subset)
-                           for q in queries(frame)), key=lambda j: (j[0], j[1]))
+                           for q in queries(frame, own_examples)), key=lambda j: (j[0], j[1]))
             for _, _, frame, (name, level, prompt, box, frac) in jobs:
                 t0 = time.monotonic()
                 try:
-                    dets = det.detect(frame['rgb'], prompt)
+                    if level == 'example':
+                        dets = det.detect_by_example(frame['rgb'], examples[name], name)
+                    else:
+                        dets = det.detect(frame['rgb'], prompt)
                 except Exception as exc:
                     print(f'{key} {frame["image"]} "{prompt}": {exc}', flush=True)
                     dets = []
                 latency = time.monotonic() - t0
                 rows.append(result(key, frame, name, level, prompt, box, frac, dets, latency))
-                if verifier:
+                if verifier and level != 'example':  # the verifier compares with text
                     t1 = time.monotonic()
                     kept = verifier.filter(frame['rgb'], prompt, list(dets))
                     vrows.append(result(vkey, frame, name, level, prompt, box, frac, kept,
@@ -258,11 +313,18 @@ def main():
                     continue
                 writer.writerows(rs)
                 fh.flush()
-                pos = [r for r in rs if r['level'] != 'negative']
+                pos = [r for r in rs if r['level'] not in ABSENT_LEVELS + ('example',)]
+                ex = [r for r in rs if r['level'] == 'example']
                 neg = [r for r in rs if r['level'] == 'negative']
-                print(f'{k}: {len(rs)} queries, correct {np.mean([r["correct"] for r in pos]):.2f}, '
-                      f'FP on negatives {np.mean([r["false_positive"] for r in neg]):.2f}, '
-                      f'median latency {np.median([r["latency_s"] for r in rs]):.3f} s', flush=True)
+                trap = [r for r in rs if r['level'] == 'trap']
+                parts = [f'correct by text {np.mean([r["correct"] for r in pos]):.2f}',
+                         f'FP on negatives {np.mean([r["false_positive"] for r in neg]):.2f}',
+                         f'FP on traps {np.mean([r["false_positive"] for r in trap]):.2f}']
+                if ex:
+                    by_example = np.mean([r['correct'] for r in ex])
+                    parts.append(f'correct by example image {by_example:.2f}')
+                parts.append(f'median latency {np.median([r["latency_s"] for r in rs]):.3f} s')
+                print(f'{k}: {len(rs)} queries, ' + ', '.join(parts), flush=True)
             del det
             gc.collect()
             torch.cuda.empty_cache()

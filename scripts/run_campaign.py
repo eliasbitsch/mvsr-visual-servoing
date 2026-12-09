@@ -30,6 +30,11 @@ ROS_ENV = ('source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash &&
 # laptop's RTX 3080 Ti (illegal memory access), so not the compose service
 OLLAMA_URL = 'http://localhost:11434'
 CLI_VLM_URL = 'http://localhost:11436'
+# Local GGUF VLMs (Qwen 4, Gemma 4) through llama.cpp on the host: scripts/gguf_vlm_server.py
+GGUF_VLM_URL = 'http://localhost:8012'
+GGUF_MODELS = ('qwen4-35b-a3b', 'gemma-4-e4b')
+# bench_detectors keys of those models -> served model
+BENCH_GGUF = {'qwen4_35b': 'qwen4-35b-a3b', 'gemma4_e4b_gguf': 'gemma-4-e4b'}
 MIN_FREE_GB = 3.0
 RESUME_FREE_GB = 8.0
 # Laptop GPU: after hours at the limit it throttles, and later blocks would get slower
@@ -123,7 +128,7 @@ class Fm:
                         for k, v in launch.items() if not k.startswith('vlm_'))
         env = []
         if launch.get('vlm_model'):
-            url = CLI_VLM_URL if launch['vlm_model'].startswith(('claude', 'gpt')) else OLLAMA_URL
+            url = vlm_url(launch['vlm_model'])
             env = ['-e', f'VS_VLM_URL={url}/v1', '-e', f'VS_VLM_MODEL={launch["vlm_model"]}']
             if 'vlm_think' in launch:  # vlm_think: false = thinking models answer directly
                 env += ['-e', f'VS_VLM_THINK={int(bool(launch["vlm_think"]))}']
@@ -167,8 +172,31 @@ def unload_host_ollama():
         log(f'unloaded {name} from the host Ollama')
 
 
+def vlm_url(model):
+    if model.startswith(('claude', 'gpt')):
+        return CLI_VLM_URL
+    return GGUF_VLM_URL if model in GGUF_MODELS else OLLAMA_URL
+
+
+def served_gguf_model():
+    try:
+        with urllib.request.urlopen(f'{GGUF_VLM_URL}/v1/models', timeout=3) as r:
+            return json.load(r)['data'][0]['id']
+    except Exception:
+        return None
+
+
+def stop_gguf_server():
+    if served_gguf_model():
+        sh(['taskkill.exe', '/F', '/IM', 'llama-server.exe'])
+        wait_for(lambda: served_gguf_model() is None, 30, 'llama-server to stop')
+        log('stopped the llama-server on the host')
+
+
 def ensure_vlm_server(model):
     """Start only what the block needs; everything else stays off (VRAM, quota)."""
+    if model not in GGUF_MODELS:
+        stop_gguf_server()
     if model and model.startswith(('claude', 'gpt')):
         if not http_ok(f'{CLI_VLM_URL}/v1/models'):
             log('starting the CLI VLM shim on the host')
@@ -178,7 +206,20 @@ def ensure_vlm_server(model):
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
             wait_for(lambda: http_ok(f'{CLI_VLM_URL}/v1/models'), 60, 'CLI VLM shim')
-    if model and not model.startswith(('claude', 'gpt')):
+        unload_host_ollama()
+    elif model in GGUF_MODELS:
+        unload_host_ollama()  # the GGUF model needs nearly all of the 16 GB
+        if served_gguf_model() != model:
+            stop_gguf_server()
+            log(f'starting llama-server with {model}')
+            win_path = sh(['wslpath', '-w', str(REPO / 'scripts' / 'gguf_vlm_server.py')]
+                          ).stdout.strip()
+            subprocess.Popen(['python.exe', win_path, model],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            # Loading 13 GB of weights into VRAM takes up to a minute or two
+            wait_for(lambda: served_gguf_model() == model, 300, f'llama-server with {model}')
+    elif model:
         # Briefly gone while the driver resets the GPU after a fault
         wait_for(lambda: http_ok(f'{OLLAMA_URL}/api/tags'), 180, f'Ollama at {OLLAMA_URL}')
         if model != 'ollama':
@@ -413,16 +454,25 @@ def main():
         if spec.get('bench') and post:
             log('offline detector benchmark')
             fm.stop()
-            ensure_vlm_server('claude')
-            ensure_vlm_server('ollama')
-            bench = sh(['docker', 'compose', 'run', '--rm', '-e', f'VS_VLM_URL={OLLAMA_URL}/v1',
-                        'fm', 'bash', '-lc',
-                        f'cd /ws/student && colcon build --symlink-install >/dev/null && '
-                        f'{ROS_ENV} && $VS_PYTHON -m vs_evaluation.bench_detectors '
-                        f'--campaign /root/vs_data/eval/{name}' + (' --smoke' if args.smoke else '')],
-                       capture=False)
-            if bench.returncode != 0:
-                failed.append('bench')
+            # One call per server setup: the host shims for the cloud models, then one llama-server
+            # model at a time (it holds only one); finished detectors are skipped by bench_detectors
+            detectors = spec.get('bench_detectors') or []
+            groups = [('claude', [d for d in detectors if d not in BENCH_GGUF])]
+            groups += [(BENCH_GGUF[d], [d]) for d in detectors if d in BENCH_GGUF]
+            for server, keys in groups:
+                if not keys and detectors:
+                    continue
+                ensure_vlm_server(server)
+                bench = sh(['docker', 'compose', 'run', '--rm', '-e', f'VS_VLM_URL={OLLAMA_URL}/v1',
+                            'fm', 'bash', '-lc',
+                            f'cd /ws/student && colcon build --symlink-install >/dev/null && '
+                            f'{ROS_ENV} && $VS_PYTHON -m vs_evaluation.bench_detectors '
+                            f'--campaign /root/vs_data/eval/{name}'
+                            + (f' --detectors {" ".join(keys)}' if keys else '')
+                            + (' --smoke' if args.smoke else '')],
+                           capture=False)
+                if bench.returncode != 0:
+                    failed.append(f'bench {" ".join(keys)}')
         if spec.get('notebook') and post:
             log('executing the notebook')
             nb = sh(['docker', 'compose', 'run', '--rm', '-v', f'{REPO}:/repo', '-w', '/repo/notebooks',

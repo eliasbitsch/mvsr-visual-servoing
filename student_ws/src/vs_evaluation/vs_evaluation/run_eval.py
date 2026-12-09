@@ -48,6 +48,25 @@ TARGETS = {
     'yellow_ball': ('yellow ball', 'round'),
 }
 
+# --prompt-set hard: the same world, harder language. (target, prompt, level). 'description'
+# names the target without its noun or colour; 'trap' combines a colour and a noun that both occur
+# in the scene, but never together, so the right answer is to find nothing and not to move.
+# Relations ("next to the cup") are left out: in this layout ball and can are almost equally
+# close to the cup, so the right answer would not be unique.
+HARD_PROMPTS = [
+    ('red_can', 'the tallest object', 'description'),
+    ('blue_box', 'the flat rectangular object', 'description'),
+    ('green_cup', 'the drinking vessel', 'description'),
+    ('yellow_ball', 'the object that can roll', 'description'),
+    ('blue_box', 'blue can', 'trap'),
+    ('red_can', 'red box', 'trap'),
+    ('green_cup', 'green ball', 'trap'),
+    ('yellow_ball', 'yellow cup', 'trap'),
+]
+# A run that converged this far from the reference pose servoed onto another object: the
+# nearest neighbours in the scene stand 11 cm apart
+WRONG_OBJECT_DIST = 0.05
+
 # The two lights of vs_world.sdf. light_config replaces the whole light, so every field is restated;
 # without intensity Gazebo uses 0, which switches the light off.
 LIGHTS = {
@@ -76,7 +95,8 @@ SUMMARY_FIELDS = ['target', 'start', 'detector', 'tracker', 'detector_period', '
                   'occlusion', 'occlusion_after', 'light', 'success', 'converged', 'conv_time_s', 'outcome',
                   'final_pos_err_m', 'final_rot_err_deg', 'final_rot_err_raw_deg',
                   'final_feature_err', 'detector_calls', 'lost_stop_time_s', 'drift_after_loss_m',
-                  'conv_time_sim_s', 'real_time_factor', 'stop_reason', 'detector_model']
+                  'conv_time_sim_s', 'real_time_factor', 'stop_reason', 'detector_model',
+                  'prompt', 'level']
 
 
 def _rotvec_to_matrix(r):
@@ -455,6 +475,9 @@ def main():
     ap.add_argument('--ibvs-param', nargs='+', default=[], metavar='NAME=VALUE',
                     help='other numeric ibvs_node parameters for this evaluation, e.g. '
                          'latency_compensation=0.1; restored afterwards like --gain')
+    ap.add_argument('--prompt-set', choices=['standard', 'hard'], default='standard',
+                    help="'hard': descriptions and trap prompts (HARD_PROMPTS) instead of the "
+                         "colour + noun prompt; the reference is still taken with the standard one")
     ap.add_argument('--label', default='run', help='name part of the output folder')
     ap.add_argument('--resume', help='output folder of an interrupted run: append, skip done runs')
     ap.add_argument('--out', default='/root/vs_data/eval')
@@ -472,7 +495,9 @@ def main():
             # Inside the with: for an empty file (an attempt stopped before its first run)
             # DictReader reads the header only on this access, which failed on the closed file
             fieldnames = reader.fieldnames
-        done = {(r['target'], int(r['start'])) for r in old_rows}
+        # Rows of an older run_eval have no prompt column: they used the standard prompt
+        done = {(r['target'], int(r['start']), r.get('prompt') or TARGETS[r['target']][0])
+                for r in old_rows}
         if fieldnames and fieldnames != SUMMARY_FIELDS:
             # Started with an older run_eval (fewer columns): rewrite under the current header,
             # the new columns stay empty for the old rows, instead of appending misaligned rows
@@ -529,17 +554,25 @@ def main():
             summary = csv.DictWriter(fh, SUMMARY_FIELDS)
             if fh.tell() == 0:  # also after an attempt that crashed before its first run
                 summary.writeheader()
-            for target in args.targets:
-                todo = [s for s in args.starts if (target, s) not in done]
+            if args.prompt_set == 'hard':
+                cases = [c for c in HARD_PROMPTS if c[0] in args.targets]
+            else:
+                cases = [(t, TARGETS[t][0], 'attribute') for t in args.targets]
+            for target, run_prompt, level in cases:
+                todo = [s for s in args.starts if (target, s, run_prompt) not in done]
                 if not todo:
                     continue
                 prompt, symmetry = TARGETS[target]
+                # File names: the standard prompt keeps the old <target>_S<n>
+                tag = target if level == 'attribute' else f'{target}_{run_prompt.replace(" ", "-")}'
                 target_cfg = mover.cfg['targets'][target]
                 rec.call('stop')
                 rec.check_sim_clock()
                 mover.go_to(target, start=None)
                 # Prompt only after the move: detecting in the old view picked another object
-                # (green cup -> yellow ball) and the tracker kept it all the way
+                # (green cup -> yellow ball) and the tracker kept it all the way.
+                # The reference (desired features) always comes from the standard prompt: it
+                # defines the goal pose, the harder prompt is only the test during the run
                 configure_perception(prompt)
                 rec.save_view(os.path.join(out, 'images'), f'{target}_reference', target)
                 if (not rec.wait_target(prompt, 30.0)
@@ -549,7 +582,8 @@ def main():
                     for start in todo:
                         summary.writerow({'target': target, 'start': start, **fixed,
                                           'success': 0, 'converged': 0,
-                                          'outcome': 'no reference'})
+                                          'outcome': 'no reference', 'prompt': run_prompt,
+                                          'level': level})
                     fh.flush()
                     continue
                 if args.occlusion > 0 and args.occlusion_after is None:
@@ -559,23 +593,33 @@ def main():
                 for start in todo:
                     rec.check_sim_clock()
                     mover.go_to(target, start=start)
-                    configure_perception(prompt)
-                    rec.save_view(os.path.join(out, 'images'), f'{target}_S{start}', target)
-                    row = {'target': target, 'start': start, **fixed}
-                    if not rec.wait_target(prompt, 40.0):
-                        row.update(success=0, converged=0, outcome='not detected')
+                    configure_perception(run_prompt)
+                    rec.save_view(os.path.join(out, 'images'), f'{tag}_S{start}', target)
+                    row = {'target': target, 'start': start, **fixed, 'prompt': run_prompt,
+                           'level': level}
+                    if not rec.wait_target(run_prompt, 40.0):
+                        # For a trap this is the right answer: nothing found, the arm stays
+                        row.update(success=int(level == 'trap'), converged=0,
+                                   outcome='correctly ignored' if level == 'trap'
+                                   else 'not detected')
                         rows = []
                     else:
                         result, rows = run_one(rec, symmetry, args, target_cfg)
                         row.update(result)
+                        if level == 'trap':
+                            # Something was detected for an object that does not exist, and the
+                            # arm servoed towards it: a failure wherever it ended up
+                            row.update(success=0, outcome=f'false detection, {row["outcome"]}')
+                        elif row.get('converged') and row['final_pos_err_m'] > WRONG_OBJECT_DIST:
+                            row['outcome'] = 'wrong object'
                     summary.writerow(row)
                     fh.flush()
-                    with open(os.path.join(out, 'runs', f'{target}_S{start}.csv'), 'w',
+                    with open(os.path.join(out, 'runs', f'{tag}_S{start}.csv'), 'w',
                               newline='') as rf:
                         w = csv.writer(rf)
                         w.writerow(SERIES_FIELDS)
                         w.writerows(rows)
-                    print(f'{target} S{start}: {row.get("outcome")} success={row["success"]} '
+                    print(f'{tag} S{start}: {row.get("outcome")} success={row["success"]} '
                           f'pos={row.get("final_pos_err_m", "")} '
                           f'rot={row.get("final_rot_err_deg", "")} t={row.get("conv_time_s", "")} '
                           f'stop={row.get("lost_stop_time_s", "")}', flush=True)

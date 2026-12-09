@@ -36,6 +36,18 @@ FORMATS = {
     'glm': (None, (0, 1, 2, 3),
             'Locate every {prompt} in the image and give the bounding box of each one.'),
 }
+# Example image instead of a text prompt: the crop comes first, the boxes refer to the second image
+EXAMPLE_TASK = ('The first image shows one object. Find that same object in the second image. ')
+EXAMPLE_OUTPUT = {
+    'qwen': 'Output JSON for the second image: [{"bbox_2d": [x1, y1, x2, y2], "label": "object"}]. '
+            'Output [] if the object is not in the second image.',
+    'gemma': 'Output a JSON list with "box_2d" ([ymin, xmin, ymax, xmax], normalised to 0-1000 '
+             'of the second image) and "label".',
+    'claude': 'Output JSON: [{"bbox_2d": [x1, y1, x2, y2], "label": "object"}] with a tight box, '
+              'coordinates normalised to 0-1000 of the second image\'s width and height '
+              '(0,0 = top left). Output [] if the object is not in the second image.',
+    'glm': 'Give the bounding box of that object in the second image.',
+}
 _NUMBER = r'-?\d+(?:\.\d+)?'
 _QUAD = re.compile(r'\[?\s*\(?\s*' + r'\s*,\s*'.join([f'({_NUMBER})'] * 4))
 
@@ -100,35 +112,47 @@ class Vlm(Detector):
         if self.model not in names:
             raise RuntimeError(f'{self.model} not served at {self.url}, have: {names}')
 
-    def detect(self, image_rgb, prompt):
-        _, order, template = FORMATS[self.format]
-        sent = image_rgb
+    def _image_part(self, image_rgb):
         scale = self.max_side / max(image_rgb.shape[:2]) if self.max_side else 1.0
         if scale < 1.0:
-            sent = cv2.resize(image_rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-        _, jpg = cv2.imencode('.jpg', sent[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 90])
-        image_url = 'data:image/jpeg;base64,' + base64.b64encode(jpg.tobytes()).decode()
+            image_rgb = cv2.resize(image_rgb, None, fx=scale, fy=scale,
+                                   interpolation=cv2.INTER_AREA)
+        _, jpg = cv2.imencode('.jpg', image_rgb[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 90])
+        url = 'data:image/jpeg;base64,' + base64.b64encode(jpg.tobytes()).decode()
+        return {'type': 'image_url', 'image_url': {'url': url}}
+
+    def detect(self, image_rgb, prompt):
+        # Image first: with the text first Gemma 4 answered [] or nothing at all
+        text = FORMATS[self.format][2].format(prompt=prompt)
+        return self._ask([self._image_part(image_rgb)], text, image_rgb.shape, prompt)
+
+    def detect_by_example(self, image_rgb, example_rgb, label=''):
+        text = EXAMPLE_TASK + EXAMPLE_OUTPUT[self.format]
+        parts = [self._image_part(example_rgb), self._image_part(image_rgb)]
+        return self._ask(parts, text, image_rgb.shape, label)
+
+    def _ask(self, image_parts, text, shape, label):
+        order = FORMATS[self.format][1]
         body = {
             'model': self.model,
             'temperature': 0,
             # GLM reasons before answering and needs room for that
             'max_tokens': int(self.options.get('max_tokens', 2048 if self.format == 'glm' else 512)),
-            # Image first: with the text first Gemma 4 answered [] or nothing at all
-            'messages': [{'role': 'user', 'content': [
-                {'type': 'image_url', 'image_url': {'url': image_url}},
-                {'type': 'text', 'text': template.format(prompt=prompt)},
-            ]}],
+            'messages': [{'role': 'user', 'content': [*image_parts,
+                                                      {'type': 'text', 'text': text}]}],
         }
         if self.no_think:
             body['reasoning_effort'] = 'none'  # Ollama's OpenAI API: thinking off
-        text = _get_json(f'{self.url}/chat/completions', body,
-                         self.timeout)['choices'][0]['message']['content']
+            # llama.cpp's server: the chat template's own switch (Qwen 4, Gemma 4)
+            body['chat_template_kwargs'] = {'enable_thinking': False}
+        answer = _get_json(f'{self.url}/chat/completions', body,
+                           self.timeout)['choices'][0]['message']['content']
 
-        h, w = image_rgb.shape[:2]
+        h, w = shape[:2]
         dets = []
-        for raw, label in _extract_boxes(text, self.format):
+        for raw, answer_label in _extract_boxes(answer, self.format):
             x0, y0, x1, y1 = (raw[i] for i in order)
             box = (x0 / 1000 * w, y0 / 1000 * h, x1 / 1000 * w, y1 / 1000 * h)
             if box[2] > box[0] and box[3] > box[1]:
-                dets.append(Detection(box, 1.0, label or prompt))
+                dets.append(Detection(box, 1.0, answer_label or label))
         return dets

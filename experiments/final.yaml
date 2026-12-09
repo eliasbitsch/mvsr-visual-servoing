@@ -81,6 +81,35 @@ blocks:
   det_gpt6_astra:
     launch: {detector: vlm, vlm_model: gpt-6-astra}
     eval: {timeout: 90}
+  # Model comparison of the final presentation (09.12.): Grounding DINO (main pipeline above,
+  # base below), Qwen 4 and Gemma 4 locally through llama.cpp, Opus 5.5 and GPT-6.2 Astra as
+  # cloud VLMs; every model seeds the same SAM 2 tracker
+  det_qwen4_35b:
+    launch: {detector: vlm, vlm_model: qwen4-35b-a3b, vlm_think: false}
+  det_gemma4_e4b_gguf:
+    launch: {detector: vlm, vlm_model: gemma-4-e4b, vlm_think: false}
+  det_astra62:
+    launch: {detector: vlm, vlm_model: gpt-6.2-astra}
+    eval: {timeout: 90}
+  # Same world, harder language (run_eval --prompt-set hard): descriptions without the object's
+  # name and trap prompts ("blue can") that must not move the arm; three start poses per case
+  hard_dino:
+    eval: {prompt_set: hard, starts: [1, 4, 7]}
+  hard_dino_base:
+    launch: {detector: grounding_dino, detector_model: IDEA-Research/grounding-dino-base}
+    eval: {prompt_set: hard, starts: [1, 4, 7]}
+  hard_qwen4_35b:
+    launch: {detector: vlm, vlm_model: qwen4-35b-a3b, vlm_think: false}
+    eval: {prompt_set: hard, starts: [1, 4, 7]}
+  hard_gemma4_e4b_gguf:
+    launch: {detector: vlm, vlm_model: gemma-4-e4b, vlm_think: false}
+    eval: {prompt_set: hard, starts: [1, 4, 7]}
+  hard_opus55:
+    launch: {detector: vlm, vlm_model: claude-opus-5-5}
+    eval: {prompt_set: hard, starts: [1, 4, 7], timeout: 90}
+  hard_astra62:
+    launch: {detector: vlm, vlm_model: gpt-6.2-astra}
+    eval: {prompt_set: hard, starts: [1, 4, 7], timeout: 90}
   # Added 17.11.: same family, larger model; real-time detector with its own masks
   det_dino_base:
     launch: {detector: grounding_dino, detector_model: IDEA-Research/grounding-dino-base}
@@ -92,16 +121,21 @@ blocks:
 # importance; finished blocks are skipped, so the chunks can be spread over several sessions.
 # 'post' (benchmark + notebook) needs the images of 'core' and should come last.
 chunks:
-  core: [main_dino_sam2, main_dino_csrt, rob_occl20, rob_occl40, rob_occl20_mid, rob_occl40_mid,
+  core: [main_dino_sam2, hard_dino, main_dino_csrt, rob_occl20, rob_occl40, rob_occl20_mid, rob_occl40_mid,
          rob_light30, rob_light150, lost]
   latency: [lat_p02, lat_p1, lat_p5, lat_p5_d1, lat_notracker]
-  local: [det_dino_base, det_owlv2, det_yolo_world, det_yoloe, det_florence2, det_sam3,
-          det_locate_anything, det_qwen3vl_8b, det_gemma4_e4b, det_qwen3vl_4b, det_gemma4_e2b,
-          det_gemma4_e2b_nothink, det_dino_siglip]
+  compare: [det_dino_base, hard_dino_base, det_qwen4_35b, hard_qwen4_35b, det_gemma4_e4b_gguf,
+            hard_gemma4_e4b_gguf, det_opus55, hard_opus55, det_astra62, hard_astra62]
   # Same launch config as main_dino_sam2 (lambda = 0.6, the reference of the gain study)
   gain: [gain_0p3, gain_1p0, gain_1p5, gain_2p5, gainlc_1p0, gainlc_1p5, gainlc_2p5]
-  cloud: [det_opus55, det_gpt6_astra]
+  # Earlier candidates, not part of the final comparison
+  extra: [det_owlv2, det_yolo_world, det_yoloe, det_florence2, det_sam3, det_locate_anything,
+          det_qwen3vl_8b, det_gemma4_e4b, det_qwen3vl_4b, det_gemma4_e2b, det_gemma4_e2b_nothink,
+          det_dino_siglip, det_gpt6_astra]
 
-# After the closed-loop blocks
+# After the closed-loop blocks: offline prompt comparison on the recorded images
 bench: true
+# 'example': OWLv2, the VLMs also by example image (text vs. image); OWLv2 only for that
+bench_detectors: [grounding_dino, grounding_dino_base, owlv2, qwen4_35b, gemma4_e4b_gguf, opus55,
+                  astra62]
 notebook: notebooks/evaluation.ipynb
