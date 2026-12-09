@@ -86,8 +86,10 @@ blocks:
   # cloud VLMs; every model seeds the same SAM 2 tracker
   det_qwen4_35b:
     launch: {detector: vlm, vlm_model: qwen4-35b-a3b, vlm_think: false}
+  # Gemma 4 with thinking on: slower, but it reasons about absent and described objects
   det_gemma4_e4b_gguf:
-    launch: {detector: vlm, vlm_model: gemma-4-e4b, vlm_think: false}
+    launch: {detector: vlm, vlm_model: gemma-4-e4b, vlm_think: true}
+    eval: {timeout: 90}
   det_astra62:
     launch: {detector: vlm, vlm_model: gpt-6.2-astra}
     eval: {timeout: 90}
@@ -102,8 +104,8 @@ blocks:
     launch: {detector: vlm, vlm_model: qwen4-35b-a3b, vlm_think: false}
     eval: {prompt_set: hard, starts: [1, 4, 7]}
   hard_gemma4_e4b_gguf:
-    launch: {detector: vlm, vlm_model: gemma-4-e4b, vlm_think: false}
-    eval: {prompt_set: hard, starts: [1, 4, 7]}
+    launch: {detector: vlm, vlm_model: gemma-4-e4b, vlm_think: true}
+    eval: {prompt_set: hard, starts: [1, 4, 7], timeout: 90}
   hard_opus55:
     launch: {detector: vlm, vlm_model: claude-opus-5-5}
     eval: {prompt_set: hard, starts: [1, 4, 7], timeout: 90}

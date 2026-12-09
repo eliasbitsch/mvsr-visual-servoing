@@ -1,2 +1,4 @@
 numpy>=2,<2.3
 opencv-contrib-python-headless==4.12.0.88
+# Version of the 17.11. smoke campaign (no CUDA faults in 5 h); 8.4.231 is untested here
+ultralytics==8.4.210

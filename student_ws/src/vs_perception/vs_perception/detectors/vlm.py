@@ -107,6 +107,8 @@ class Vlm(Detector):
         # think=0 asks the server to skip that, which bounds the answer time; unset = default
         think = str(self.options.get('think', os.environ.get('VS_VLM_THINK', ''))).lower()
         self.no_think = think in ('0', 'false', 'off', 'no')
+        # think=1 switches it on explicitly (Gemma 4's llama.cpp template defaults to off)
+        self.think = think in ('1', 'true', 'on', 'yes')
         # Fail early with a clear message instead of on the first frame
         names = [m['id'] for m in _get_json(f'{self.url}/models')['data']]
         if self.model not in names:
@@ -136,8 +138,9 @@ class Vlm(Detector):
         body = {
             'model': self.model,
             'temperature': 0,
-            # GLM reasons before answering and needs room for that
-            'max_tokens': int(self.options.get('max_tokens', 2048 if self.format == 'glm' else 512)),
+            # GLM and models with thinking on reason before answering and need room for that
+            'max_tokens': int(self.options.get(
+                'max_tokens', 2048 if self.format == 'glm' or self.think else 512)),
             'messages': [{'role': 'user', 'content': [*image_parts,
                                                       {'type': 'text', 'text': text}]}],
         }
@@ -145,6 +148,8 @@ class Vlm(Detector):
             body['reasoning_effort'] = 'none'  # Ollama's OpenAI API: thinking off
             # llama.cpp's server: the chat template's own switch (Qwen 4, Gemma 4)
             body['chat_template_kwargs'] = {'enable_thinking': False}
+        elif self.think:
+            body['chat_template_kwargs'] = {'enable_thinking': True}
         answer = _get_json(f'{self.url}/chat/completions', body,
                            self.timeout)['choices'][0]['message']['content']
 

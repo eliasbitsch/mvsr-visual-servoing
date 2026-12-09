@@ -99,16 +99,29 @@ def container_running(name):
     return out.stdout.strip() == 'true'
 
 
-def start_sim():
-    log('starting sim (vs-lab)')
-    sh(['docker', 'rm', '-f', 'vs-lab'])
-    sh(['docker', 'compose', 'run', '-d', '--name', 'vs-lab', 'sim', 'bash', '-lc',
-        'ros2 launch vs_sim vs_sim.launch.py target:=red_can gazebo_gui:=false '
-        'image_view:=false camera_rate:=15 > /tmp/launch.log 2>&1'], check=True)
-    wait_for(lambda: sh(['docker', 'exec', 'vs-lab', 'grep', '-q',
-                         'Configured and activated joint_state_broadcaster',
-                         '/tmp/launch.log']).returncode == 0, 180, 'sim controllers')
-    time.sleep(5)
+def start_sim(attempts=3):
+    # A controller spawner can give up while the controller manager is still busy (seen on the
+    # first start of a fresh installation, which builds Gazebo's caches): start the sim again
+    for attempt in range(1, attempts + 1):
+        log(f'starting sim (vs-lab), attempt {attempt}')
+        sh(['docker', 'rm', '-f', 'vs-lab'])
+        sh(['docker', 'compose', 'run', '-d', '--name', 'vs-lab', 'sim', 'bash', '-lc',
+            'ros2 launch vs_sim vs_sim.launch.py target:=red_can gazebo_gui:=false '
+            'image_view:=false camera_rate:=15 > /tmp/launch.log 2>&1'], check=True)
+
+        def controllers():
+            launch_log = sh(['docker', 'exec', 'vs-lab', 'cat', '/tmp/launch.log']).stdout
+            if 'Configured and activated joint_state_broadcaster' in launch_log:
+                return 'ok'
+            return 'died' if 'process has died' in launch_log else None
+        try:
+            if wait_for(controllers, 180, 'sim controllers') == 'ok':
+                time.sleep(5)
+                return
+            log('a controller spawner died')
+        except RuntimeError as exc:
+            log(str(exc))
+    raise RuntimeError(f'sim controllers did not come up in {attempts} attempts')
 
 
 class Fm:
@@ -399,6 +412,8 @@ def main():
     ap.add_argument('--chunk', help="a named group of blocks from the config's 'chunks' "
                                     "('post' = only benchmark + notebook)")
     ap.add_argument('--smoke', action='store_true', help='one short run per block')
+    ap.add_argument('--quick', action='store_true',
+                    help='trend run: start poses 1, 4, 7 instead of 1-8 (lost: start 1 only)')
     ap.add_argument('--keep-running', action='store_true', help='leave the containers up')
     args = ap.parse_args()
 
@@ -407,6 +422,8 @@ def main():
     name = args.name or Path(args.config).stem
     if args.smoke:
         name += '_smoke'
+    elif args.quick:
+        name += '_quick'
     out = REPO / 'data' / 'eval' / name
     out.mkdir(parents=True, exist_ok=True)
     LOG = out / 'campaign.log'
@@ -420,10 +437,13 @@ def main():
     elif args.blocks:
         blocks = {k: v for k, v in blocks.items() if k in args.blocks}
     # Benchmark and notebook only for the whole campaign or the explicit 'post' chunk
-    post = args.chunk == 'post' or not (args.blocks or args.chunk)
+    post = args.chunk == 'post' or args.quick or not (args.blocks or args.chunk)
     if args.smoke:
         for cfg in blocks.values():
             cfg['eval'].update(targets=['red_can'], starts=[1], timeout=40)
+    elif args.quick:
+        for cfg in blocks.values():
+            cfg['eval']['starts'] = [1] if 'lose_target_after' in cfg['eval'] else [1, 4, 7]
     order = list(blocks)
 
     log(f'campaign {name}: {len(order)} blocks, free RAM {free_gb():.1f} GB')

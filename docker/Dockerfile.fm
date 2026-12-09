@@ -31,9 +31,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     /opt/vs-venv/bin/pip install -c /opt/constraints.txt \
       torch torchvision --index-url https://download.pytorch.org/whl/${TORCH_INDEX}
 # ultralytics pulls opencv-python, which would shadow the contrib build (CSRT/KCF trackers)
+# filelock/brotli: Ubuntu's copies (3.13 / 1.1) leak in through --system-site-packages and
+# break huggingface_hub 2.x downloads (UnixFileLock._context, process() output_buffer_limit)
 RUN --mount=type=cache,target=/root/.cache/pip \
     /opt/vs-venv/bin/pip install -c /opt/constraints.txt \
-      "transformers>=4.51" accelerate timm einops \
+      "transformers>=4.51" accelerate timm einops "filelock>=3.20" "brotli>=1.2" \
       ultralytics \
       "git+https://github.com/ultralytics/CLIP.git" \
     && { /opt/vs-venv/bin/pip uninstall -y opencv-python opencv-python-headless || true; } \

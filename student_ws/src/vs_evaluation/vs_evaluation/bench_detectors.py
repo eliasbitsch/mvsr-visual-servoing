@@ -24,7 +24,7 @@ import yaml
 # Prompt levels: plain category, the main-run attribute prompt, synonym, indirect description
 PROMPTS = {
     'red_can': {'category': 'can', 'attribute': 'red can', 'synonym': 'red soda tin',
-                'description': 'the tallest object on the table'},
+                'description': 'the object with the colour of a ripe tomato'},
     'blue_box': {'category': 'box', 'attribute': 'blue box', 'synonym': 'blue carton',
                  'description': 'the flat rectangular object'},
     'green_cup': {'category': 'cup', 'attribute': 'green cup', 'synonym': 'green mug',
@@ -77,7 +77,7 @@ DETECTORS = {
     'qwen4_35b': {'name': 'vlm', 'model': 'qwen4-35b-a3b', 'url': 'http://localhost:8012/v1',
                   'think': 0, 'conditions': 2, 'example': True},
     'gemma4_e4b_gguf': {'name': 'vlm', 'model': 'gemma-4-e4b', 'url': 'http://localhost:8012/v1',
-                        'think': 0, 'conditions': 2, 'example': True},
+                        'think': 1, 'conditions': 2, 'example': True},
 }
 FIELDS = ['detector', 'condition', 'image', 'object', 'level', 'prompt', 'visible_frac',
           'n_dets', 'iou', 'correct', 'false_positive', 'latency_s']

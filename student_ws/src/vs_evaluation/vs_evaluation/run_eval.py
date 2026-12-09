@@ -53,8 +53,10 @@ TARGETS = {
 # in the scene, but never together, so the right answer is to find nothing and not to move.
 # Relations ("next to the cup") are left out: in this layout ball and can are almost equally
 # close to the cup, so the right answer would not be unique.
+# Height is left out too: the camera looks down, and perspective makes the cup near the image
+# edge look taller than the can (smoke run 09.12.: DINO tiny, DINO base and Qwen 4 picked the cup).
 HARD_PROMPTS = [
-    ('red_can', 'the tallest object', 'description'),
+    ('red_can', 'the object with the colour of a ripe tomato', 'description'),
     ('blue_box', 'the flat rectangular object', 'description'),
     ('green_cup', 'the drinking vessel', 'description'),
     ('yellow_ball', 'the object that can roll', 'description'),
