@@ -51,9 +51,12 @@ def _(mo):
         'plain: name and colour': 'plain',
         'description: neither name nor colour': 'description',
         'trap: an object that is not there': 'trap',
+        'custom: your own wording': 'custom',
     }, value='plain: name and colour', label='**2. Prompt**')
+    simple_custom = mo.ui.text(placeholder='e.g. the thing you could drink from',
+                               label='own prompt', full_width=True)
     btn_run = mo.ui.run_button(label='3. Run: find the target, then servo', kind='success')
-    return btn_run, simple_kind, simple_model, simple_target
+    return btn_run, simple_custom, simple_kind, simple_model, simple_target
 
 
 @app.cell
@@ -70,24 +73,35 @@ def _(demo, mo, set_tick, simple_model):
 
 
 @app.cell
-def _(HARD_PROMPTS, TARGETS, simple_kind, simple_target):
+def _(HARD_PROMPTS, TARGETS, simple_custom, simple_kind, simple_target):
     _t, _kind = simple_target.value, simple_kind.value
-    run_prompt = TARGETS[_t][0] if _kind == 'plain' else next(
-        _p for _tt, _p, _lvl in HARD_PROMPTS if _tt == _t and _lvl == _kind)
+    if _kind == 'custom':  # empty field: fall back to the plain name
+        run_prompt = simple_custom.value.strip() or TARGETS[_t][0]
+    elif _kind == 'plain':
+        run_prompt = TARGETS[_t][0]
+    else:
+        run_prompt = next(_p for _tt, _p, _lvl in HARD_PROMPTS if _tt == _t and _lvl == _kind)
     return (run_prompt,)
 
 
 @app.cell
-def _(btn_run, mo, run_prompt, simple_kind, simple_model, simple_target):
+def _(btn_run, mo, run_prompt, simple_custom, simple_kind, simple_model, simple_target):
     _expect = {
         'plain': 'the model finds the target, SAM 2 tracks it, IBVS servos the arm onto it',
         'description': 'only a model that understands the description finds the target',
         'trap': ('right answer: nothing found, the robot does not move. A detector tends to '
                  'return the closest match instead'),
+        'custom': ('the arm looks at the chosen target; the model gets your words. Describe '
+                   'it, or name something that is not there and see if the model refuses. The '
+                   'ground-truth error is measured to the chosen target, so it shows when the '
+                   'model picked a different object'),
     }[simple_kind.value]
+    _controls = [simple_target, simple_kind]
+    if simple_kind.value == 'custom':
+        _controls.append(simple_custom)
     mo.vstack([
         mo.md('## Live demo'),
-        mo.hstack([simple_model, mo.vstack([simple_target, simple_kind])],
+        mo.hstack([simple_model, mo.vstack(_controls)],
                   justify='start', gap=4),
         mo.md(f'Prompt sent to the model: **"{run_prompt}"**  \n*Expected:* {_expect}.'),
         btn_run,
