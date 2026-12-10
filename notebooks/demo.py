@@ -42,7 +42,9 @@ def _(mo):
     simple_model = mo.ui.radio(options={
         'Grounding DINO: open-vocabulary detector, fast': ('grounding_dino', ''),
         'Gemma 4 E4B: small VLM on this laptop, thinks out loud': ('vlm', 'gemma-4-e4b'),
+        'Qwen 4 35B-A3B: larger VLM on this laptop, slower': ('vlm', 'qwen4-35b-a3b'),
         'Claude Opus 5.5: large VLM in the cloud': ('vlm', 'claude-opus-5-5'),
+        'GPT-6.2 Astra: large VLM in the cloud (Codex limit until 20:27)': ('vlm', 'gpt-6.2-astra'),
     }, value='Grounding DINO: open-vocabulary detector, fast', label='**1. Model**')
     simple_target = mo.ui.dropdown(options={'blue box': 'blue_box', 'red can': 'red_can',
                                             'green cup': 'green_cup', 'yellow ball': 'yellow_ball'},
@@ -61,13 +63,13 @@ def _(mo):
 
 @app.cell
 def _(demo, mo, set_tick, simple_model):
-    # Choosing a model loads it; DINO also frees the local VLM (VRAM) again
+    # Choosing a model loads it; anything but a local VLM frees the local VLM (VRAM) again
     _name, _model = simple_model.value
     if demo.params.get('detector') != (_model or _name):
         with mo.status.spinner(title=f'loading {_model or _name} ...'):
             demo.set_detector(_name, _model)
         set_tick(lambda t: t + 1)
-    if _name != 'vlm':
+    if _model not in ('gemma-4-e4b', 'qwen4-35b-a3b'):
         demo.unload_vlm()
     return
 
@@ -113,10 +115,13 @@ def _(btn_run, mo, run_prompt, simple_custom, simple_kind, simple_model, simple_
 
 
 @app.cell
-def _(btn_run, demo, mo, run_prompt, set_tick, simple_kind, simple_target):
+def _(btn_run, demo, mo, run_prompt, set_tick, simple_kind, simple_model, simple_target):
     mo.stop(not btn_run.value)
     _trap = simple_kind.value == 'trap'
     _found = demo.reference(simple_target.value, prompt=run_prompt)
+    if not _found and simple_model.value[1] in ('gemma-4-e4b', 'qwen4-35b-a3b'):
+        # local VLMs: loading plus the first call can take longer than the 30 s above
+        _found = demo.wait_target(run_prompt, 60.0)
     set_tick(lambda t: t + 1)
     if not _found:
         mo.stop(True, mo.callout(mo.md(
