@@ -16,9 +16,9 @@ def generate_launch_description():
              parameters=[{'port': 8766, 'use_sim_time': True,
                           'topic_whitelist': [
                               '^/vs/tf_viz$', '^/tf_static$', '^/robot_description$', '^/vs/clock_viz$',
-                              '^/vs/robot_description_viz$', '^/vs/scene_markers$',
+                              '^/vs/robot_description_viz$', '^/vs/scene_urdf$',
                               '^/vs/debug_image/compressed$', '^/vs/features$',
-                              '^/ibvs_node/.*', '^/ground_truth/pose_error$',
+                              '^/ibvs_node/.*', '^/vs/pose_error_viz$',
                               # model trace panel: one small message and 320 px JPEG per call
                               '^/vs/detector_trace$', '^/vs/detector_input/compressed$']}],
              remappings=[('/clock', '/vs/clock_viz')]),

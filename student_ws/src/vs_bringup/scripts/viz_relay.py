@@ -4,11 +4,14 @@
 - /robot_description -> /vs/robot_description_viz with package:// mesh URIs: the lab URDF
   references meshes as file:///opt/ros/jazzy/share/<pkg>/..., which a browser may not load,
   while Lichtblick fetches package:// URIs through foxglove_bridge.
-- /clock (~500 Hz) -> /vs/clock_viz at 30 Hz: the bridge forwards every clock tick to the
+- /clock (~500 Hz) -> /vs/clock_viz at 15 Hz: the bridge forwards every clock tick to the
   browser as a time update, and Lichtblick redraws on each one.
-- /tf (~500 Hz, the controller rate) -> /vs/tf_viz at 30 Hz, the newest transform per frame:
+- /tf (~500 Hz, the controller rate) -> /vs/tf_viz at 15 Hz, the newest transform per frame:
   the browser needs no more, and Lichtblick warns about topics above 60 Hz.
-- /vs/scene_markers: the objects of the lab world as markers, shapes and colours from the model
+- /ground_truth/pose_error -> /vs/pose_error_viz at 15 Hz, for the pose plot.
+  The timers count wall time, Lichtblick counts sim time: at a real-time factor of ~0.4 a
+  15 Hz relay shows as ~40 Hz there, a 30 Hz one already crossed the 60 Hz warning.
+- /vs/scene_urdf: the objects of the lab world as a URDF, shapes and colours from the model
   SDFs and poses from the world file (static objects; no ground truth involved).
 """
 import math
@@ -17,60 +20,57 @@ import xml.etree.ElementTree as ET
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from geometry_msgs.msg import Point, Pose, Quaternion
-from std_msgs.msg import ColorRGBA
-from visualization_msgs.msg import Marker, MarkerArray
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from std_msgs.msg import String
+from std_msgs.msg import Float64MultiArray, String
 from tf2_msgs.msg import TFMessage
 
-CLOCK_RATE = 30.0
-TF_RATE = 30.0
+CLOCK_RATE = 15.0
+TF_RATE = 15.0
+POSE_RATE = 15.0
 
 
 def _floats(text):
     return [float(x) for x in text.split()]
 
 
-def _pose(xyz, yaw):
-    return Pose(position=Point(x=xyz[0], y=xyz[1], z=xyz[2]),
-                orientation=Quaternion(z=math.sin(yaw / 2), w=math.cos(yaw / 2)))
+def scene_urdf(share):
+    """The objects of the world as a small URDF, one fixed link per visual (planar poses only).
 
-
-def scene_markers(share):
-    """One marker per visual of every model included in the world (planar poses only)."""
+    Sent as a URDF rather than visualization_msgs/Marker: Lichtblick ships its own (older)
+    Marker definition and warns that the schema "has changed" whenever a ROS 2 Marker arrives.
+    """
     world = ET.parse(os.path.join(share, 'worlds', 'vs_world.sdf')).getroot()
-    out = MarkerArray()
+    parts = ['<robot name="vs_scene">', '<link name="world"/>']
+    n = 0
     for inc in world.iter('include'):
         name = inc.findtext('name')
         x, y, z, _, _, yaw = _floats(inc.findtext('pose', '0 0 0 0 0 0'))
         sdf = os.path.join(share, 'models', inc.findtext('uri').replace('model://', ''), 'model.sdf')
         for visual in ET.parse(sdf).getroot().iter('visual'):
             vx, vy, vz = _floats(visual.findtext('pose', '0 0 0 0 0 0'))[:3]
-            m = Marker(ns=name, id=len(out.markers), action=Marker.ADD, frame_locked=True)
-            m.header.frame_id = 'world'
             geom = visual.find('geometry')
             if geom.find('box') is not None:
-                m.type = Marker.CUBE
-                m.scale.x, m.scale.y, m.scale.z = _floats(geom.findtext('box/size'))
+                shape = '<box size="%s"/>' % geom.findtext('box/size').strip()
             elif geom.find('cylinder') is not None:
-                m.type = Marker.CYLINDER
-                r = float(geom.findtext('cylinder/radius'))
-                m.scale.x = m.scale.y = 2 * r
-                m.scale.z = float(geom.findtext('cylinder/length'))
+                shape = '<cylinder radius="%s" length="%s"/>' % (
+                    geom.findtext('cylinder/radius').strip(), geom.findtext('cylinder/length').strip())
             elif geom.find('sphere') is not None:
-                m.type = Marker.SPHERE
-                m.scale.x = m.scale.y = m.scale.z = 2 * float(geom.findtext('sphere/radius'))
+                shape = '<sphere radius="%s"/>' % geom.findtext('sphere/radius').strip()
             else:
                 continue
             c, s_ = math.cos(yaw), math.sin(yaw)
-            m.pose = _pose((x + c * vx - s_ * vy, y + s_ * vx + c * vy, z + vz), yaw)
-            r, g, b, a = _floats(visual.findtext('material/diffuse', '0.7 0.7 0.7 1'))
-            m.color = ColorRGBA(r=r, g=g, b=b, a=a)
-            out.markers.append(m)
-    return out
+            px, py, pz = x + c * vx - s_ * vy, y + s_ * vx + c * vy, z + vz
+            rgba = visual.findtext('material/diffuse', '0.7 0.7 0.7 1').strip()
+            link = f'scene_{name}_{n}'
+            parts += [f'<link name="{link}"><visual><geometry>{shape}</geometry>'
+                      f'<material name="m{n}"><color rgba="{rgba}"/></material></visual></link>',
+                      f'<joint name="{link}_joint" type="fixed"><parent link="world"/>'
+                      f'<child link="{link}"/><origin xyz="{px} {py} {pz}" rpy="0 0 {yaw}"/></joint>']
+            n += 1
+    parts.append('</robot>')
+    return '\n'.join(parts)
 
 
 def main():
@@ -84,8 +84,8 @@ def main():
                                                               'package://'))),
         latched)
 
-    marker_pub = node.create_publisher(MarkerArray, '/vs/scene_markers', latched)
-    marker_pub.publish(scene_markers(get_package_share_directory('vs_sim')))
+    scene_pub = node.create_publisher(String, '/vs/scene_urdf', latched)
+    scene_pub.publish(String(data=scene_urdf(get_package_share_directory('vs_sim'))))
 
     clock_pub = node.create_publisher(Clock, '/vs/clock_viz', 10)
     latest = {}
@@ -108,6 +108,13 @@ def main():
 
     node.create_subscription(TFMessage, '/tf', on_tf, 100)
     node.create_timer(1.0 / TF_RATE, flush_tf)
+
+    pose_pub = node.create_publisher(Float64MultiArray, '/vs/pose_error_viz', 10)
+    pose = {}
+    node.create_subscription(Float64MultiArray, '/ground_truth/pose_error',
+                             lambda m: pose.update(msg=m), 10)
+    node.create_timer(1.0 / POSE_RATE,
+                      lambda: 'msg' in pose and pose_pub.publish(pose.pop('msg')))
     rclpy.spin(node)
 
 

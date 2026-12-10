@@ -42,9 +42,6 @@
       "topics": {
         "/robot_description": {
           "visible": false
-        },
-        "/vs/scene_markers": {
-          "visible": true
         }
       },
       "layers": {
@@ -62,6 +59,20 @@
           "label": "UR5e (package:// meshes)",
           "sourceType": "topic",
           "topic": "/vs/robot_description_viz",
+          "url": "",
+          "filePath": "",
+          "parameter": "",
+          "framePrefix": "",
+          "displayMode": "visual",
+          "fallbackColor": "#ffffff",
+          "visible": true
+        },
+        "scene": {
+          "layerId": "foxglove.Urdf",
+          "instanceId": "scene",
+          "label": "Scene objects",
+          "sourceType": "topic",
+          "topic": "/vs/scene_urdf",
           "url": "",
           "filePath": "",
           "parameter": "",
@@ -148,13 +159,13 @@
     "Plot!pose": {
       "paths": [
         {
-          "value": "/ground_truth/pose_error.data[6]",
+          "value": "/vs/pose_error_viz.data[6]",
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "|e_t| [m]"
         },
         {
-          "value": "/ground_truth/pose_error.data[7]",
+          "value": "/vs/pose_error_viz.data[7]",
           "enabled": true,
           "timestampMethod": "receiveTime",
           "label": "|e_r| [rad]"
