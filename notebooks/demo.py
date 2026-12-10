@@ -359,16 +359,34 @@ def _(mo, pd):
 
 @app.cell
 def _(mo, pd):
-    _b = pd.read_csv('/root/vs_data/eval/final_smoke/bench/results.csv')
-    _pos = _b[_b.level != 'negative']
-    _t = _pos.pivot_table(index='detector', columns='level', values='correct', aggfunc='mean')
-    _t['false positives'] = _b[_b.level == 'negative'].groupby('detector').false_positive.mean()
-    _t['median latency [s]'] = _b.groupby('detector').latency_s.median()
+    # Trend run of 10.12. (start pose 1, all targets and prompts; benchmark on 4 frames)
+    _camp = '/root/vs_data/eval/final_quick'
+    _nice = {'grounding_dino': 'Grounding DINO tiny', 'grounding_dino_base': 'Grounding DINO base',
+             'owlv2': 'OWLv2', 'qwen4_35b': 'Qwen 4 35B-A3B', 'gemma4_e4b_gguf': 'Gemma 4 E4B',
+             'opus55': 'Claude Opus 5.5', 'astra62': 'GPT-6.2 Astra'}
+    try:
+        _b = pd.read_csv(f'{_camp}/bench/results.csv')
+        _b['detector'] = _b.detector.map(lambda _k: _nice.get(_k, _k))
+        _pos = _b[~_b.level.isin(['negative', 'trap'])]
+        _t = _pos.pivot_table(index='detector', columns='level', values='correct', aggfunc='mean')
+        for _lvl, _col in [('negative', 'false positives (absent object)'),
+                           ('trap', 'false positives (trap)')]:
+            if (_b.level == _lvl).any():
+                _t[_col] = _b[_b.level == _lvl].groupby('detector').false_positive.mean()
+        _t['median latency [s]'] = _b.groupby('detector').latency_s.median()
+        _table = _t.round(2).reset_index()
+    except FileNotFoundError:
+        _table = mo.md('*benchmark of the trend run not found*')
+    _figs = [mo.image(f'figures/{_f}.png') for _f in
+             ['detectors_closed_loop', 'detectors_hard_prompts', 'bench_tradeoff']]
     mo.vstack([
-        mo.md('**Foundation-model part** (prompt and model comparison of the FM track): '
-              'localisation offline, first smoke test with few frames, indicative only. '
-              'Correct = IoU ≥ 0.5 with the projected ground-truth box.'),
-        _t.round(2).sort_values('attribute', ascending=False).reset_index(),
+        mo.md('**Foundation-model part** (trend run, start pose 1, small n: a direction, not a '
+              'ranking). Offline localisation without tracker, correct = IoU ≥ 0.5 with the '
+              'projected ground-truth box:'),
+        _table,
+        mo.md('Closed loop (model finds the target, SAM 2 tracks, IBVS servos), standard and '
+              'hard prompts, and quality against inference time:'),
+        *_figs,
     ])
     return
 
