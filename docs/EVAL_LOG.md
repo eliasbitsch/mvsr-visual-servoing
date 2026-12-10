@@ -58,6 +58,23 @@ found the target: the first model call often finishes while the camera frame is 
 before the wait starts. Answers now count from the moment the prompt is set. Blocks from
 `hard_dino_base` on carry the fix; the decisions of `hard_dino` are unaffected (all `found`).
 
+**Second follow-up (23:15, `hard_gemma4_e4b_gguf`).** Two Gemma runs on the blue box ("the flat
+rectangular object", trap "blue can") ended `no answer` although the model returned a box 32
+and 28 times. Drawing the box onto the start image showed why: Gemma names the right object in
+its reasoning, but its box sits about a third of the box width too far right. The tracker,
+seeded with that offset box, never held the target for the required second, so the 150 s
+ceiling ran out. That is not a missing answer: the model answered, and the result was unusable.
+New fourth decision:
+- `unstable`: timeout with at least two boxes from the model (and fewer than three failed
+  calls). Outcome `detected, track did not hold` (trap: `false detection, track did not
+  hold`), success 0, `valid = 1`, so it counts against the model.
+
+The two Gemma rows were relabelled from their `model_answers` column
+(`summary.csv.before_unstable_rule` keeps the original). No other block had such a row. The
+remaining Gemma failures stay as they are: "the drinking vessel" and the trap "green ball"
+have no reference, because Gemma does not find the green cup even with the plain prompt
+"green cup" (three answers without a target), so the harder prompt was never tried.
+
 **Learned.** A timeout must never be read as an answer. With models that differ in speed by a
 factor of ten (DINO ~1 s, Gemma ~10 s per call), a fixed wait favours the fast model in the
 detection rates and the slow one in the trap rates. Log what the model actually answered.
