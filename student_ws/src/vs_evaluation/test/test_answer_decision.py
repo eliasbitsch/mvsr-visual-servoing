@@ -1,0 +1,28 @@
+"""The rule that turns a model's answers into 'no target' / keep waiting / failed calls."""
+from vs_evaluation.run_eval import MAX_ERRORS, NEG_ANSWERS, classify_answers
+
+NONE = (False, '')
+FOUND = (True, '')
+ERROR = (False, 'HTTP 502')
+
+
+def test_no_answers_means_keep_waiting():
+    assert classify_answers([]) == (None, '0/0/0')
+
+
+def test_enough_answers_without_target_are_the_models_no():
+    verdict, counts = classify_answers([NONE] * NEG_ANSWERS)
+    assert verdict == 'no target'
+    assert counts == f'0/{NEG_ANSWERS}/0'
+
+
+def test_one_found_answer_is_never_a_no():
+    # Opus live on 10.12.: "no target" twice, then the box for the trap "blue can"
+    assert classify_answers([NONE, NONE, FOUND, NONE, NONE])[0] is None
+
+
+def test_failed_calls_are_not_answers():
+    # Astra on 10.12.: usage limit, every call HTTP 502 - formerly counted as "correctly ignored"
+    assert classify_answers([ERROR] * (NEG_ANSWERS - 1))[0] is None
+    assert classify_answers([ERROR] * MAX_ERRORS)[0] == 'errors'
+    assert classify_answers([ERROR, NONE, ERROR])[1] == '0/1/2'

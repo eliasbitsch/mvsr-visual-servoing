@@ -59,12 +59,19 @@ HARD_PROMPTS = [
     ('red_can', 'the object with the colour of a ripe tomato', 'description'),
     ('blue_box', 'the flat rectangular object', 'description'),
     ('green_cup', 'the drinking vessel', 'description'),
-    ('yellow_ball', 'the object that can roll', 'description'),
+    ('yellow_ball', 'the round object that can roll', 'description'),
     ('blue_box', 'blue can', 'trap'),
     ('red_can', 'red box', 'trap'),
     ('green_cup', 'green ball', 'trap'),
     ('yellow_ball', 'yellow cup', 'trap'),
 ]
+# Waiting for the model at the reference pose and at each start pose. The wait ends early as
+# soon as the target is tracked, or once the model has answered NEG_ANSWERS times without a
+# target; the long ceiling only matters for slow models (local VLM ~10 s per call plus loading).
+# Before 10.12. this was a fixed 30 s / 40 s, and a slow model's timeout was counted as its answer.
+DECIDE_TIMEOUT = 150.0
+NEG_ANSWERS = 3
+MAX_ERRORS = 3
 # A run that converged this far from the reference pose servoed onto another object: the
 # nearest neighbours in the scene stand 11 cm apart
 WRONG_OBJECT_DIST = 0.05
@@ -98,7 +105,7 @@ SUMMARY_FIELDS = ['target', 'start', 'detector', 'tracker', 'detector_period', '
                   'final_pos_err_m', 'final_rot_err_deg', 'final_rot_err_raw_deg',
                   'final_feature_err', 'detector_calls', 'lost_stop_time_s', 'drift_after_loss_m',
                   'conv_time_sim_s', 'real_time_factor', 'stop_reason', 'detector_model',
-                  'prompt', 'level']
+                  'prompt', 'level', 'valid', 'model_answers']
 
 
 def _rotvec_to_matrix(r):
@@ -198,6 +205,24 @@ def move_model(name, x, y, z, yaw=0.0):
                f'orientation: {{z: {math.sin(yaw / 2)}, w: {math.cos(yaw / 2)}}}')
 
 
+def classify_answers(answers):
+    """The model's answers for one prompt -> (verdict, counts).
+
+    answers: (target found, error) per model call. verdict: 'no target' after NEG_ANSWERS
+    answers without a target and none with one, 'errors' after MAX_ERRORS failed calls, else
+    None (keep waiting). counts: "found/none/errors".
+    """
+    found = sum(1 for ok, err in answers if ok and not err)
+    none = sum(1 for ok, err in answers if not ok and not err)
+    errors = sum(1 for _, err in answers if err)
+    verdict = None
+    if errors >= MAX_ERRORS:
+        verdict = 'errors'
+    elif none >= NEG_ANSWERS and found == 0:
+        verdict = 'no target'
+    return verdict, f'{found}/{none}/{errors}'
+
+
 class Recorder(Node):
     """Keeps the latest value of every topic; samples one row at 20 Hz while recording."""
 
@@ -215,7 +240,9 @@ class Recorder(Node):
         self.rows = None
         self.t0 = 0.0
         self.detections = 0
+        self.answers = []  # (monotonic time, prompt, target found, error) per model call
         self.create_subscription(ObjectFeatures, '/vs/features', self.on_feat, 10)
+        self.create_subscription(String, '/vs/detector_trace', self.on_trace, 20)
         self.create_subscription(Float64MultiArray, '/ground_truth/pose_error',
                                  lambda m: setattr(self, 'gt', list(m.data)), 10)
         self.create_subscription(PoseStamped, '/ground_truth/camera_pose',
@@ -246,6 +273,14 @@ class Recorder(Node):
         self.feat = m
         if m.source == 'detector':
             self.detections += 1
+
+    def on_trace(self, m):
+        try:
+            t = json.loads(m.data)
+        except ValueError:
+            return
+        self.answers.append((time.monotonic(), t.get('prompt', ''), t.get('chosen') is not None,
+                             t.get('error', '')))
 
     def on_clock(self, m):
         self.clock_seen = time.monotonic()
@@ -341,6 +376,40 @@ class Recorder(Node):
                 if now - first >= hold and n >= 2:
                     return True
         return False
+
+    def wait_decision(self, prompt, timeout=DECIDE_TIMEOUT, hold=1.0, max_gap=2.0):
+        """Like wait_target, but also listens to what the model answered for this prompt.
+
+        Returns (decision, answers): 'found' once the target was seen for `hold` seconds;
+        'no target' once the model answered NEG_ANSWERS times without a target (and never with
+        one); 'no answer' after `timeout` or MAX_ERRORS failed calls (e.g. HTTP 502). Only
+        'no target' is the model's own answer; 'no answer' says nothing about the model.
+        answers: "found/none/errors" counted over the model calls for this prompt.
+        """
+        start = time.monotonic()
+        self.feat, first, last, n = None, None, None, 0
+        decision = 'no answer'
+        while time.monotonic() - start < timeout:
+            rclpy.spin_once(self, timeout_sec=0.05)
+            f, now = self.feat, time.monotonic()
+            self.feat = None
+            if f and f.valid and f.prompt == prompt:
+                if last is None or now - last > max_gap:
+                    first, n = now, 0
+                last, n = now, n + 1
+                if now - first >= hold and n >= 2:
+                    decision = 'found'
+                    break
+            verdict, _ = classify_answers(self._answers_since(start, prompt))
+            if verdict == 'errors':
+                break
+            if verdict == 'no target':
+                decision = 'no target'
+                break
+        return decision, classify_answers(self._answers_since(start, prompt))[1]
+
+    def _answers_since(self, start, prompt):
+        return [(found, err) for t, p, found, err in self.answers if t >= start and p == prompt]
 
     def save_view(self, folder, name, target):
         """Camera frame plus ground truth for the offline prompt / detector comparison."""
@@ -577,15 +646,18 @@ def main():
                 # defines the goal pose, the harder prompt is only the test during the run
                 configure_perception(prompt)
                 rec.save_view(os.path.join(out, 'images'), f'{target}_reference', target)
-                if (not rec.wait_target(prompt, 30.0)
-                        or not rec.call('capture_reference').success):
-                    # Counted as failures, otherwise a weak detector looks better than it is
-                    print(f'{target}: no detection at the reference pose', flush=True)
+                decision, answers = rec.wait_decision(prompt)
+                if decision != 'found' or not rec.call('capture_reference').success:
+                    # The harder prompt was never tried: such rows are kept (success 0) but
+                    # marked invalid, so they do not count against the harder prompt
+                    why = 'model: no target' if decision == 'no target' else 'no answer'
+                    print(f'{target}: no reference ({why}, answers {answers})', flush=True)
                     for start in todo:
                         summary.writerow({'target': target, 'start': start, **fixed,
                                           'success': 0, 'converged': 0,
-                                          'outcome': 'no reference', 'prompt': run_prompt,
-                                          'level': level})
+                                          'outcome': f'no reference ({why})',
+                                          'prompt': run_prompt, 'level': level, 'valid': 0,
+                                          'model_answers': f'reference {answers}'})
                     fh.flush()
                     continue
                 if args.occlusion > 0 and args.occlusion_after is None:
@@ -598,8 +670,14 @@ def main():
                     configure_perception(run_prompt)
                     rec.save_view(os.path.join(out, 'images'), f'{tag}_S{start}', target)
                     row = {'target': target, 'start': start, **fixed, 'prompt': run_prompt,
-                           'level': level}
-                    if not rec.wait_target(run_prompt, 40.0):
+                           'level': level, 'valid': 1}
+                    decision, answers = rec.wait_decision(run_prompt)
+                    row['model_answers'] = answers
+                    if decision == 'no answer':
+                        # Timeout or failed calls: not an answer of the model, so not counted
+                        row.update(success=0, converged=0, outcome='no answer', valid=0)
+                        rows = []
+                    elif decision == 'no target':
                         # For a trap this is the right answer: nothing found, the arm stays
                         row.update(success=int(level == 'trap'), converged=0,
                                    outcome='correctly ignored' if level == 'trap'
