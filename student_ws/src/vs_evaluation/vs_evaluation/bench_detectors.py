@@ -221,6 +221,10 @@ def main():
     ap.add_argument('--detectors', nargs='+', default=list(DETECTORS), choices=list(DETECTORS))
     ap.add_argument('--targets-yaml', help='default: vs_sim share directory')
     ap.add_argument('--smoke', action='store_true', help='two frames per detector')
+    ap.add_argument('--conditions', nargs='+', choices=sorted(set(CONDITIONS.values())),
+                    help='only frames of these conditions. A detector added later to a campaign '
+                         'whose other detectors ran before the robustness blocks existed must use '
+                         'the same frames: --conditions nominal')
     ap.add_argument('--max-frames', type=int, default=0,
                     help='evenly spaced subset of this many frames (0 = all)')
     ap.add_argument('--verifier', default='none',
@@ -234,6 +238,8 @@ def main():
         path = os.path.join(get_package_share_directory('vs_sim'), 'config', 'targets.yaml')
     targets_cfg = yaml.safe_load(open(path))['targets']
     frames = load_frames(args.campaign, targets_cfg, args.smoke)
+    if args.conditions:
+        frames = [f for f in frames if f['condition'] in args.conditions]
     if 0 < args.max_frames < len(frames):
         step = len(frames) / args.max_frames
         frames = [frames[int(i * step)] for i in range(args.max_frames)]

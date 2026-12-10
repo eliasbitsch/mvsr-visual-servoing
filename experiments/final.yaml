@@ -118,6 +118,25 @@ blocks:
   det_yoloe: {launch: {detector: yoloe}}
   # Main configuration plus the SigLIP 2 box verifier (vs_perception/verifiers.py)
   det_dino_siglip: {launch: {verifier: siglip}}
+  # Added 10.12. (feedback intermediate presentation): extended scene with a transparent water
+  # bottle and a shiny metal can, spawned at runtime (vs_evaluation/extra_objects.py).
+  # ext_plain: all six objects with their plain prompt, the two new ones also act as distractors
+  ext_plain_dino:
+    eval: {scene: extended, targets: [red_can, blue_box, green_cup, yellow_ball, water_bottle, metal_can]}
+  ext_hard_dino:
+    eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can]}
+  ext_plain_qwen4_35b:
+    launch: {detector: vlm, vlm_model: qwen4-35b-a3b, vlm_think: false}
+    eval: {scene: extended, targets: [water_bottle, metal_can]}
+  ext_hard_qwen4_35b:
+    launch: {detector: vlm, vlm_model: qwen4-35b-a3b, vlm_think: false}
+    eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can]}
+  ext_plain_opus55:
+    launch: {detector: vlm, vlm_model: claude-opus-5-5}
+    eval: {scene: extended, targets: [water_bottle, metal_can], timeout: 90}
+  ext_hard_opus55:
+    launch: {detector: vlm, vlm_model: claude-opus-5-5}
+    eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can], timeout: 90}
 
 # Runnable one at a time (--chunk <name>, start_campaign.ps1 -Chunk <name>), in this order of
 # importance; finished blocks are skipped, so the chunks can be spread over several sessions.
@@ -129,6 +148,8 @@ chunks:
   compare: [det_dino_base, hard_dino_base, det_qwen4_35b, hard_qwen4_35b, det_gemma4_e4b_gguf,
             hard_gemma4_e4b_gguf, det_opus55, hard_opus55, det_astra62, hard_astra62]
   # Same launch config as main_dino_sam2 (lambda = 0.6, the reference of the gain study)
+  extended: [ext_plain_dino, ext_hard_dino, ext_plain_qwen4_35b, ext_hard_qwen4_35b,
+             ext_plain_opus55, ext_hard_opus55]
   gain: [gain_0p3, gain_1p0, gain_1p5, gain_2p5, gainlc_1p0, gainlc_1p5, gainlc_2p5]
   # Earlier candidates, not part of the final comparison
   extra: [det_owlv2, det_yolo_world, det_yoloe, det_florence2, det_sam3, det_locate_anything,

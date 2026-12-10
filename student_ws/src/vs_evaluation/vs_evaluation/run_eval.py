@@ -37,6 +37,7 @@ from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import Bool, Float64MultiArray, String
 from std_srvs.srv import Trigger
+from vs_evaluation import extra_objects
 from vs_interfaces.msg import ObjectFeatures
 from vs_sim.motion import RobotMover
 
@@ -72,6 +73,9 @@ HARD_PROMPTS = [
 DECIDE_TIMEOUT = 150.0
 NEG_ANSWERS = 3
 MAX_ERRORS = 3
+# Lab objects plus the extended scene (--scene extended, vs_evaluation.extra_objects)
+ALL_TARGETS = {**TARGETS, **extra_objects.EXTRA_TARGETS}
+ALL_HARD_PROMPTS = HARD_PROMPTS + extra_objects.EXTRA_HARD_PROMPTS
 # A run that converged this far from the reference pose servoed onto another object: the
 # nearest neighbours in the scene stand 11 cm apart
 WRONG_OBJECT_DIST = 0.05
@@ -329,7 +333,9 @@ class Recorder(Node):
         return fut.result()
 
     def set_param(self, name, value, node='perception'):
-        cli = self.set_cli if node == 'perception' else self.ibvs_set_cli
+        cli = {'perception': self.set_cli, 'ibvs': self.ibvs_set_cli}.get(node)
+        if cli is None:  # any other node, e.g. the lab's ground_truth (extended scene)
+            cli = self.create_client(SetParameters, f'/{node}/set_parameters')
         if not cli.wait_for_service(timeout_sec=60.0):  # perception may be respawning
             raise RuntimeError(f'{node} set_parameters not available')
         pv = (ParameterValue(type=ParameterType.PARAMETER_STRING, string_value=value)
@@ -522,7 +528,9 @@ def run_one(rec, symmetry, args, target_cfg):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--targets', nargs='+', default=list(TARGETS), choices=list(TARGETS))
+    ap.add_argument('--targets', nargs='+', default=list(TARGETS), choices=list(ALL_TARGETS))
+    ap.add_argument('--scene', choices=['lab', 'extended'], default='lab',
+                    help='extended: add the extra objects (water bottle, metal can) at runtime')
     ap.add_argument('--starts', nargs='+', type=int, default=list(range(1, 9)))
     ap.add_argument('--timeout', type=float, default=60.0, help='seconds per run')
     ap.add_argument('--pos-tol', type=float, default=0.005, help='success tolerance [m]')
@@ -553,6 +561,8 @@ def main():
     ap.add_argument('--resume', help='output folder of an interrupted run: append, skip done runs')
     ap.add_argument('--out', default='/root/vs_data/eval')
     args = ap.parse_args()
+    if args.scene == 'lab' and set(args.targets) - set(TARGETS):
+        ap.error(f'{sorted(set(args.targets) - set(TARGETS))} need --scene extended')
 
     out = args.resume or os.path.join(args.out, time.strftime('%Y%m%d_%H%M%S') + '_' + args.label)
     for sub in ('runs', 'images'):
@@ -567,7 +577,7 @@ def main():
             # DictReader reads the header only on this access, which failed on the closed file
             fieldnames = reader.fieldnames
         # Rows of an older run_eval have no prompt column: they used the standard prompt
-        done = {(r['target'], int(r['start']), r.get('prompt') or TARGETS[r['target']][0])
+        done = {(r['target'], int(r['start']), r.get('prompt') or ALL_TARGETS[r['target']][0])
                 for r in old_rows}
         if fieldnames and fieldnames != SUMMARY_FIELDS:
             # Started with an older run_eval (fewer columns): rewrite under the current header,
@@ -578,8 +588,23 @@ def main():
                 writer.writerows(old_rows)
 
     rclpy.init()
-    mover, rec = RobotMover(), Recorder()
+    extended = args.scene == 'extended'
+    mover = RobotMover(targets_file=extra_objects.TARGETS_FILE) if extended else RobotMover()
+    rec = Recorder()
     mover.ready()
+    ext_gt = None
+    if extended:
+        extra_objects.remove_all(gz_service)  # left over from an interrupted block
+        extra_objects.spawn_all(gz_service)
+        ext_gt = extra_objects.ExtendedGroundTruth(rec.set_param)
+        ext_gt.start()
+        go_to = mover.go_to
+
+        def go_to_muted(*a, **kw):
+            result = go_to(*a, **kw)
+            ext_gt.mute_lab()  # go_to's set_target re-activates the lab node for lab targets
+            return result
+        mover.go_to = go_to_muted
     rec.hold_time = rec.ibvs_param('converged_hold_time', 1.0)
 
     def configure_perception(prompt=None):
@@ -626,14 +651,14 @@ def main():
             if fh.tell() == 0:  # also after an attempt that crashed before its first run
                 summary.writeheader()
             if args.prompt_set == 'hard':
-                cases = [c for c in HARD_PROMPTS if c[0] in args.targets]
+                cases = [c for c in ALL_HARD_PROMPTS if c[0] in args.targets]
             else:
-                cases = [(t, TARGETS[t][0], 'attribute') for t in args.targets]
+                cases = [(t, ALL_TARGETS[t][0], 'attribute') for t in args.targets]
             for target, run_prompt, level in cases:
                 todo = [s for s in args.starts if (target, s, run_prompt) not in done]
                 if not todo:
                     continue
-                prompt, symmetry = TARGETS[target]
+                prompt, symmetry = ALL_TARGETS[target]
                 # File names: the standard prompt keeps the old <target>_S<n>
                 tag = target if level == 'attribute' else f'{target}_{run_prompt.replace(" ", "-")}'
                 target_cfg = mover.cfg['targets'][target]
@@ -707,6 +732,9 @@ def main():
     finally:
         rec.call('stop')
         restore(args)
+        if extended:
+            extra_objects.remove_all(gz_service)
+            ext_gt.stop()
         for name, value in before.items():
             rec.set_param(name, value, node='ibvs')
     print(f'results in {out}', flush=True)
