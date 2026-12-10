@@ -1,5 +1,6 @@
 """The rule that turns a model's answers into 'no target' / keep waiting / failed calls."""
-from vs_evaluation.run_eval import MAX_ERRORS, NEG_ANSWERS, classify_answers
+from vs_evaluation.run_eval import (MAX_ERRORS, NEG_ANSWERS, UNSTABLE_FOUND, classify_answers,
+                                    timeout_decision)
 
 NONE = (False, '')
 FOUND = (True, '')
@@ -26,3 +27,15 @@ def test_failed_calls_are_not_answers():
     assert classify_answers([ERROR] * (NEG_ANSWERS - 1))[0] is None
     assert classify_answers([ERROR] * MAX_ERRORS)[0] == 'errors'
     assert classify_answers([ERROR, NONE, ERROR])[1] == '0/1/2'
+
+
+def test_boxes_without_a_held_track_are_a_failure_not_a_missing_answer():
+    # Gemma on 10.12.: 32 boxes for "the flat rectangular object", the tracker never held one
+    assert timeout_decision([FOUND] * 32) == 'unstable'
+    assert timeout_decision([FOUND] * UNSTABLE_FOUND + [NONE]) == 'unstable'
+
+
+def test_timeout_without_boxes_stays_no_answer():
+    assert timeout_decision([]) == 'no answer'
+    assert timeout_decision([FOUND] * (UNSTABLE_FOUND - 1) + [NONE]) == 'no answer'
+    assert timeout_decision([FOUND] * 5 + [ERROR] * MAX_ERRORS) == 'no answer'

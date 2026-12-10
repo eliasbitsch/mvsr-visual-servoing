@@ -73,6 +73,10 @@ HARD_PROMPTS = [
 DECIDE_TIMEOUT = 150.0
 NEG_ANSWERS = 3
 MAX_ERRORS = 3
+# Timeout with at least this many boxes from the model: 'detected, track did not hold'
+# (a real failure, valid row) instead of 'no answer'. Gemma on 10.12. answered 28-32 times
+# with a box for the blue box, but the box was offset and the tracker never held it.
+UNSTABLE_FOUND = 2
 # Lab objects plus the extended scene (--scene extended, vs_evaluation.extra_objects)
 ALL_TARGETS = {**TARGETS, **extra_objects.EXTRA_TARGETS}
 ALL_HARD_PROMPTS = HARD_PROMPTS + extra_objects.EXTRA_HARD_PROMPTS
@@ -225,6 +229,20 @@ def classify_answers(answers):
     elif none >= NEG_ANSWERS and found == 0:
         verdict = 'no target'
     return verdict, f'{found}/{none}/{errors}'
+
+
+def timeout_decision(answers):
+    """Decision when the wait ran out without a stable track.
+
+    'unstable' if the model returned a box at least UNSTABLE_FOUND times (and the calls did
+    not fail): the model did answer, the tracker just never held the target. That is a real
+    failure of the perception, not a missing answer. Otherwise 'no answer'.
+    """
+    found = sum(1 for ok, err in answers if ok and not err)
+    errors = sum(1 for _, err in answers if err)
+    if found >= UNSTABLE_FOUND and errors < MAX_ERRORS:
+        return 'unstable'
+    return 'no answer'
 
 
 class Recorder(Node):
@@ -415,7 +433,10 @@ class Recorder(Node):
             if verdict == 'no target':
                 decision = 'no target'
                 break
-        return decision, classify_answers(self._answers_since(since, prompt))[1]
+        answers = self._answers_since(since, prompt)
+        if decision == 'no answer':
+            decision = timeout_decision(answers)
+        return decision, classify_answers(answers)[1]
 
     def _answers_since(self, start, prompt):
         return [(found, err) for t, p, found, err in self.answers if t >= start and p == prompt]
@@ -679,7 +700,8 @@ def main():
                 if decision != 'found' or not rec.call('capture_reference').success:
                     # The harder prompt was never tried: such rows are kept (success 0) but
                     # marked invalid, so they do not count against the harder prompt
-                    why = 'model: no target' if decision == 'no target' else 'no answer'
+                    why = {'no target': 'model: no target',
+                           'unstable': 'track did not hold'}.get(decision, 'no answer')
                     print(f'{target}: no reference ({why}, answers {answers})', flush=True)
                     for start in todo:
                         summary.writerow({'target': target, 'start': start, **fixed,
@@ -712,6 +734,13 @@ def main():
                         row.update(success=int(level == 'trap'), converged=0,
                                    outcome='correctly ignored' if level == 'trap'
                                    else 'not detected')
+                        rows = []
+                    elif decision == 'unstable':
+                        # The model returned boxes, but the tracker never held the target: the
+                        # model did answer, so the row counts as a failure
+                        row.update(success=0, converged=0,
+                                   outcome='false detection, track did not hold'
+                                   if level == 'trap' else 'detected, track did not hold')
                         rows = []
                     else:
                         result, rows = run_one(rec, symmetry, args, target_cfg)
