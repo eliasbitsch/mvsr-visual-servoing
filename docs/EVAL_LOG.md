@@ -154,13 +154,59 @@ multiply, and the model name leaves it out: 56.4 - 20.5 = 35.9 B, and with 8 of 
   laptop's 12 GB, so its results are a lower bound for the full-precision model.
 - The detectors are 20-30x smaller than the smallest VLM and still beat it on plain prompts.
 
-Processing time: the latency per model call is in the benchmark (`bench/results.csv`,
-`latency_s`, median per detector). The stage-by-stage split (model call, tracker per frame,
-control loop) follows in a separate entry.
+**Processing time per stage** (`scripts/measure_pipeline.py`, passive probe on the live topics
+during each hard-prompt block, wall clock; `data/eval/pipeline_timing.csv`). Medians:
+
+| model + tracker | model call | tracker per frame | camera period | control period |
+|---|---|---|---|---|
+| Grounding DINO tiny + SAM 2 | 0.45 s | 119 ms | 111 ms | 33 ms |
+| Grounding DINO base + SAM 2 | 0.46 s | 72 ms | 141 ms | 33 ms |
+| Qwen 4 35B-A3B + SAM 2 | 6.0 s | 60 ms | 121 ms | 33 ms |
+| Gemma 4 E4B + SAM 2 | 3.8 s | (no stable track) | 170 ms | (no servoing) |
+| Claude Opus 5.5 + SAM 2 | 7.9 s | 135 ms | 130 ms | 34 ms |
+| GPT-6.2 Astra + SAM 2 | 10.3 s | (mostly idle) | 148 ms | 33 ms |
+
+Reading:
+- The model is called once per target and again only after a loss; the 33 ms control loop
+  (30 Hz) never waits for it. Between calls SAM 2 follows the object at the camera rate
+  (~110-170 ms per frame in this sim, the camera is the bottleneck, not the tracker).
+- A slow model therefore costs time before the first motion (0.5 s vs. 4-10 s), not control
+  quality. That is the main argument for "model as sensor, IBVS as controller".
+- The cloud latencies include the network and the CLI shim; they are not comparable to a
+  local GPU number as compute.
+- Tracker medians near 0 (Gemma, Astra) mean the tracker had little to do in the measured
+  window (no target, or waiting for the model), not that it is faster.
 
 ---
 
-## 4. Research: standard metrics and evaluation pitfalls
+## 4. Hard prompts per model (`final_v2_quick`, start pose 1, valid rows only)
+
+| model | descriptions solved | traps correctly ignored | note |
+|---|---|---|---|
+| Grounding DINO tiny | 3/4 | 0/4 | always boxes something |
+| Grounding DINO base | 3/4 | 0/4 | same as tiny |
+| Qwen 4 35B-A3B | 2/4 | 0/4 | ball converged just outside tolerance |
+| Gemma 4 E4B | 1/3 | 0/3 | blue box: right object, offset box, track did not hold (entry 1); green cup not found even by name |
+| Claude Opus 5.5 | 1/4 | 4/4 | can and ball converged at 5.2 / 5.4 mm, tolerance 5 mm |
+| GPT-6.2 Astra | 3/4 | 2/4 | false boxes for "blue can" and "green ball" |
+
+Findings:
+- **"The drinking vessel" fails for every model, always to the red can.** The prompt is
+  ambiguous: a drinks can is a drinking vessel too. This is the prompt-wording pitfall from
+  entry 5 in our own data; the phrase should be "the cup" or "the object with a handle" in a
+  rerun, and the result reported as ambiguity, not as model failure.
+- **Detectors never say no.** Grounding DINO returns its best box for any phrase, so traps are
+  0/4 by design. Only VLMs can reject, and they differ widely: Opus 4/4, Astra 2/4, Qwen and
+  Gemma 0.
+- Opus is the most cautious model: perfect on traps, but its boxes for two real targets ended
+  just outside the 5 mm tolerance. Success depends on the tolerance; the final error is
+  reported next to the rate for that reason.
+- With one start pose per prompt these are counts, not rates; the full campaign (3 start
+  poses) is needed before ranking models.
+
+---
+
+## 5. Research: standard metrics and evaluation pitfalls
 
 **Detection with a text prompt** is called *referring expression comprehension* (REC). Its
 standard metric on RefCOCO / RefCOCO+ / RefCOCOg is **Acc@0.5** (also Prec@0.5): the predicted
