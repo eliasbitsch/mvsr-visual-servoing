@@ -51,6 +51,13 @@ the trap prompts, the closed loop counted 2 of 4 traps as "correctly ignored".
 - New column `model_answers` ("found/none/errors" per wait) makes every verdict traceable.
 - Same wording as the benchmark: "the round object that can roll".
 
+**Follow-up (22:45, first block with the new logic).** `hard_dino` worked as intended: the
+descriptions were actually tried (3 of 4 solved, "the drinking vessel" went to the can), all
+four traps were detected and servoed to. But `model_answers` showed 0/0/0 for some runs that
+found the target: the first model call often finishes while the camera frame is being saved,
+before the wait starts. Answers now count from the moment the prompt is set. Blocks from
+`hard_dino_base` on carry the fix; the decisions of `hard_dino` are unaffected (all `found`).
+
 **Learned.** A timeout must never be read as an answer. With models that differ in speed by a
 factor of ten (DINO ~1 s, Gemma ~10 s per call), a fixed wait favours the fast model in the
 detection rates and the slow one in the trap rates. Log what the model actually answered.

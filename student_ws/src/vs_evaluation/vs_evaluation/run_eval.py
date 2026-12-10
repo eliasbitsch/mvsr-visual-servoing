@@ -383,7 +383,7 @@ class Recorder(Node):
                     return True
         return False
 
-    def wait_decision(self, prompt, timeout=DECIDE_TIMEOUT, hold=1.0, max_gap=2.0):
+    def wait_decision(self, prompt, timeout=DECIDE_TIMEOUT, hold=1.0, max_gap=2.0, since=None):
         """Like wait_target, but also listens to what the model answered for this prompt.
 
         Returns (decision, answers): 'found' once the target was seen for `hold` seconds;
@@ -391,8 +391,11 @@ class Recorder(Node):
         one); 'no answer' after `timeout` or MAX_ERRORS failed calls (e.g. HTTP 502). Only
         'no target' is the model's own answer; 'no answer' says nothing about the model.
         answers: "found/none/errors" counted over the model calls for this prompt.
+        since: monotonic time the prompt was set; answers from then on count (the first one
+        often arrives while the camera frame is being saved, before this wait starts).
         """
         start = time.monotonic()
+        since = start if since is None else since
         self.feat, first, last, n = None, None, None, 0
         decision = 'no answer'
         while time.monotonic() - start < timeout:
@@ -406,13 +409,13 @@ class Recorder(Node):
                 if now - first >= hold and n >= 2:
                     decision = 'found'
                     break
-            verdict, _ = classify_answers(self._answers_since(start, prompt))
+            verdict, _ = classify_answers(self._answers_since(since, prompt))
             if verdict == 'errors':
                 break
             if verdict == 'no target':
                 decision = 'no target'
                 break
-        return decision, classify_answers(self._answers_since(start, prompt))[1]
+        return decision, classify_answers(self._answers_since(since, prompt))[1]
 
     def _answers_since(self, start, prompt):
         return [(found, err) for t, p, found, err in self.answers if t >= start and p == prompt]
@@ -669,9 +672,10 @@ def main():
                 # (green cup -> yellow ball) and the tracker kept it all the way.
                 # The reference (desired features) always comes from the standard prompt: it
                 # defines the goal pose, the harder prompt is only the test during the run
+                prompt_set_at = time.monotonic()
                 configure_perception(prompt)
                 rec.save_view(os.path.join(out, 'images'), f'{target}_reference', target)
-                decision, answers = rec.wait_decision(prompt)
+                decision, answers = rec.wait_decision(prompt, since=prompt_set_at)
                 if decision != 'found' or not rec.call('capture_reference').success:
                     # The harder prompt was never tried: such rows are kept (success 0) but
                     # marked invalid, so they do not count against the harder prompt
@@ -692,11 +696,12 @@ def main():
                 for start in todo:
                     rec.check_sim_clock()
                     mover.go_to(target, start=start)
+                    prompt_set_at = time.monotonic()
                     configure_perception(run_prompt)
                     rec.save_view(os.path.join(out, 'images'), f'{tag}_S{start}', target)
                     row = {'target': target, 'start': start, **fixed, 'prompt': run_prompt,
                            'level': level, 'valid': 1}
-                    decision, answers = rec.wait_decision(run_prompt)
+                    decision, answers = rec.wait_decision(run_prompt, since=prompt_set_at)
                     row['model_answers'] = answers
                     if decision == 'no answer':
                         # Timeout or failed calls: not an answer of the model, so not counted
