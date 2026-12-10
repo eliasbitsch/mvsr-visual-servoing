@@ -82,6 +82,8 @@ DETECTORS = {
 FIELDS = ['detector', 'condition', 'image', 'object', 'level', 'prompt', 'visible_frac',
           'n_dets', 'iou', 'correct', 'false_positive', 'latency_s']
 IOU_OK = 0.5
+# More failed calls than this share: the detector counts as not run (no rows)
+MAX_FAILED_SHARE = 0.25
 
 
 def quat_matrix(x, y, z, w):
@@ -302,6 +304,7 @@ def main():
             own_examples = examples if spec.get('example') else None
             jobs = sorted(((q[2], i, frame, q) for i, frame in enumerate(subset)
                            for q in queries(frame, own_examples)), key=lambda j: (j[0], j[1]))
+            failed = 0
             for _, _, frame, (name, level, prompt, box, frac) in jobs:
                 t0 = time.monotonic()
                 try:
@@ -310,8 +313,11 @@ def main():
                     else:
                         dets = det.detect(frame['rgb'], prompt)
                 except Exception as exc:
+                    # A failed call (HTTP 502, usage limit) is no answer of the model: no row,
+                    # instead of a row scored "not found" / "correctly rejected"
                     print(f'{key} {frame["image"]} "{prompt}": {exc}', flush=True)
-                    dets = []
+                    failed += 1
+                    continue
                 latency = time.monotonic() - t0
                 rows.append(result(key, frame, name, level, prompt, box, frac, dets, latency))
                 if verifier and level != 'example':  # the verifier compares with text
@@ -319,8 +325,16 @@ def main():
                     kept = verifier.filter(frame['rgb'], prompt, list(dets))
                     vrows.append(result(vkey, frame, name, level, prompt, box, frac, kept,
                                         latency + time.monotonic() - t1))
+            if failed > MAX_FAILED_SHARE * len(jobs):
+                # Mostly failed calls (e.g. Astra out of quota): write nothing, so the next
+                # run tries this detector again instead of skipping it as done
+                print(f'{key}: {failed} of {len(jobs)} calls failed, no rows written',
+                      flush=True)
+                del det
+                gc.collect()
+                continue
             for k, rs, write in ((key, rows, write_raw), (vkey, vrows, verifier is not None)):
-                if not write:
+                if not write or not rs:
                     continue
                 writer.writerows(rs)
                 fh.flush()

@@ -416,6 +416,8 @@ def main():
                     help='trend run: start pose 1 only (all targets and prompts), benchmark on '
                          '4 frames per detector')
     ap.add_argument('--keep-running', action='store_true', help='leave the containers up')
+    ap.add_argument('--no-post', action='store_true',
+                    help='skip benchmark and notebook (e.g. a cloud model is out of quota)')
     args = ap.parse_args()
 
     spec = yaml.safe_load((REPO / args.config).read_text()
@@ -438,7 +440,8 @@ def main():
     elif args.blocks:
         blocks = {k: v for k, v in blocks.items() if k in args.blocks}
     # Benchmark and notebook only for the whole campaign or the explicit 'post' chunk
-    post = args.chunk == 'post' or args.quick or not (args.blocks or args.chunk)
+    post = (args.chunk == 'post' or args.quick or not (args.blocks or args.chunk)) \
+        and not args.no_post
     if args.smoke:
         for cfg in blocks.values():
             cfg['eval'].update(targets=['red_can'], starts=[1], timeout=40)

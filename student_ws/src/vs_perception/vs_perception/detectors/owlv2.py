@@ -43,8 +43,10 @@ class OwlV2(Detector):
         with self._torch.inference_mode():
             outputs = self._model.image_guided_detection(**inputs)
         side = max(image_rgb.shape[:2])
+        # Unlike the text path, this post-processing reads target_sizes.shape: a tensor, not a
+        # list (a list failed every example query until 10.12. and scored them "not found")
         result = self._processor.post_process_image_guided_detection(
             outputs, threshold=float(self.options.get('example_threshold', 0.9)),
-            nms_threshold=0.3, target_sizes=[(side, side)])[0]
+            nms_threshold=0.3, target_sizes=self._torch.tensor([[side, side]]))[0]
         return [Detection(tuple(np.asarray(b.cpu(), dtype=float)), float(s), label)
                 for b, s in zip(result['boxes'], result['scores'])]
