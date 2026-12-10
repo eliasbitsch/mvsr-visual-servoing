@@ -295,3 +295,46 @@ setup. Both new objects failed, and both for perception reasons:
 - "water bottle": seen from above the bottle is a white cap and a faint ring. DINO boxes the
   grey robot link at the image edge instead; servoing towards it drives the tool out of the
   workspace (safety stop).
+
+**All blocks (start pose 1; the hard prompts take their reference from the plain name).**
+
+| prompt | Grounding DINO | Qwen 4 35B-A3B | Claude Opus 5.5 |
+|---|---|---|---|
+| water bottle | safety stop (robot link boxed) | target lost (150 mm) | converged, 27 mm |
+| the transparent object | target lost | target lost | converged, 12 mm |
+| red bottle (trap) | false detection, lost | false detection, lost | false detection (the water bottle) |
+| metal can | wrong object (reference) | wrong object (reference) | wrong object (reference) |
+| the shiny metallic object | wrong object (reference) | wrong object (reference) | wrong object (reference) |
+| metal box (trap) | false detection, timeout | false detection, timeout | correctly ignored |
+
+Findings:
+- **The transparent bottle is the hard case it was meant to be.** Only Opus finds it (the white
+  cap with the faint ring); its runs converge on the right object but end 12-27 mm off. Same
+  mechanism as under occlusion (entry 2): the mask covers the cap and part of the body, so the
+  area-based depth is unreliable. Qwen finds the bottle at first but SAM 2 loses the
+  transparent body while the arm moves; DINO boxes a grey robot link instead.
+- **"Metal can": every model takes the red can.** All three put the reference at the same
+  pixel, 246 px from the image centre, where the red can is. Seen from above, the metal can is
+  a shiny disc that reads like a ball; the red can, with its visible side, reads as "can". The
+  viewpoint matters as much as the material.
+- **A wrong reference is invisible to IBVS.** When the reference already sits on the wrong
+  object, servoing returns to the reference pose and "converges" (Qwen: 42 mm, counted as
+  converged). Check added post hoc: at the reference pose the true target is at the image
+  centre, so for runs whose image error went to zero the final centroid shows where the
+  reference was. Six metal-can rows had it 246 px off; they were relabelled `wrong object
+  (reference)` (`summary.csv.before_ref_check` keeps the original). Next step for the runner:
+  check the reference centroid against the image centre right when the reference is captured.
+- Opus is again the only model that rejects a trap ("metal box"), but it also boxes the water
+  bottle for "red bottle": the noun wins over the colour on an object without colour.
+
+**Incident on the way (00:10).** The first Qwen block crashed once (trajectory timeout) and the
+runner restarted only the simulation, not the perception container. The second ground-truth
+instance from the crashed attempt kept running there and published its last pose next to the
+new instance, so the recorded ground truth jumped between two values (visible as identical
+final errors to five digits in every run of both Qwen blocks). Fixed: the runner kills any
+leftover instance before starting its own and stops the whole process group at the end. Both
+Qwen blocks were rerun; the invalid data is kept in `_invalid_stale_gt/`. The DINO and Opus
+blocks each ran in a fresh container in one attempt and are clean (checked: no frozen values).
+
+**Not done.** The offline benchmark has no images of the new objects yet (it is built from the
+lab scene), so the new objects appear only in the closed loop.
