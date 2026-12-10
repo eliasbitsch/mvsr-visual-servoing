@@ -57,6 +57,47 @@ detection rates and the slow one in the trap rates. Log what the model actually 
 
 ---
 
+## 2. Occlusion and lighting back in
+
+**Done.** The robustness blocks of `experiments/final.yaml` ran again in campaign
+`final_v2_quick` (Grounding DINO tiny + SAM 2, start pose S1, all four objects):
+grey plate covering 20 % / 40 % of the object, placed before the run or 2 s into it, and both
+lights at 30 % / 150 %.
+
+| block | success | converged | median final error | outcome |
+|---|---|---|---|---|
+| baseline | 4/4 | 4/4 | 4.1 mm | converged |
+| occlusion 20 % | 0/4 | 4/4 | 18.9 mm | converged, outside 5 mm |
+| occlusion 20 %, after 2 s | 0/4 | 4/4 | 18.1 mm | converged, outside 5 mm |
+| occlusion 40 % | 0/4 | 4/4 | 84.7 mm | wrong object |
+| occlusion 40 %, after 2 s | 0/4 | 4/4 | 58.8 mm | wrong object |
+| light 30 % | 4/4 | 4/4 | 3.6 mm | converged |
+| light 150 % | 4/4 | 4/4 | 3.9 mm | converged |
+
+The smoke runs of 17.11. show the same pattern (17-20 mm at 20 %, 60-124 mm at 40 %), so this
+is not a regression.
+
+**Why occlusion fails although the loop converges.** At the end of every occluded run the
+image feature error is about zero (|e_area| < 0.003): the controller did its job. The pose
+error lies almost entirely along the optical axis: 14-22 mm in z at 20 % occlusion, 59 mm for
+cup and ball at 40 %. The plate hides part of the object, SAM 2 segments only the visible part,
+so the mask area shrinks. Our features are centroid, area and orientation of the mask, and the
+area stands for the distance. IBVS therefore moves closer until the visible part has the area
+of the whole object in the reference image. At 40 % the centroid shifts as well, and for box
+and can (xy offsets of 47 mm and 120 mm) the track ended on a neighbouring object.
+
+**Learned.**
+- "Converged" is not "arrived". Only the ground truth shows the error; the robot cannot see it.
+  This is why the evaluation reports both and why success requires the 5 mm / 2 deg tolerance.
+- Whole-object features cannot tell "partly hidden" from "farther away". Options, none
+  implemented yet: freeze the area (depth) degree of freedom when the area drops suddenly while
+  the box size stays; amodal segmentation (predict the hidden part); point features that stay
+  on the visible part; a depth sensor.
+- Lighting between 30 % and 150 % does not matter to DINO + SAM 2 in this scene (4/4 each,
+  3.6-3.9 mm). Both are trained on photos with far larger brightness changes.
+
+---
+
 ## 3. Parameter counts: counted, not copied
 
 **Done.** `docs/model_params.csv`. Local models counted from the weight files we actually run
