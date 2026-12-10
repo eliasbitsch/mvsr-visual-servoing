@@ -10,8 +10,8 @@ def _():
     import pandas as pd
     from vs_evaluation.bench_detectors import PROMPTS
     from vs_evaluation.demo import Demo
-    from vs_evaluation.run_eval import TARGETS
-    return Demo, PROMPTS, TARGETS, mo, pd
+    from vs_evaluation.run_eval import HARD_PROMPTS, TARGETS
+    return Demo, HARD_PROMPTS, PROMPTS, TARGETS, mo, pd
 
 
 @app.cell
@@ -34,6 +34,90 @@ def _(Demo, mo):
     # Bumped after every action, so status card and session table refresh
     get_tick, set_tick = mo.state(0)
     return demo, get_tick, set_tick
+
+
+@app.cell
+def _(mo):
+    # The live demo in three choices; everything else is under "Advanced" further down
+    simple_model = mo.ui.radio(options={
+        'Grounding DINO: open-vocabulary detector, fast': ('grounding_dino', ''),
+        'Gemma 4 E4B: small VLM on this laptop, thinks out loud': ('vlm', 'gemma-4-e4b'),
+        'Claude Opus 5.5: large VLM in the cloud': ('vlm', 'claude-opus-5-5'),
+    }, value='Grounding DINO: open-vocabulary detector, fast', label='**1. Model**')
+    simple_target = mo.ui.dropdown(options={'blue box': 'blue_box', 'red can': 'red_can',
+                                            'green cup': 'green_cup', 'yellow ball': 'yellow_ball'},
+                                   value='blue box', label='target')
+    simple_kind = mo.ui.radio(options={
+        'plain: name and colour': 'plain',
+        'description: neither name nor colour': 'description',
+        'trap: an object that is not there': 'trap',
+    }, value='plain: name and colour', label='**2. Prompt**')
+    btn_run = mo.ui.run_button(label='3. Run: find the target, then servo', kind='success')
+    return btn_run, simple_kind, simple_model, simple_target
+
+
+@app.cell
+def _(demo, mo, set_tick, simple_model):
+    # Choosing a model loads it; DINO also frees the local VLM (VRAM) again
+    _name, _model = simple_model.value
+    if demo.params.get('detector') != (_model or _name):
+        with mo.status.spinner(title=f'loading {_model or _name} ...'):
+            demo.set_detector(_name, _model)
+        set_tick(lambda t: t + 1)
+    if _name != 'vlm':
+        demo.unload_vlm()
+    return
+
+
+@app.cell
+def _(HARD_PROMPTS, TARGETS, simple_kind, simple_target):
+    _t, _kind = simple_target.value, simple_kind.value
+    run_prompt = TARGETS[_t][0] if _kind == 'plain' else next(
+        _p for _tt, _p, _lvl in HARD_PROMPTS if _tt == _t and _lvl == _kind)
+    return (run_prompt,)
+
+
+@app.cell
+def _(btn_run, mo, run_prompt, simple_kind, simple_model, simple_target):
+    _expect = {
+        'plain': 'the model finds the target, SAM 2 tracks it, IBVS servos the arm onto it',
+        'description': 'only a model that understands the description finds the target',
+        'trap': ('right answer: nothing found, the robot does not move. A detector tends to '
+                 'return the closest match instead'),
+    }[simple_kind.value]
+    mo.vstack([
+        mo.md('## Live demo'),
+        mo.hstack([simple_model, mo.vstack([simple_target, simple_kind])],
+                  justify='start', gap=4),
+        mo.md(f'Prompt sent to the model: **"{run_prompt}"**  \n*Expected:* {_expect}.'),
+        btn_run,
+        mo.md('*Run = drive to the reference view, let the model find the target, capture that '
+              'view as the reference, move to start S2 (5 cm, 30 deg off), servo back. '
+              'Robot and camera live in Lichtblick, the model\'s answer below.*'),
+    ])
+    return
+
+
+@app.cell
+def _(btn_run, demo, mo, run_prompt, set_tick, simple_kind, simple_target):
+    mo.stop(not btn_run.value)
+    _trap = simple_kind.value == 'trap'
+    _found = demo.reference(simple_target.value, prompt=run_prompt)
+    set_tick(lambda t: t + 1)
+    if not _found:
+        mo.stop(True, mo.callout(mo.md(
+            '**Nothing found, the robot stays.** ' + ('Correct: this object is not in the scene.'
+                                                     if _trap else 'The model missed the target.')),
+            kind='success' if _trap else 'warn'))
+    if _trap:
+        mo.stop(True, mo.callout(mo.md(
+            '**The model returned a box for an object that is not there.** The robot would servo '
+            'onto the wrong object, so the run stops here.'), kind='danger'))
+    demo.capture_reference()
+    demo.go_start(2)
+    demo.servo()
+    set_tick(lambda t: t + 1)
+    return
 
 
 @app.cell
@@ -63,26 +147,6 @@ def _(demo, get_tick, mo):
 
 @app.cell
 def _(mo):
-    flow_refresh = mo.ui.refresh(options=['1s', '2s', '5s'], default_interval='5s',
-                                 label='live pipeline')
-    return (flow_refresh,)
-
-
-@app.cell
-def _(demo, flow_refresh, mo):
-    flow_refresh.value
-    demo.spin_for(0.3)  # take in the latest messages
-    mo.vstack([
-        mo.hstack([mo.md('## Pipeline, live'), flow_refresh],
-                  justify='space-between'),
-        demo.flow(),
-        mo.md('*During a servo run the diagram updates in the run\'s output below.*'),
-    ])
-    return
-
-
-@app.cell
-def _(mo):
     trace_refresh = mo.ui.refresh(options=['1s', '2s', '5s'], default_interval='2s',
                                   label='model trace')
     return (trace_refresh,)
@@ -99,6 +163,26 @@ def _(demo, mo, trace_refresh):
               'sends, the model\'s reasoning (Gemma 4 thinks out loud; Grounding DINO shows its '
               'scored candidates), the raw answer, and what the pipeline does with it.'),
         mo.Html(demo.model_trace()),
+    ])
+    return
+
+
+@app.cell
+def _(mo):
+    flow_refresh = mo.ui.refresh(options=['1s', '2s', '5s'], default_interval='5s',
+                                 label='live pipeline')
+    return (flow_refresh,)
+
+
+@app.cell
+def _(demo, flow_refresh, mo):
+    flow_refresh.value
+    demo.spin_for(0.3)  # take in the latest messages
+    mo.vstack([
+        mo.hstack([mo.md('## Pipeline, live'), flow_refresh],
+                  justify='space-between'),
+        demo.flow(),
+        mo.md('*During a servo run the diagram updates in the run\'s output below.*'),
     ])
     return
 
@@ -168,8 +252,7 @@ def _(mo):
 
 @app.cell
 def _(btn_model, demo, mo, model_choice, set_tick):
-    mo.stop(not btn_model.value, mo.md('*Swap the localisation model (the first load '
-                                       'downloads or starts it)*'))
+    mo.stop(not btn_model.value)
     demo.set_detector(*model_choice.value)
     set_tick(lambda t: t + 1)
     return
@@ -200,8 +283,8 @@ def _(demo, gz_gui):
 def _(btn_capture, btn_clear, btn_light, btn_lost, btn_model, btn_occlude, btn_reference,
       btn_servo, btn_start, btn_unload, gz_gui, light, mo, model_choice, occlusion,
       prompt_custom, prompt_preset, servo_prompt, start, target, verifier_switch):
-    mo.vstack([
-        mo.hstack([mo.md('## Pipeline, step by step'), gz_gui], justify='space-between'),
+    mo.accordion({'Advanced: step by step, all seven models, disturbances, safe stop': mo.vstack([
+        gz_gui,
         mo.hstack([model_choice, btn_model, btn_unload, verifier_switch], justify='start'),
         mo.hstack([target, start, prompt_preset], justify='start'),
         prompt_custom,
@@ -209,13 +292,13 @@ def _(btn_capture, btn_clear, btn_light, btn_lost, btn_model, btn_occlude, btn_r
         mo.hstack([btn_reference, btn_capture, btn_start, btn_servo, btn_lost], justify='start'),
         mo.md('**Disturbances**'),
         mo.hstack([occlusion, btn_occlude, light, btn_light, btn_clear], justify='start'),
-    ])
+    ])})
     return
 
 
 @app.cell
 def _(btn_reference, demo, mo, servo_prompt, set_tick, target):
-    mo.stop(not btn_reference.value, mo.md('*1: drive to the reference pose, detect the target*'))
+    mo.stop(not btn_reference.value)
     demo.reference(target.value, prompt=servo_prompt)
     set_tick(lambda t: t + 1)
     return
@@ -223,14 +306,14 @@ def _(btn_reference, demo, mo, servo_prompt, set_tick, target):
 
 @app.cell
 def _(btn_capture, demo, mo):
-    mo.stop(not btn_capture.value, mo.md('*2: the current features become the desired ones*'))
+    mo.stop(not btn_capture.value)
     demo.capture_reference()
     return
 
 
 @app.cell
 def _(btn_start, demo, mo, set_tick, start):
-    mo.stop(not btn_start.value, mo.md("*3: one of the lab's start configurations*"))
+    mo.stop(not btn_start.value)
     demo.go_start(start.value)
     set_tick(lambda t: t + 1)
     return
@@ -238,8 +321,7 @@ def _(btn_start, demo, mo, set_tick, start):
 
 @app.cell
 def _(btn_servo, demo, mo, set_tick):
-    mo.stop(not btn_servo.value, mo.md('*4: close the loop (live: feature error, camera velocity, '
-                                       'ground-truth position error)*'))
+    mo.stop(not btn_servo.value)
     demo.servo()
     demo.trajectories()
     set_tick(lambda t: t + 1)
@@ -248,7 +330,7 @@ def _(btn_servo, demo, mo, set_tick):
 
 @app.cell
 def _(btn_lost, demo, mo):
-    mo.stop(not btn_lost.value, mo.md('*Safe stop: the target leaves the view 3 s into the run*'))
+    mo.stop(not btn_lost.value)
     demo.servo(lose_after=3)
     return
 
@@ -269,23 +351,13 @@ def _(btn_clear, btn_light, btn_occlude, demo, light, mo, occlusion, set_tick):
 @app.cell
 def _(demo, get_tick, mo, pd):
     get_tick()
-    mo.stop(not demo.history, mo.md('*Session: every servo run of this demo appears here*'))
+    mo.stop(not demo.history)
     _h = pd.DataFrame(demo.history)
     mo.vstack([
         mo.md(f'## Servoing quality, this session: {int(_h.success.sum())}/{len(_h)} within '
               f'5 mm / 2 deg'),
         _h,
     ])
-    return
-
-
-@app.cell
-def _(mo):
-    mo.md(r"""
-    ## Prompts
-    Same view, different wording (one per line). Objects that are not in the scene show false
-    positives. The servo prompt is set again afterwards.
-    """)
     return
 
 
@@ -298,8 +370,12 @@ def _(mo):
     free_prompt = mo.ui.text(value='the object between the can and the ball', label='free prompt',
                              full_width=True)
     btn_free = mo.ui.run_button(label='try it')
-    mo.hstack([mo.vstack([prompt_list, btn_compare]), mo.vstack([free_prompt, btn_free])],
-              widths=[1, 1])
+    mo.accordion({'Prompt comparison: same view, different wording': mo.vstack([
+        mo.md('One prompt per line; objects that are not in the scene show false positives. '
+              'The servo prompt is set again afterwards.'),
+        mo.hstack([mo.vstack([prompt_list, btn_compare]), mo.vstack([free_prompt, btn_free])],
+                  widths=[1, 1]),
+    ])})
     return btn_compare, btn_free, free_prompt, prompt_list
 
 

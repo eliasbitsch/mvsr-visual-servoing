@@ -6,6 +6,8 @@
   while Lichtblick fetches package:// URIs through foxglove_bridge.
 - /clock (~500 Hz) -> /vs/clock_viz at 30 Hz: the bridge forwards every clock tick to the
   browser as a time update, and Lichtblick redraws on each one.
+- /tf (~500 Hz, the controller rate) -> /vs/tf_viz at 30 Hz, the newest transform per frame:
+  the browser needs no more, and Lichtblick warns about topics above 60 Hz.
 - /vs/scene_markers: the objects of the lab world as markers, shapes and colours from the model
   SDFs and poses from the world file (static objects; no ground truth involved).
 """
@@ -22,8 +24,10 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
 from std_msgs.msg import String
+from tf2_msgs.msg import TFMessage
 
 CLOCK_RATE = 30.0
+TF_RATE = 30.0
 
 
 def _floats(text):
@@ -89,6 +93,21 @@ def main():
                              qos_profile_sensor_data)
     node.create_timer(1.0 / CLOCK_RATE,
                       lambda: 'msg' in latest and clock_pub.publish(latest.pop('msg')))
+
+    tf_pub = node.create_publisher(TFMessage, '/vs/tf_viz', 10)
+    newest = {}  # child frame -> newest transform
+
+    def on_tf(msg):
+        for t in msg.transforms:
+            newest[t.child_frame_id] = t
+
+    def flush_tf():
+        if newest:
+            tf_pub.publish(TFMessage(transforms=list(newest.values())))
+            newest.clear()
+
+    node.create_subscription(TFMessage, '/tf', on_tf, 100)
+    node.create_timer(1.0 / TF_RATE, flush_tf)
     rclpy.spin(node)
 
 

@@ -1,0 +1,25 @@
+{
+  "name": "model-trace",
+  "displayName": "VS model trace",
+  "description": "Chat view of every foundation-model call of the visual servoing pipeline: image and prompt, reasoning, answer, result (topic /vs/detector_trace)",
+  "publisher": "vs",
+  "version": "1.0.0",
+  "license": "MIT",
+  "main": "./dist/extension.js",
+  "keywords": [],
+  "scripts": {
+    "build": "foxglove-extension build",
+    "package": "foxglove-extension build && foxglove-extension package && node make-meta.mjs"
+  },
+  "devDependencies": {
+    "@foxglove/extension": "2.59.0",
+    "create-foxglove-extension": "1.3.2",
+    "typescript": "5.6.3"
+  },
+  "id": "vs.model-trace",
+  "namespace": "local",
+  "qualifiedName": "VS model trace",
+  "readme": "# VS model trace (Lichtblick panel)\r\n\r\nChat view of every foundation-model call of the visual servoing pipeline: the image and prompt the\r\npipeline sends, the model's reasoning (Gemma 4 thinking; Grounding DINO's scored candidates), its\r\nraw answer, and what the pipeline does with it (SAM 2 tracks the box, or the robot stays).\r\n\r\nReads `/vs/detector_trace` (std_msgs/String, JSON) and `/vs/detector_input/compressed`, both\r\npublished by `vs_perception/perception_node.py`.\r\n\r\nInstall once per browser: drag `vs.model-trace-1.0.0.foxe` into the Lichtblick window. The default\r\nlayout (`docker/lichtblick-layout.json`) already places the panel in the right column. Lichtblick\r\nnames the panel after the extension's `displayName` (`VS model trace.Model trace`), so a renamed\r\n`displayName` needs the layout changed too.\r\n\r\nRebuild after changes:\r\n\r\n```bash\r\nnpm install\r\nnpm run package      # writes vs.model-trace-<version>.foxe\r\n```\r\n",
+  "changelog": "# Changelog\n\n## 1.0.0\n\n- Chat view of /vs/detector_trace with the model input image\n",
+  "size": 9437
+}

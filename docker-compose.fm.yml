@@ -75,19 +75,23 @@ services:
     # The image's entrypoint pastes the default layout into index.html, but only once per
     # container (the placeholder is gone afterwards). So every start begins from the pristine
     # page: a changed docker/lichtblick-layout.json applies on restart. Then
-    # docker/lichtblick-dark.js is loaded before the app for the dark default.
+    # docker/lichtblick-preload.js runs before the app (dark default, layout refresh, and the
+    # model trace panel installed without the drag-and-drop dialog).
     entrypoint:
       - sh
       - -c
       - >-
         [ -f index.pristine.html ] || cp index.html index.pristine.html;
         cp index.pristine.html index.html;
-        sed -i 's#<script defer=#<script src="vs-dark.js"></script><script defer=#' index.html;
+        sed -i 's#<script defer=#<script src="vs-preload.js"></script><script defer=#' index.html;
         exec sh /entrypoint.sh caddy file-server --listen :8081
     command: []
     volumes:
       - ./docker/lichtblick-layout.json:/lichtblick/default-layout.json:ro
-      - ./docker/lichtblick-dark.js:/src/vs-dark.js:ro
+      - ./docker/lichtblick-preload.js:/src/vs-preload.js:ro
+      - ./docker/lichtblick-layout.json:/src/vs-layout.json:ro
+      - ./docker/lichtblick-model-trace/vs.model-trace-1.0.0.foxe:/src/vs-model-trace.foxe:ro
+      - ./docker/lichtblick-model-trace/model-trace.meta.json:/src/vs-model-trace.meta.json:ro
 
   # VLM server for detector:=vlm. Port 11435 so it does not clash with an Ollama on the host.
   ollama:

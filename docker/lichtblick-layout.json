@@ -100,7 +100,11 @@
         "far": 5000
       },
       "followMode": "follow-pose",
-      "scene": {},
+      "scene": {
+        "transforms": {
+          "enablePreloading": true
+        }
+      },
       "transforms": {},
       "topics": {},
       "layers": {},
@@ -139,7 +143,7 @@
       "xAxisVal": "timestamp",
       "followingViewWidth": 30,
       "sidebarDimension": 240,
-      "lichtblickPanelTitle": "Image feature error (normalised)"
+      "lichtblickPanelTitle": "Image feature error (what IBVS drives to zero)"
     },
     "Plot!pose": {
       "paths": [
@@ -167,118 +171,8 @@
       "sidebarDimension": 240,
       "lichtblickPanelTitle": "Pose error vs. reference (ground truth, evaluation only)"
     },
-    "Plot!twist": {
-      "paths": [
-        {
-          "value": "/ibvs_node/camera_twist.twist.linear.x",
-          "enabled": true,
-          "timestampMethod": "receiveTime",
-          "label": "v_x"
-        },
-        {
-          "value": "/ibvs_node/camera_twist.twist.linear.y",
-          "enabled": true,
-          "timestampMethod": "receiveTime",
-          "label": "v_y"
-        },
-        {
-          "value": "/ibvs_node/camera_twist.twist.linear.z",
-          "enabled": true,
-          "timestampMethod": "receiveTime",
-          "label": "v_z"
-        },
-        {
-          "value": "/ibvs_node/camera_twist.twist.angular.z",
-          "enabled": true,
-          "timestampMethod": "receiveTime",
-          "label": "w_z"
-        }
-      ],
-      "showXAxisLabels": true,
-      "showYAxisLabels": true,
-      "showLegend": true,
-      "legendDisplay": "floating",
-      "showPlotValuesInLegend": true,
-      "isSynced": true,
-      "xAxisVal": "timestamp",
-      "followingViewWidth": 30,
-      "sidebarDimension": 240,
-      "lichtblickPanelTitle": "Commanded camera velocity"
-    },
-    "CallService!capture": {
-      "serviceName": "/ibvs_node/capture_reference",
-      "requestPayload": "{}",
-      "layout": "vertical",
-      "buttonText": "Capture reference",
-      "buttonColor": "#2b6cb0",
-      "lichtblickPanelTitle": "1. Reference"
-    },
-    "CallService!start": {
-      "serviceName": "/ibvs_node/start",
-      "requestPayload": "{}",
-      "layout": "vertical",
-      "buttonText": "Start servoing",
-      "buttonColor": "#2f855a",
-      "lichtblickPanelTitle": "2. Servo"
-    },
-    "CallService!stop": {
-      "serviceName": "/ibvs_node/stop",
-      "requestPayload": "{}",
-      "layout": "vertical",
-      "buttonText": "Stop",
-      "buttonColor": "#c2410c",
-      "lichtblickPanelTitle": "Stop"
-    },
-    "StateTransitions!conv": {
-      "lichtblickPanelTitle": "Converged",
-      "paths": [
-        {
-          "value": "/ibvs_node/converged.data",
-          "timestampMethod": "receiveTime",
-          "label": "converged"
-        }
-      ],
-      "isSynced": true,
-      "showPoints": false
-    },
-    "Image!modelinput": {
-      "cameraState": {
-        "distance": 20,
-        "perspective": true,
-        "phi": 60,
-        "target": [
-          0,
-          0,
-          0
-        ],
-        "targetOffset": [
-          0,
-          0,
-          0
-        ],
-        "targetOrientation": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "thetaOffset": 45,
-        "fovy": 45,
-        "near": 0.5,
-        "far": 5000
-      },
-      "followMode": "follow-pose",
-      "scene": {},
-      "transforms": {},
-      "topics": {},
-      "layers": {},
-      "imageMode": {
-        "imageTopic": "/vs/detector_input/compressed"
-      },
-      "lichtblickPanelTitle": "What the model got (last call)"
-    },
     "VS model trace.Model trace!trace": {
-      "lichtblickPanelTitle": "Model calls: what it got, thought, answered"
+      "lichtblickPanelTitle": "Foundation model: what it got, thought, answered"
     }
   },
   "globalVariables": {},
@@ -289,50 +183,20 @@
   "layout": {
     "first": {
       "first": "3D!robot",
-      "second": {
-        "first": "CallService!capture",
-        "second": {
-          "first": "CallService!start",
-          "second": {
-            "first": "CallService!stop",
-            "second": "StateTransitions!conv",
-            "direction": "row",
-            "splitPercentage": 50
-          },
-          "direction": "row",
-          "splitPercentage": 33
-        },
-        "direction": "row",
-        "splitPercentage": 25
-      },
+      "second": "Image!debug",
       "direction": "column",
-      "splitPercentage": 68
+      "splitPercentage": 58
     },
     "second": {
       "first": {
-        "first": "Image!debug",
-        "second": {
-          "first": "Plot!feature",
-          "second": {
-            "first": "Plot!pose",
-            "second": "Plot!twist",
-            "direction": "column",
-            "splitPercentage": 50
-          },
-          "direction": "column",
-          "splitPercentage": 33
-        },
+        "first": "Plot!feature",
+        "second": "Plot!pose",
         "direction": "column",
-        "splitPercentage": 40
+        "splitPercentage": 50
       },
-      "second": {
-        "first": "Image!modelinput",
-        "second": "VS model trace.Model trace!trace",
-        "direction": "column",
-        "splitPercentage": 30
-      },
+      "second": "VS model trace.Model trace!trace",
       "direction": "row",
-      "splitPercentage": 50
+      "splitPercentage": 45
     },
     "direction": "row",
     "splitPercentage": 40

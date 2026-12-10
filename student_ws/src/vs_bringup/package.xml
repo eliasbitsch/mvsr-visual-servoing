@@ -13,6 +13,7 @@
   <exec_depend>foxglove_bridge</exec_depend>
   <exec_depend>rosgraph_msgs</exec_depend>
   <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
   <exec_depend>vs_sim</exec_depend>
 
   <export>
