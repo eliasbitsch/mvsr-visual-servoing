@@ -110,9 +110,14 @@ class Vlm(Detector):
         # think=1 switches it on explicitly (Gemma 4's llama.cpp template defaults to off)
         self.think = think in ('1', 'true', 'on', 'yes')
         # Fail early with a clear message instead of on the first frame
-        names = [m['id'] for m in _get_json(f'{self.url}/models')['data']]
+        listed = _get_json(f'{self.url}/models')['data']
+        names = [m['id'] for m in listed]
         if self.model not in names:
             raise RuntimeError(f'{self.model} not served at {self.url}, have: {names}')
+        # scripts/vlm_gateway.py starts the model's backend on demand: wait for it here, so a
+        # model switch in the demo finishes only once the model can answer
+        if any(m.get('owned_by') == 'vs-gateway' for m in listed):
+            _get_json(f'{self.url}/load', {'model': self.model}, timeout=600)
 
     def _image_part(self, image_rgb):
         scale = self.max_side / max(image_rgb.shape[:2]) if self.max_side else 1.0
@@ -150,8 +155,11 @@ class Vlm(Detector):
             body['chat_template_kwargs'] = {'enable_thinking': False}
         elif self.think:
             body['chat_template_kwargs'] = {'enable_thinking': True}
-        answer = _get_json(f'{self.url}/chat/completions', body,
-                           self.timeout)['choices'][0]['message']['content']
+        msg = _get_json(f'{self.url}/chat/completions', body, self.timeout)['choices'][0]['message']
+        answer = msg['content']
+        # llama.cpp returns the thinking separately (reasoning_content), Ollama as 'reasoning'
+        self.last_trace = {'request': text, 'answer': answer or '',
+                           'reasoning': msg.get('reasoning_content') or msg.get('reasoning') or ''}
 
         h, w = shape[:2]
         dets = []

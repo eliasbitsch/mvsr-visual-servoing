@@ -82,6 +82,28 @@ def _(demo, flow_refresh, mo):
 
 
 @app.cell
+def _(mo):
+    trace_refresh = mo.ui.refresh(options=['1s', '2s', '5s'], default_interval='2s',
+                                  label='model trace')
+    return (trace_refresh,)
+
+
+@app.cell
+def _(demo, mo, trace_refresh):
+    trace_refresh.value
+    demo.spin_for(0.2)
+    mo.vstack([
+        mo.hstack([mo.md('## What the model sees, thinks and answers'), trace_refresh],
+                  justify='space-between'),
+        mo.md('Every model call as a chat, newest first: the camera image and prompt the pipeline '
+              'sends, the model\'s reasoning (Gemma 4 thinks out loud; Grounding DINO shows its '
+              'scored candidates), the raw answer, and what the pipeline does with it.'),
+        mo.Html(demo.model_trace()),
+    ])
+    return
+
+
+@app.cell
 def _(TARGETS, mo):
     target = mo.ui.dropdown(options=list(TARGETS), value='blue_box', label='target')
     start = mo.ui.dropdown(
@@ -122,26 +144,41 @@ def _(mo):
     btn_light = mo.ui.run_button(label='set light')
     btn_clear = mo.ui.run_button(label='clear disturbances')
     gz_gui = mo.ui.switch(value=False, label='Gazebo GUI window (the lab world; costs GPU)')
-    # label -> (detector, model); VLMs are served by the host's Ollama
+    # label -> (detector, model): the models of the final comparison. VLMs go through
+    # scripts/vlm_gateway.py on the host, which starts llama-server (Qwen, Gemma with thinking)
+    # or the CLI shim (Opus, Astra) on demand; the first load of a local VLM takes up to 2 min
     model_choice = mo.ui.dropdown(options={
         'Grounding DINO tiny': ('grounding_dino', ''),
         'Grounding DINO base': ('grounding_dino', 'IDEA-Research/grounding-dino-base'),
-        'OWLv2': ('owlv2', ''), 'YOLO-World': ('yolo_world', ''), 'YOLOE-11s': ('yoloe', ''),
-        'Florence-2': ('florence2', ''), 'SAM 3': ('sam3', ''),
-        'LocateAnything-3B': ('locate_anything', ''),
-        'Qwen3-VL 8B': ('vlm', 'qwen3-vl:8b-instruct'), 'Gemma 4 E4B': ('vlm', 'gemma4:e4b'),
+        'Qwen 4 35B-A3B (local)': ('vlm', 'qwen4-35b-a3b'),
+        'Gemma 4 E4B, thinking (local)': ('vlm', 'gemma-4-e4b'),
+        'Claude Opus 5.5 (cloud)': ('vlm', 'claude-opus-5-5'),
+        'GPT-6.2 Astra (cloud)': ('vlm', 'gpt-6.2-astra'),
+        'OWLv2': ('owlv2', ''),
     }, value='Grounding DINO tiny', label='foundation model')
     btn_model = mo.ui.run_button(label='load model')
+    # Stops llama-server: frees VRAM and RAM for Unity & co., the next VLM request reloads it
+    btn_unload = mo.ui.run_button(label='unload local VLM', kind='warn')
     # SigLIP 2 checks every detector box against the prompt: try "purple bottle" with and without
     verifier_switch = mo.ui.switch(value=False, label='SigLIP box verifier')
     return (btn_capture, btn_clear, btn_light, btn_lost, btn_model, btn_occlude, btn_reference,
-            btn_servo, btn_start, gz_gui, light, model_choice, occlusion, verifier_switch)
+            btn_servo, btn_start, btn_unload, gz_gui, light, model_choice, occlusion,
+            verifier_switch)
 
 
 @app.cell
 def _(btn_model, demo, mo, model_choice, set_tick):
-    mo.stop(not btn_model.value, mo.md('*Swap the localisation model (first load downloads it)*'))
+    mo.stop(not btn_model.value, mo.md('*Swap the localisation model (the first load '
+                                       'downloads or starts it)*'))
     demo.set_detector(*model_choice.value)
+    set_tick(lambda t: t + 1)
+    return
+
+
+@app.cell
+def _(btn_unload, demo, mo, set_tick):
+    mo.stop(not btn_unload.value)
+    demo.unload_vlm()
     set_tick(lambda t: t + 1)
     return
 
@@ -161,11 +198,11 @@ def _(demo, gz_gui):
 
 @app.cell
 def _(btn_capture, btn_clear, btn_light, btn_lost, btn_model, btn_occlude, btn_reference,
-      btn_servo, btn_start, gz_gui, light, mo, model_choice, occlusion, prompt_custom,
-      prompt_preset, servo_prompt, start, target, verifier_switch):
+      btn_servo, btn_start, btn_unload, gz_gui, light, mo, model_choice, occlusion,
+      prompt_custom, prompt_preset, servo_prompt, start, target, verifier_switch):
     mo.vstack([
         mo.hstack([mo.md('## Pipeline, step by step'), gz_gui], justify='space-between'),
-        mo.hstack([model_choice, btn_model, verifier_switch], justify='start'),
+        mo.hstack([model_choice, btn_model, btn_unload, verifier_switch], justify='start'),
         mo.hstack([target, start, prompt_preset], justify='start'),
         prompt_custom,
         mo.md(f'Prompt for the next reference: **"{servo_prompt}"**'),

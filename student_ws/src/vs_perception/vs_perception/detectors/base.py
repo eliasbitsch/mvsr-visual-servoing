@@ -25,6 +25,9 @@ class Detector(ABC):
     Heavy imports (torch, transformers, ...) belong in load(), so listing or
     creating detectors works without a GPU stack.
     """
+    # What the last detect() asked and got back, for the demo's model trace (perception node
+    # publishes it on /vs/detector_trace): {'request', 'reasoning', 'answer'}; None = nothing extra
+    last_trace = None
 
     def __init__(self, device='auto', score_threshold=0.3, **options): # cuda if available, else cpu
         self.device = resolve_device(device) # was self.device = device

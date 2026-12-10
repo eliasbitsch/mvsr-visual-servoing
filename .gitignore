@@ -16,3 +16,5 @@ notebooks/figures/
 notebooks/.ipynb_checkpoints/
 notebooks/__marimo__/
 student_ws/mobileclip*.ts
+docker/lichtblick-model-trace/node_modules/
+docker/lichtblick-model-trace/dist/

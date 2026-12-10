@@ -413,7 +413,8 @@ def main():
                                     "('post' = only benchmark + notebook)")
     ap.add_argument('--smoke', action='store_true', help='one short run per block')
     ap.add_argument('--quick', action='store_true',
-                    help='trend run: start poses 1, 4, 7 instead of 1-8 (lost: start 1 only)')
+                    help='trend run: start pose 1 only (all targets and prompts), benchmark on '
+                         '4 frames per detector')
     ap.add_argument('--keep-running', action='store_true', help='leave the containers up')
     args = ap.parse_args()
 
@@ -443,7 +444,7 @@ def main():
             cfg['eval'].update(targets=['red_can'], starts=[1], timeout=40)
     elif args.quick:
         for cfg in blocks.values():
-            cfg['eval']['starts'] = [1] if 'lose_target_after' in cfg['eval'] else [1, 4, 7]
+            cfg['eval']['starts'] = [1]
     order = list(blocks)
 
     log(f'campaign {name}: {len(order)} blocks, free RAM {free_gb():.1f} GB')
@@ -489,7 +490,8 @@ def main():
                             f'{ROS_ENV} && $VS_PYTHON -m vs_evaluation.bench_detectors '
                             f'--campaign /root/vs_data/eval/{name}'
                             + (f' --detectors {" ".join(keys)}' if keys else '')
-                            + (' --smoke' if args.smoke else '')],
+                            + (' --smoke' if args.smoke else '')
+                            + (' --max-frames 4' if args.quick else '')],
                            capture=False)
                 if bench.returncode != 0:
                     failed.append(f'bench {" ".join(keys)}')

@@ -72,14 +72,19 @@ services:
   lichtblick:
     image: ghcr.io/lichtblick-suite/lichtblick:1.30.0
     network_mode: host
-    # Loads docker/lichtblick-dark.js before the app (once per container) for the dark default
-    command:
+    # The image's entrypoint pastes the default layout into index.html, but only once per
+    # container (the placeholder is gone afterwards). So every start begins from the pristine
+    # page: a changed docker/lichtblick-layout.json applies on restart. Then
+    # docker/lichtblick-dark.js is loaded before the app for the dark default.
+    entrypoint:
       - sh
       - -c
       - >-
-        grep -q vs-dark.js index.html ||
+        [ -f index.pristine.html ] || cp index.html index.pristine.html;
+        cp index.pristine.html index.html;
         sed -i 's#<script defer=#<script src="vs-dark.js"></script><script defer=#' index.html;
-        exec caddy file-server --listen :8081
+        exec sh /entrypoint.sh caddy file-server --listen :8081
+    command: []
     volumes:
       - ./docker/lichtblick-layout.json:/lichtblick/default-layout.json:ro
       - ./docker/lichtblick-dark.js:/src/vs-dark.js:ro

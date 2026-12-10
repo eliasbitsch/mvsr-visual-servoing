@@ -16,7 +16,9 @@ def generate_launch_description():
                               '^/tf$', '^/tf_static$', '^/robot_description$', '^/vs/clock_viz$',
                               '^/vs/robot_description_viz$', '^/vs/scene_markers$',
                               '^/vs/debug_image/compressed$', '^/vs/features$',
-                              '^/ibvs_node/.*', '^/ground_truth/pose_error$']}],
+                              '^/ibvs_node/.*', '^/ground_truth/pose_error$',
+                              # model trace panel: one small message and 320 px JPEG per call
+                              '^/vs/detector_trace$', '^/vs/detector_input/compressed$']}],
              remappings=[('/clock', '/vs/clock_viz')]),
         Node(package='vs_bringup', executable='viz_relay.py', output='screen'),
     ])

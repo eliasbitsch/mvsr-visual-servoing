@@ -221,6 +221,8 @@ def main():
     ap.add_argument('--detectors', nargs='+', default=list(DETECTORS), choices=list(DETECTORS))
     ap.add_argument('--targets-yaml', help='default: vs_sim share directory')
     ap.add_argument('--smoke', action='store_true', help='two frames per detector')
+    ap.add_argument('--max-frames', type=int, default=0,
+                    help='evenly spaced subset of this many frames (0 = all)')
     ap.add_argument('--verifier', default='none',
                     help='also record each detector with this box verifier (vs_perception.'
                          'verifiers) as "<detector>+<verifier>": same detections, filtered')
@@ -232,6 +234,9 @@ def main():
         path = os.path.join(get_package_share_directory('vs_sim'), 'config', 'targets.yaml')
     targets_cfg = yaml.safe_load(open(path))['targets']
     frames = load_frames(args.campaign, targets_cfg, args.smoke)
+    if 0 < args.max_frames < len(frames):
+        step = len(frames) / args.max_frames
+        frames = [frames[int(i * step)] for i in range(args.max_frames)]
     examples = load_examples(args.campaign, targets_cfg)
     out_dir = os.path.join(args.campaign, 'bench')
     os.makedirs(out_dir, exist_ok=True)

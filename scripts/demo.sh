@@ -6,11 +6,20 @@
 set -e
 cd "$(dirname "$0")/.."
 export COMPOSE_FILE=${COMPOSE_FILE:-docker-compose.yml:docker-compose.fm.yml:docker-compose.wsl.yml}
+# All VLMs go through scripts/vlm_gateway.py on the Windows host (Qwen/Gemma: llama-server,
+# Opus/Astra: CLI shim); it starts and swaps them when the app's model dropdown asks for one
+GATEWAY=http://localhost:8010/v1
 
 if [ "${1:-}" = stop ]; then
   docker stop -t 15 vs-marimo vs-fm vs-lab >/dev/null 2>&1 || true
   docker compose stop foxglove lichtblick
+  curl -s -m 10 -X POST "$GATEWAY/shutdown" >/dev/null || true
   exit 0
+fi
+if ! curl -s -m 2 -o /dev/null "$GATEWAY/models" && command -v python.exe >/dev/null; then
+  echo "starting the VLM gateway on the host ..."
+  # Start-Process detaches it from this WSL session, which would otherwise take it along
+  powershell.exe -NoProfile -Command "Start-Process python.exe -ArgumentList '$(wslpath -w scripts/vlm_gateway.py)' -WindowStyle Hidden" </dev/null
 fi
 detector=${1:-grounding_dino}
 tracker=${2:-sam2}
@@ -33,8 +42,7 @@ svc light_config gz.msgs.Light 'name: "sun", type: DIRECTIONAL, pose: {position:
 EOF
 
 echo "starting perception ($detector + $tracker) and the controller ..."
-# VLM detectors use the host's Ollama (Vulkan), see README
-docker compose run -d --name vs-fm -e VS_VLM_URL=http://localhost:11434/v1 fm bash -lc \
+docker compose run -d --name vs-fm -e VS_VLM_URL=$GATEWAY fm bash -lc \
   "cd /ws/student && colcon build --symlink-install && source install/setup.bash && exec ros2 launch vs_bringup servo.launch.py detector:=$detector tracker:=$tracker detect_on_loss:=true" >/dev/null
 until docker logs vs-fm 2>&1 | grep -q -E 'models ready|process has died'; do sleep 3; done
 docker logs vs-fm 2>&1 | grep -q 'models ready' || { docker logs --tail 30 vs-fm; exit 1; }
@@ -42,7 +50,7 @@ docker logs vs-fm 2>&1 | grep -q 'models ready' || { docker logs --tail 30 vs-fm
 docker compose up -d foxglove lichtblick
 # Only on localhost, so no token
 # Display access (as the sim service) for the optional Gazebo GUI window started from the app
-docker compose run -d --name vs-marimo --no-deps -v "$PWD/notebooks:/ws/notebooks" \
+docker compose run -d --name vs-marimo --no-deps -v "$PWD/notebooks:/ws/notebooks" -e VS_VLM_URL=$GATEWAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix -v /mnt/wslg:/mnt/wslg -e DISPLAY="${DISPLAY:-:0}" \
   -e WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" -e XDG_RUNTIME_DIR=/tmp/runtime-root \
   -e GALLIUM_DRIVER=d3d12 -e MESA_D3D12_DEFAULT_ADAPTER_NAME="${VS_GPU:-NVIDIA}" \

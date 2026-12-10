@@ -3,6 +3,7 @@ Jupyter), each step followed by its measurement. Reuses the evaluation runner's 
 same ones the evaluation reports.
 """
 import io
+import json
 import math
 import subprocess
 import threading
@@ -13,8 +14,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import rclpy
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, CompressedImage
+from std_msgs.msg import String
 from vs_sim.motion import RobotMover
 
 from vs_evaluation.run_eval import (SERIES_FIELDS, TARGETS, Recorder, move_model,
@@ -109,6 +111,12 @@ class Demo(Recorder):
         self.create_subscription(CameraInfo, '/camera/camera_info',
                                  lambda m: self.cam_times.append(_stamp(m)),
                                  qos_profile_sensor_data)
+        # Model trace (perception_node.publish_trace): one entry per model call, with the image
+        self.traces, self.trace_images = deque(maxlen=30), {}
+        latched = QoSProfile(depth=20, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(String, '/vs/detector_trace', self._on_trace, latched)
+        self.create_subscription(CompressedImage, '/vs/detector_input/compressed',
+                                 self._on_trace_image, latched)
         self.mover = RobotMover(name='vs_demo_mover')
         self.mover.ready()
         self.check_sim_clock()
@@ -126,6 +134,70 @@ class Demo(Recorder):
         p = self.params = self.perception_params()
         print(f'connected: detector {p["detector"]}, tracker {p["tracker"]} '
               f'(demo tolerances: feature timeout 1.5 s, lost after 3 s)')
+
+    def _on_trace(self, msg):
+        try:
+            self.traces.append(json.loads(msg.data))
+        except ValueError:
+            pass
+
+    def _on_trace_image(self, msg):
+        if msg.header.frame_id.startswith('trace:'):
+            self.trace_images[int(msg.header.frame_id[6:])] = bytes(msg.data)
+            for old in sorted(self.trace_images)[:-30]:
+                del self.trace_images[old]
+
+    def model_trace(self, n=6):
+        """The last model calls as a chat: what the model got, how it reasoned, what it answered,
+        and what the pipeline did with it. Newest first."""
+        import base64
+        import html
+        esc = html.escape
+        if not self.traces:
+            return ('<div class="vs-trace-empty">No model call yet: the model runs when a target '
+                    'is detected (reference pose, or the tracker lost it).</div>')
+        out = []
+        for t in reversed(list(self.traces)[-n:]):
+            img = self.trace_images.get(t['id'])
+            thumb = (f'<img class="vs-trace-img" src="data:image/jpeg;base64,'
+                     f'{base64.b64encode(img).decode()}">' if img else '')
+            when = time.strftime('%H:%M:%S', time.localtime(t['time']))
+            request = (f'<details><summary>full instruction</summary><pre>{esc(t["request"])}'
+                       f'</pre></details>' if t.get('request') else '')
+            if t.get('reasoning'):
+                thinking = (f'<details open><summary>reasoning</summary>'
+                            f'<pre>{esc(t["reasoning"].strip())}</pre></details>')
+            elif t['detector'] != 'vlm' and t['boxes']:
+                # Open-vocabulary detector: no text, but its candidates show how it decided
+                cands = ''.join(f'<li>{esc(b["label"] or "?")}: score {b["score"]:.2f}</li>'
+                                for b in t['boxes'])
+                thinking = (f'<details open><summary>candidates (text-image matching)</summary>'
+                            f'<ul>{cands}</ul></details>')
+            else:
+                thinking = ''
+            answer = (f'<div class="vs-trace-label">answer</div><pre>{esc(t["answer"].strip())}'
+                      f'</pre>' if t.get('answer') else '')
+            if t['chosen'] is not None:
+                b = t['boxes'][0]['box']
+                result = (f'<span class="vs-ok">target found</span> box ({b[0]:.0f}, {b[1]:.0f}) '
+                          f'to ({b[2]:.0f}, {b[3]:.0f}) px &rarr; SAM 2 tracks it, IBVS servos')
+            elif t.get('error'):
+                result = (f'<span class="vs-none">{esc(t["error"])}</span> &rarr; no box, '
+                          'the robot does not move')
+            else:
+                result = ('<span class="vs-none">no target</span> &rarr; nothing to track, '
+                          'the robot does not move')
+            if t.get('verifier_dropped'):
+                result += f' (verifier dropped {t["verifier_dropped"]} box(es))'
+            out.append(
+                f'<div class="vs-trace">'
+                f'<div class="vs-msg vs-user"><div class="vs-trace-head">pipeline &rarr; '
+                f'{esc(t["model"])} <span class="vs-trace-time">{when}</span></div>{thumb}'
+                f'<div>find: <b>"{esc(t["prompt"])}"</b></div>{request}</div>'
+                f'<div class="vs-msg vs-model"><div class="vs-trace-head">{esc(t["model"])} '
+                f'<span class="vs-trace-time">{t["latency_s"]:.2f} s</span></div>'
+                f'{thinking}{answer}<div class="vs-trace-result">{result}</div></div></div>')
+        return '<div class="vs-trace-list">' + ''.join(out) + '</div>'
 
     def on_feat(self, m):
         super().on_feat(m)
@@ -461,6 +533,23 @@ class Demo(Recorder):
         if self.text:
             self.set_param('prompt', self.text)  # fresh detection with the new model
         return True
+
+    def unload_vlm(self):
+        """Stop the local VLM (llama-server) through scripts/vlm_gateway.py: frees VRAM and RAM.
+        A VLM still selected as detector is started again by its next request."""
+        import os
+        import urllib.request
+        url = os.environ.get('VS_VLM_URL', 'http://localhost:8010/v1').rstrip('/') + '/unload'
+        try:
+            req = urllib.request.Request(url, data=b'{}',
+                                         headers={'Content-Type': 'application/json'})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                json.load(resp)
+            print('local VLM unloaded')
+            return True
+        except Exception as exc:
+            print(f'unload failed ({url}): {exc}')
+            return False
 
     def set_verifier(self, name, timeout=300.0):
         """Switch the box verifier at runtime ('siglip' or 'none'); the first load downloads it.

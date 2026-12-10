@@ -13,3 +13,24 @@ body::before {
               rgba(249, 115, 22, 0.16) 35%,
               rgba(251, 146, 60, 0) 70%);
 }
+
+/* Model trace (Demo.model_trace): one pipeline -> model exchange per model call */
+.vs-trace-list { display: flex; flex-direction: column; gap: 14px; max-height: 720px; overflow-y: auto; }
+.vs-trace { display: flex; flex-direction: column; gap: 6px; }
+.vs-msg { border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 8px; padding: 8px 10px;
+          max-width: 760px; font-size: 0.9rem; }
+.vs-user { align-self: flex-start; background: rgba(128, 128, 128, 0.08); }
+.vs-model { align-self: flex-end; background: rgba(234, 88, 12, 0.07);
+            border-color: rgba(234, 88, 12, 0.35); }
+.vs-trace-head { font-weight: 600; margin-bottom: 4px; }
+.vs-trace-time { font-weight: 400; opacity: 0.6; margin-left: 6px; }
+.vs-trace-img { display: block; width: 240px; border-radius: 4px; margin: 4px 0; }
+.vs-trace-label { font-size: 0.8rem; opacity: 0.7; margin-top: 4px; }
+.vs-msg pre { white-space: pre-wrap; word-break: break-word; margin: 2px 0;
+              max-height: 220px; overflow-y: auto; font-size: 0.82rem; }
+.vs-msg details summary { cursor: pointer; opacity: 0.8; }
+.vs-msg ul { margin: 2px 0 2px 18px; padding: 0; }
+.vs-trace-result { margin-top: 6px; }
+.vs-ok { color: #16a34a; font-weight: 600; }
+.vs-none { color: #c2410c; font-weight: 600; }
+.vs-trace-empty { opacity: 0.7; font-style: italic; }

@@ -5,6 +5,7 @@ arrives. The worker therefore initialises a fresh tracker on that buffered frame
 through all frames since; only then is it swapped in. The running tracker keeps publishing in
 the meantime, so neither the model latency nor the replay shows up as a gap or jump.
 """
+import json
 import queue
 import threading
 import time
@@ -15,9 +16,10 @@ import rclpy
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CompressedImage, Image
+from std_msgs.msg import String
 from vs_interfaces.msg import ObjectFeatures
 
 from vs_perception import features
@@ -94,6 +96,9 @@ class PerceptionNode(Node):
         self.results = queue.Queue()
 
         self.track_box = None
+        # A detection with a box is queued but not yet applied: with detect_on_loss the model
+        # must not run again before the tracker took it (a VLM call costs seconds of GPU)
+        self.seed_pending = False
         self.track_seq = -1
         self.det_stamp = None
         self.det_mask = None
@@ -105,6 +110,14 @@ class PerceptionNode(Node):
         self.debug_pub = self.create_publisher(Image, '/vs/debug_image', 2)
         # JPEG copy for the web GUI: the raw image is ~9 MB/s, which the browser decodes slowly
         self.debug_jpeg_pub = self.create_publisher(CompressedImage, '/vs/debug_image/compressed', 2)
+        # Model trace for the demo: one JSON message per model call (prompt, reasoning, answer,
+        # boxes, latency) and the image the model got (frame_id 'trace:<id>' pairs the two)
+        # Latched (last 20 calls): a GUI that connects later still shows the recent calls
+        latched = QoSProfile(depth=20, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.trace_pub = self.create_publisher(String, '/vs/detector_trace', latched)
+        self.trace_img_pub = self.create_publisher(CompressedImage,
+                                                   '/vs/detector_input/compressed', latched)
+        self.trace_id = 0
         # A slow tracker would otherwise work through a backlog of stale frames
         qos = qos_profile_sensor_data
         if self.tracker.slow:
@@ -171,6 +184,7 @@ class PerceptionNode(Node):
                 # view (the evaluation sets it after every move, so no track carries over)
                 self.prompt = c.value
                 self.track_box = None
+                self.seed_pending = False
                 self.get_logger().info(f'prompt "{self.prompt}", new detection')
             elif c.name == 'detector_period':
                 self.period = c.value
@@ -217,7 +231,7 @@ class PerceptionNode(Node):
             with self.latest_lock:
                 frame = self.latest
             # detect_on_loss: the model only runs while there is no track to follow
-            idle = self.detect_on_loss and self.track_box is not None
+            idle = self.detect_on_loss and (self.track_box is not None or self.seed_pending)
             if frame is None or idle or time.monotonic() < next_run:
                 time.sleep(0.005)
                 continue
@@ -225,13 +239,18 @@ class PerceptionNode(Node):
             seq, stamp, img = frame
             prompt = self.prompt
             t0 = time.monotonic()
+            self.detector.last_trace = None
+            n_raw = 0
+            error = ''
             try:
                 dets = self.detector.detect(img, prompt)
+                n_raw = len(dets)
             except Exception as exc:  # keep the node alive, the tracker may still run
                 # OSError covers timeouts and refused connections of the VLM servers: transient,
                 # not a fault of the stack (the evaluation restarts the stack on 'detector failed')
                 kind = 'detector request failed' if isinstance(exc, OSError) else 'detector failed'
                 self.get_logger().error(f'{kind}: {exc}')
+                error = f'{kind}: {exc}'
                 dets = []
             # Inside the timed span: the verifier's cost is part of the detector latency
             try:
@@ -246,8 +265,63 @@ class PerceptionNode(Node):
                 time.sleep(self.delay)
             latency = time.monotonic() - t0
             best = max(dets, key=lambda d: d.score) if dets else None
+            self.publish_trace(img, prompt, dets, best, latency, n_raw, error)
             replay = self.replay_tracker(seq, best.box) if best else None
+            self.seed_pending = best is not None
             self.results.put((stamp, prompt, best, latency, replay))
+
+    def publish_trace(self, img, prompt, dets, best, latency, n_raw, error=''):
+        """One message per model call for the demo's model trace; never breaks detection."""
+        try:
+            self.trace_id += 1
+            extra = getattr(self.detector, 'last_trace', None) or {}
+            ranked = sorted(dets, key=lambda d: d.score, reverse=True)[:5]
+            # The VLM detector knows its served model even when it came from VS_VLM_MODEL
+            served = getattr(self.detector, 'model', None)
+            model = served if isinstance(served, str) and served else (self.det_model
+                                                                     or self.det_name)
+            trace = {
+                'id': self.trace_id, 'time': time.time(),
+                'detector': self.det_name, 'model': model,
+                'prompt': prompt, 'latency_s': round(latency, 3),
+                'boxes': [{'box': [round(float(v), 1) for v in d.box],
+                           'score': round(float(d.score), 3), 'label': d.label} for d in ranked],
+                'chosen': 0 if best is not None else None,
+                'verifier_dropped': max(0, n_raw - len(dets)),
+                'request': extra.get('request', ''), 'reasoning': extra.get('reasoning', ''),
+                'answer': extra.get('answer', ''), 'error': error,
+            }
+            small = cv2.resize(img, (320, int(320 * img.shape[0] / img.shape[1])),
+                               interpolation=cv2.INTER_AREA)
+            ok, jpg = cv2.imencode('.jpg', cv2.cvtColor(small, cv2.COLOR_RGB2BGR),
+                                   [cv2.IMWRITE_JPEG_QUALITY, 80])
+            if ok:
+                msg = CompressedImage(format='jpeg', data=jpg.tobytes())
+                msg.header.stamp = self.get_clock().now().to_msg()
+                msg.header.frame_id = f'trace:{self.trace_id}'
+                self.trace_img_pub.publish(msg)
+            self.trace_pub.publish(String(data=json.dumps(trace)))
+            # Readable copy for Lichtblick's log panel (filtered there on "model call")
+            if best is not None:
+                b = best.box
+                outcome = f'target at ({b[0]:.0f},{b[1]:.0f})-({b[2]:.0f},{b[3]:.0f}) px'
+            elif error:
+                outcome = f'{error}, robot stays'
+            else:
+                outcome = 'no target, robot stays'
+            if trace['reasoning']:
+                why = '\n  reasoning: ' + ' '.join(trace['reasoning'].split())[:400]
+            elif self.det_name != 'vlm' and ranked:
+                why = '\n  candidates: ' + ', '.join(f'{d.label or "?"} {d.score:.2f}'
+                                                     for d in ranked)
+            else:
+                why = ''
+            answer = (f'\n  answer: {" ".join(trace["answer"].split())[:200]}'
+                      if trace['answer'] else '')
+            self.get_logger().info(f'model call: {trace["model"]} "{prompt}" -> {outcome} '
+                                   f'({latency:.2f} s){why}{answer}')
+        except Exception as exc:
+            self.get_logger().warn(f'model trace not published: {exc}', throttle_duration_sec=10.0)
 
     def buffered_since(self, seq):
         with self.latest_lock:
@@ -280,6 +354,7 @@ class PerceptionNode(Node):
         fresh = arrived = False
         while not self.results.empty():
             stamp, prompt, best, latency, replay = self.results.get_nowait()
+            self.seed_pending = False  # set before the put, so this result is the pending one
             if prompt != self.prompt:
                 continue
             arrived = True

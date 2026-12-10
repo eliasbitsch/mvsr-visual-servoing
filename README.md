@@ -75,7 +75,12 @@ Then open <http://localhost:8081/?ds=foxglove-websocket&ds.url=ws://localhost:87
 (`docker/lichtblick-layout.json`) loads by default, in dark mode: the UR5e and the objects of the
 lab world in 3D, the camera with the detection, plots of the image feature error, the ground-truth
 pose error and the commanded camera velocity, a converged timeline, and buttons for *Capture
-reference*, *Start servoing* and *Stop*. With the GUI the simulation can run with
+reference*, *Start servoing* and *Stop*. The right column shows the foundation model's side: the
+image of its last call and a chat of every call (prompt, reasoning, raw answer, result). That chat
+is a small Lichtblick extension: drag `docker/lichtblick-model-trace/vs.model-trace-1.0.0.foxe`
+into the Lichtblick window once per browser (or user menu, *Extensions*, which accepts the
+file too). The panel and the calls are latched, so a browser that connects later still shows the
+last 20 calls. With the GUI the simulation can run with
 `gazebo_gui:=false`. If an older layout shows up, delete the stored layout in Lichtblick (Layouts
 tab) and reload. The bridge waits until the `fm` service has built `student_ws`, so start `fm`
 first. Stop the GUI with `docker compose stop foxglove lichtblick`; nothing here starts on its own.
@@ -145,6 +150,14 @@ buttons (reference pose + detection, capture reference, start configuration, ser
 test, occlusion and light), shows a live flowchart of the pipeline, the measurements of every run
 and a session table; prompts come from presets or free text. A switch opens Gazebo's own window as
 a client of the running server.
+
+The model dropdown switches between the models of the final comparison at runtime: Grounding DINO
+tiny / base, Qwen 4 35B-A3B and Gemma 4 E4B (local, llama.cpp), Claude Opus 5.5 and GPT-6.2 Astra
+(cloud, through their CLIs). All VLMs go through `scripts/vlm_gateway.py` on the Windows host
+(port 8010), which `demo.sh` starts: it launches llama-server with the requested model (one at a
+time, the first load takes up to 2 min) or the CLI shim, and turns thinking on for Gemma 4.
+*Unload local VLM* stops llama-server and frees VRAM and RAM; `demo.sh stop` also stops the
+gateway.
 
 For a laptop GPU the demo runs lighter than the evaluation: camera 10 Hz, 2 ms physics steps and
 no shadows (set at runtime, the world file stays as given), perception throttled to 2 Hz while

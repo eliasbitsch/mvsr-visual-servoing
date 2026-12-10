@@ -240,6 +240,45 @@
       ],
       "isSynced": true,
       "showPoints": false
+    },
+    "Image!modelinput": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "imageMode": {
+        "imageTopic": "/vs/detector_input/compressed"
+      },
+      "lichtblickPanelTitle": "What the model got (last call)"
+    },
+    "VS model trace.Model trace!trace": {
+      "lichtblickPanelTitle": "Model calls: what it got, thought, answered"
     }
   },
   "globalVariables": {},
@@ -270,22 +309,32 @@
       "splitPercentage": 68
     },
     "second": {
-      "first": "Image!debug",
-      "second": {
-        "first": "Plot!feature",
+      "first": {
+        "first": "Image!debug",
         "second": {
-          "first": "Plot!pose",
-          "second": "Plot!twist",
+          "first": "Plot!feature",
+          "second": {
+            "first": "Plot!pose",
+            "second": "Plot!twist",
+            "direction": "column",
+            "splitPercentage": 50
+          },
           "direction": "column",
-          "splitPercentage": 50
+          "splitPercentage": 33
         },
         "direction": "column",
-        "splitPercentage": 33
+        "splitPercentage": 40
       },
-      "direction": "column",
-      "splitPercentage": 40
+      "second": {
+        "first": "Image!modelinput",
+        "second": "VS model trace.Model trace!trace",
+        "direction": "column",
+        "splitPercentage": 30
+      },
+      "direction": "row",
+      "splitPercentage": 50
     },
     "direction": "row",
-    "splitPercentage": 50
+    "splitPercentage": 40
   }
 }
