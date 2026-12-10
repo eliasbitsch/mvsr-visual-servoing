@@ -246,3 +246,52 @@ We report all of these.
 | Timeouts / failed calls scored as answers | (our own finding, entry 1) | fixed: `valid` column, `no answer` outcome |
 | Latency measured on a busy or throttled GPU | (our own) | GPU load logged before every campaign, cool-down between blocks |
 | Quantized local vs. full cloud models | (our own, entry 3) | precision listed per model |
+
+---
+
+## 6. Benchmark: failed calls were scored as answers too
+
+**Seen (23:40).** The offline benchmark for Astra (nominal images, 104 queries) reported
+"correct by text 0.11". 92 of the 104 calls had returned HTTP 502 within 3 s (Astra's usage
+limit after the live runs). `bench_detectors` caught the exception, stored an empty detection
+list and scored the query: "not found" for real objects, "correctly rejected" for negatives and
+traps. The same pitfall as entry 1, in the offline part. A second case in the same log: every
+OWLv2 example-image query (16) failed with `'list' object has no attribute 'shape'` and was
+scored "not found", so OWLv2's "correct by example image" read 0.00.
+
+**Fixed.**
+- A failed call writes no row. If more than 25 % of a detector's calls fail, it writes nothing
+  at all, so the next run tries that detector again instead of skipping it as done.
+- OWLv2: the image-guided post-processing needs `target_sizes` as a tensor (the text path
+  accepts a list). Rerun: correct by example image 0.56 (was 0.00), by text 0.29, false boxes
+  on traps 0.31.
+- The 104 Astra rows were removed; Astra has no offline benchmark in `final_v2_quick` (its
+  live runs, entries 4 and 5, are valid). Backup: `bench/results.before_error_fix.csv`.
+- `run_campaign.py --no-post` skips benchmark and notebook, so a block can be added without
+  sending a cloud model that is out of quota into the benchmark again.
+
+**Learned.** Every place that turns a model call into a score needs the distinction
+"answered" vs. "did not answer". Check the error lines of every log, not only the summary line.
+
+---
+
+## 7. New objects: transparent water bottle, metal can
+
+**Setup.** `vs_evaluation/extra_objects.py` spawns two objects into the lab world at run time
+(`run_eval --scene extended`), without touching the lab package:
+- water bottle: transparent body, shoulder and neck (alpha 0.25), white cap, 0.23 m tall;
+- metal can: PBR metal (metalness 0.9, roughness 0.2), same size as the red can.
+
+A second instance of the lab's ground-truth node reads `config/targets_extended.yaml` (lab
+targets plus the two new ones); the lab instance is muted by an unknown `active_target`, so
+exactly one node publishes the ground truth. A test checks that the lab part of the file equals
+the lab's `targets.yaml` and that the new objects keep their distance to the old ones.
+
+**First block (`ext_plain_dino`, Grounding DINO + SAM 2, plain names).** The four lab objects
+converged as before (3/4 within 5 mm, ball 5.4 mm), so the extended scene does not disturb the
+setup. Both new objects failed, and both for perception reasons:
+- "metal can": DINO boxes the red can (the noun wins over the material), already in the
+  reference view; the arm converges in the image onto the wrong object, 0.25 m from the goal.
+- "water bottle": seen from above the bottle is a white cap and a faint ring. DINO boxes the
+  grey robot link at the image edge instead; servoing towards it drives the tool out of the
+  workspace (safety stop).
