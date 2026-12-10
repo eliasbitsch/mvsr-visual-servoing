@@ -14,6 +14,7 @@ its timer return early), so exactly one node publishes /ground_truth/*.
 import json
 import math
 import os
+import signal
 import subprocess
 
 import yaml
@@ -21,6 +22,7 @@ import yaml
 TARGETS_FILE = os.environ.get(
     'VS_TARGETS_EXTENDED', '/ws/student/src/vs_evaluation/config/targets_extended.yaml')
 MUTED = '__extended_scene__'
+NODE_ARG = '__node:=ground_truth_extended'
 
 # (target, prompt, symmetry seen from above)
 EXTRA_TARGETS = {
@@ -94,6 +96,20 @@ def remove_all(gz_service):
             pass  # not there
 
 
+def kill_leftovers():
+    """Stop every ground_truth_extended instance in this container."""
+    try:
+        subprocess.run(['pkill', '-f', NODE_ARG], check=False)
+    except FileNotFoundError:  # no procps: fall back to /proc
+        for pid in filter(str.isdigit, os.listdir('/proc')):
+            try:
+                with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                    if NODE_ARG.encode() in f.read() and int(pid) != os.getpid():
+                        os.kill(int(pid), signal.SIGTERM)
+            except (OSError, ProcessLookupError):
+                pass
+
+
 class ExtendedGroundTruth:
     """Second ground_truth instance with the extended targets; mutes the lab instance."""
 
@@ -102,11 +118,15 @@ class ExtendedGroundTruth:
         self.proc = None
 
     def start(self, active='red_can'):
+        # A run that crashed leaves its instance behind when only the sim is restarted (the
+        # perception container stays). On 11.12. such a leftover kept publishing the old pose
+        # next to the new instance, and the recorded ground truth jumped between the two
+        kill_leftovers()
         self.proc = subprocess.Popen(
             ['ros2', 'run', 'vs_sim', 'ground_truth', '--ros-args',
-             '-r', '__node:=ground_truth_extended', '-p', 'use_sim_time:=true',
+             '-r', NODE_ARG, '-p', 'use_sim_time:=true',
              '-p', f'targets_file:={TARGETS_FILE}', '-p', f'active_target:={active}'],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.mute_lab()
 
     def mute_lab(self):
@@ -115,10 +135,12 @@ class ExtendedGroundTruth:
 
     def stop(self):
         if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+            # The whole group: `ros2 run` starts the node as a child process
+            os.killpg(self.proc.pid, signal.SIGTERM)
             try:
                 self.proc.wait(10)
             except subprocess.TimeoutExpired:
-                self.proc.kill()
+                os.killpg(self.proc.pid, signal.SIGKILL)
+        kill_leftovers()
         # Hand the topics back to the lab node
         self.set_param('active_target', 'red_can', node='ground_truth')
