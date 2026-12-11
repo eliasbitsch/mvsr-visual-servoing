@@ -35,6 +35,8 @@ GGUF_VLM_URL = 'http://localhost:8012'
 GGUF_MODELS = ('qwen4-35b-a3b', 'gemma-4-e4b')
 # bench_detectors keys of those models -> served model
 BENCH_GGUF = {'qwen4_35b': 'qwen4-35b-a3b', 'gemma4_e4b_gguf': 'gemma-4-e4b'}
+# bench_detectors keys of the cloud models, served by the CLI shim on the host
+BENCH_CLI = ('opus55', 'gpt6_astra', 'astra62', 'sol62')
 MIN_FREE_GB = 3.0
 RESUME_FREE_GB = 8.0
 # Laptop GPU: after hours at the limit it throttles, and later blocks would get slower
@@ -481,7 +483,10 @@ def main():
             # One call per server setup: the host shims for the cloud models, then one llama-server
             # model at a time (it holds only one); finished detectors are skipped by bench_detectors
             detectors = spec.get('bench_detectors') or []
-            groups = [('claude', [d for d in detectors if d not in BENCH_GGUF])]
+            first = [d for d in detectors if d not in BENCH_GGUF]
+            # The CLI shim only if a cloud model is among them (a machine without the CLI
+            # logins, e.g. a teammate's laptop with only the detectors, does not need it)
+            groups = [('claude' if any(d in BENCH_CLI for d in first) else None, first)]
             groups += [(BENCH_GGUF[d], [d]) for d in detectors if d in BENCH_GGUF]
             for server, keys in groups:
                 if not keys and detectors:

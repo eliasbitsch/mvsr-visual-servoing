@@ -245,8 +245,8 @@ We report all of these.
 
 | pitfall | source | us |
 |---|---|---|
-| Prompt wording changes the ranking | [Promptception](https://arxiv.org/html/2509.03986v1), [Fragile benchmarks](https://arxiv.org/html/2512.17875v2) | prompt levels (category to description) instead of one wording; still one wording per level |
-| Small samples reorder models | [Fragile benchmarks](https://arxiv.org/html/2512.17875v2) | 4 objects x few views: report counts ("3/4"), add intervals, no rankings from single runs |
+| Prompt wording changes the accuracy (up to 15 % for some prompts and models) | [Promptception](https://arxiv.org/html/2509.03986v1) | prompt levels (category to description) instead of one wording; still one wording per level |
+| Small samples reorder models (resampled ~100-item subsets reorder leaderboards); even the colour of a visual marker in the image can change the ranking | [Visually Prompted Benchmarks Are Surprisingly Fragile](https://arxiv.org/html/2512.17875v2) | 4 objects x few views: report counts ("3/4"), add intervals, no rankings from single runs |
 | N-acc alone rewards "always no" | [GREC](https://arxiv.org/pdf/2308.16182) | trap rate always shown next to the attribute rate |
 | Timeouts / failed calls scored as answers | (our own finding, entry 1) | fixed: `valid` column, `no answer` outcome |
 | Latency measured on a busy or throttled GPU | (our own) | GPU load logged before every campaign, cool-down between blocks |

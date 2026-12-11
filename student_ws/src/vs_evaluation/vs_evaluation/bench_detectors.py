@@ -8,6 +8,13 @@ Writes <campaign>/bench/results.csv (one row per query) and prints a summary.
 Text vs. example image: detectors marked 'example' also get each visible object as a crop of its
 reference frame (top view at the goal pose, nominal block) instead of a text prompt, level
 'example'. The reference frames themselves are not queried that way (the crop comes from them).
+
+Extended scene (condition 'extended scene', frames of the block ext_plain_dino): the lab objects
+plus the transparent water bottle and the metal can of vs_evaluation.extra_objects, with their own
+prompts and traps. Every detector gets these frames, whatever its 'conditions' subset.
+
+Resumable per query: a query already in results.csv is not asked again, so a campaign whose
+benchmark ran before new frames or prompts existed only gets the missing queries.
 """
 import argparse
 import csv
@@ -21,17 +28,31 @@ import cv2
 import numpy as np
 import yaml
 
-# Prompt levels: plain category, the main-run attribute prompt, synonym, indirect description
+from vs_evaluation import extra_objects
+
+# Prompt levels: plain category, the main-run attribute prompt, synonym, indirect description.
+# The descriptions are the ones of run_eval.HARD_PROMPTS (same wording in both parts)
 PROMPTS = {
     'red_can': {'category': 'can', 'attribute': 'red can', 'synonym': 'red soda tin',
                 'description': 'the object with the colour of a ripe tomato'},
     'blue_box': {'category': 'box', 'attribute': 'blue box', 'synonym': 'blue carton',
                  'description': 'the flat rectangular object'},
+    # "the drinking vessel" until 11.12.: ambiguous (a drinks can is one too), see run_eval
     'green_cup': {'category': 'cup', 'attribute': 'green cup', 'synonym': 'green mug',
-                  'description': 'the drinking vessel'},
+                  'description': 'the object with the colour of fresh grass'},
     'yellow_ball': {'category': 'ball', 'attribute': 'yellow ball', 'synonym': 'yellow sphere',
                     'description': 'the round object that can roll'},
 }
+_EXTRA_DESC = {t: p for t, p, lvl in extra_objects.EXTRA_HARD_PROMPTS if lvl == 'description'}
+# Objects of the extended scene only. "can" for the metal can is meant: with the red can in view,
+# the bare category is ambiguous, which is what the category level shows
+EXTRA_PROMPTS = {
+    'water_bottle': {'category': 'bottle', 'attribute': 'water bottle',
+                     'synonym': 'plastic bottle', 'description': _EXTRA_DESC['water_bottle']},
+    'metal_can': {'category': 'can', 'attribute': 'metal can', 'synonym': 'tin can',
+                  'description': _EXTRA_DESC['metal_can']},
+}
+EXTENDED = 'extended scene'
 # The two marker boards of the lab world, named in words outside everyday object classes
 PROMPTS.update({
     'aruco': {'rare': 'black and white square marker'},
@@ -42,17 +63,26 @@ NEGATIVES = ['purple bottle', 'black phone']
 # Not in the scene either, but colour and noun each match a different object that is: a detector
 # that matches the words one by one finds the red can for "blue can"
 TRAPS = ['blue can', 'red box', 'green ball', 'yellow cup']
-# Radius for round objects; box and boards use their footprint
+# In the extended scene a bottle is in view, so "purple bottle" is no longer a clean negative;
+# the new traps combine words of the new objects with the lab ones
+EXT_NEGATIVES = ['black phone']
+EXT_TRAPS = TRAPS + [p for _, p, lvl in extra_objects.EXTRA_HARD_PROMPTS if lvl == 'trap']
+# Radius for round objects; box and boards use their footprint. The bottle's neck is narrower
+# than its body, but from above the body sets the box
 SHAPES = {'red_can': ('cylinder', 0.033), 'green_cup': ('cylinder', 0.04),
           'yellow_ball': ('sphere', 0.035), 'blue_box': ('box', None),
-          'aruco': ('box', None), 'feature': ('box', None)}
+          'aruco': ('box', None), 'feature': ('box', None),
+          'water_bottle': ('cylinder', 0.033), 'metal_can': ('cylinder', 0.033)}
 # Levels without the object in the image: scored only by false positives
 ABSENT_LEVELS = ('negative', 'trap')
 EXAMPLE_TARGETS = ('red_can', 'blue_box', 'green_cup', 'yellow_ball')
 # Context around the object in the example crop, as a fraction of its box size
 EXAMPLE_MARGIN = 0.15
 CONDITIONS = {'main_dino_sam2': 'nominal', 'rob_occl40': 'occlusion 40%',
-              'rob_light30': 'light 30%', 'rob_light150': 'light 150%'}
+              'rob_light30': 'light 30%', 'rob_light150': 'light 150%',
+              'ext_plain_dino': EXTENDED}
+# Lab conditions in the order the 'conditions' count of a detector picks them
+LAB_CONDITIONS = [c for c in CONDITIONS.values() if c != EXTENDED]
 DETECTORS = {
     'grounding_dino': {}, 'owlv2': {'example': True}, 'yolo_world': {}, 'florence2': {},
     'sam3': {},
@@ -151,7 +181,10 @@ def load_frames(campaign, targets_cfg, smoke):
             h, w = img.shape[:2]
             objects = {}
             # Under occlusion only the occluded target is a test case; the others are not covered
-            candidates = [view['target']] if condition.startswith('occlusion') else list(PROMPTS)
+            if condition.startswith('occlusion'):
+                candidates = [view['target']]
+            else:
+                candidates = list(PROMPTS) + (list(EXTRA_PROMPTS) if condition == EXTENDED else [])
             for obj in candidates:
                 box, frac = gt_box(view, object_points(targets_cfg[obj], obj), w, h)
                 if box is not None and frac >= 0.5:
@@ -163,11 +196,13 @@ def load_frames(campaign, targets_cfg, smoke):
     return frames
 
 
-def load_examples(campaign, targets_cfg, block='main_dino_sam2'):
-    """Object crops from the reference frames of the nominal block: the example images."""
+def load_examples(campaign, targets_cfg, block='main_dino_sam2', ext_block='ext_plain_dino'):
+    """Object crops from the reference frames of the nominal block: the example images. The new
+    objects of the extended scene take theirs from the reference frames of that block."""
     examples = {}
-    for name in EXAMPLE_TARGETS:
-        png = os.path.join(campaign, block, 'images', f'{name}_reference.png')
+    sources = [(n, block) for n in EXAMPLE_TARGETS] + [(n, ext_block) for n in EXTRA_PROMPTS]
+    for name, src in sources:
+        png = os.path.join(campaign, src, 'images', f'{name}_reference.png')
         if not os.path.exists(png):
             continue
         view = json.load(open(png[:-4] + '.json'))
@@ -184,15 +219,31 @@ def load_examples(campaign, targets_cfg, block='main_dino_sam2'):
 
 
 def queries(frame, examples=None):
+    prompts = {**PROMPTS, **EXTRA_PROMPTS}
     for name, (box, frac) in frame['objects'].items():
-        for level, prompt in PROMPTS[name].items():
+        for level, prompt in prompts[name].items():
             yield name, level, prompt, box, frac
         if examples and name in examples and not frame['image'].endswith('_reference'):
-            yield name, 'example', f'example image of the {PROMPTS[name]["attribute"]}', box, frac
-    for prompt in NEGATIVES:
+            yield name, 'example', f'example image of the {prompts[name]["attribute"]}', box, frac
+    extended = frame['condition'] == EXTENDED
+    for prompt in EXT_NEGATIVES if extended else NEGATIVES:
         yield '', 'negative', prompt, None, 0.0
-    for prompt in TRAPS:
+    for prompt in EXT_TRAPS if extended else TRAPS:
         yield '', 'trap', prompt, None, 0.0
+
+
+def query_key(detector, condition, image, name, level, prompt):
+    """Identity of one query in results.csv, for resuming."""
+    return (detector, condition, image, name, level, prompt)
+
+
+def detector_frames(frames, spec):
+    """The frames a detector gets: its first `conditions` lab conditions (slow models see fewer),
+    optionally only some start poses, and always the extended scene."""
+    lab = LAB_CONDITIONS[:spec.get('conditions', len(LAB_CONDITIONS))]
+    return [f for f in frames
+            if (f['condition'] in lab or f['condition'] == EXTENDED)
+            and (not spec.get('starts') or f['image'].split('_')[-1] in spec['starts'])]
 
 
 def unload_ollama(url='http://localhost:11434'):
@@ -241,6 +292,9 @@ def main():
         from ament_index_python.packages import get_package_share_directory
         path = os.path.join(get_package_share_directory('vs_sim'), 'config', 'targets.yaml')
     targets_cfg = yaml.safe_load(open(path))['targets']
+    # Poses of the new objects; the lab part of that file equals the lab's (test_extended_targets)
+    ext_cfg = extra_objects.load_targets()['targets']
+    targets_cfg.update({k: ext_cfg[k] for k in EXTRA_PROMPTS})
     frames = load_frames(args.campaign, targets_cfg, args.smoke)
     if args.conditions:
         frames = [f for f in frames if f['condition'] in args.conditions]
@@ -251,9 +305,11 @@ def main():
     out_dir = os.path.join(args.campaign, 'bench')
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, 'results.csv')
-    done = set()
+    done = set()  # queries already answered, query_key per row
     if os.path.exists(out_path):
-        done = {r['detector'] for r in csv.DictReader(open(out_path))}
+        with open(out_path, newline='') as fh:
+            done = {query_key(r['detector'], r['condition'], r['image'], r['object'],
+                              r['level'], r['prompt']) for r in csv.DictReader(fh)}
     print(f'{len(frames)} frames, {sum(len(f["objects"]) for f in frames)} objects', flush=True)
 
     import torch
@@ -262,23 +318,35 @@ def main():
         from vs_perception.verifiers import VERIFIERS
         verifier = VERIFIERS.create(args.verifier, device='cuda')
         verifier.load()
-    failed = []
+    not_loaded = []  # detectors that did not load: reported at the end
     with open(out_path, 'a', newline='') as fh:
         writer = csv.DictWriter(fh, FIELDS)
         if fh.tell() == 0:  # also after a crash that left only the header behind
             writer.writeheader()
         for key in args.detectors:
             vkey = f'{key}+{args.verifier}' if verifier else None
-            # The raw rows are written only if missing, so a detector benchmarked before can
-            # get its verified variant without duplicating its own rows
-            write_raw = key not in done
-            if not write_raw and (vkey is None or vkey in done):
+            spec = DETECTORS[key]
+            subset = detector_frames(frames, spec)
+            own_examples = examples if spec.get('example') else None
+
+            def missing(det_key, frame, name, level, prompt):
+                return query_key(det_key, frame['condition'], frame['image'], name, level,
+                                 prompt) not in done
+
+            # Same prompt back to back: models that encode the text once per prompt change
+            # (YOLO-World) are timed as in the closed loop, where the prompt is fixed. A query
+            # is asked if its raw row or its verified row is missing; the raw row is only
+            # written if missing, so a detector benchmarked before can get its verified
+            # variant without duplicating its own rows
+            jobs = sorted(((q[2], i, frame, q) for i, frame in enumerate(subset)
+                           for q in queries(frame, own_examples)
+                           if missing(key, frame, *q[:3])
+                           or (vkey and q[1] != 'example' and missing(vkey, frame, *q[:3]))),
+                          key=lambda j: (j[0], j[1]))
+            if not jobs:
                 print(f'{key}: done, skipped', flush=True)
                 continue
-            spec = DETECTORS[key]
-            subset = [f for f in frames
-                      if f['condition'] in list(CONDITIONS.values())[:spec.get('conditions', 4)]
-                      and (not spec.get('starts') or f['image'].split('_')[-1] in spec['starts'])]
+            print(f'{key}: {len(jobs)} queries to ask', flush=True)
             if spec.get('name') != 'vlm':
                 unload_ollama()
             try:
@@ -286,7 +354,7 @@ def main():
                 det.detect(subset[0]['rgb'], 'red can')  # warm-up, not timed
             except Exception as exc:  # e.g. a VLM server that is not up: keep the others
                 print(f'{key}: load failed: {exc}', flush=True)
-                failed.append(key)
+                not_loaded.append(key)
                 continue
             rows, vrows = [], []
 
@@ -301,12 +369,10 @@ def main():
                         'false_positive': int(box is None and bool(dets)),
                         'latency_s': round(latency, 4)}
 
-            # Same prompt back to back: models that encode the text once per prompt change
-            # (YOLO-World) are timed as in the closed loop, where the prompt is fixed
-            own_examples = examples if spec.get('example') else None
-            jobs = sorted(((q[2], i, frame, q) for i, frame in enumerate(subset)
-                           for q in queries(frame, own_examples)), key=lambda j: (j[0], j[1]))
-            failed = 0
+            # Failed calls of this detector. Until 11.12. this counter reused the name of the
+            # list of detectors that did not load: the next load failure crashed on int.append,
+            # and a single failed call of the last detector ended the benchmark with exit 1
+            failed_calls = 0
             for _, _, frame, (name, level, prompt, box, frac) in jobs:
                 t0 = time.monotonic()
                 try:
@@ -318,46 +384,53 @@ def main():
                     # A failed call (HTTP 502, usage limit) is no answer of the model: no row,
                     # instead of a row scored "not found" / "correctly rejected"
                     print(f'{key} {frame["image"]} "{prompt}": {exc}', flush=True)
-                    failed += 1
+                    failed_calls += 1
                     continue
                 latency = time.monotonic() - t0
-                rows.append(result(key, frame, name, level, prompt, box, frac, dets, latency))
-                if verifier and level != 'example':  # the verifier compares with text
+                if missing(key, frame, name, level, prompt):
+                    rows.append(result(key, frame, name, level, prompt, box, frac, dets,
+                                       latency))
+                if vkey and level != 'example':  # the verifier compares with text
                     t1 = time.monotonic()
                     kept = verifier.filter(frame['rgb'], prompt, list(dets))
-                    vrows.append(result(vkey, frame, name, level, prompt, box, frac, kept,
-                                        latency + time.monotonic() - t1))
-            if failed > MAX_FAILED_SHARE * len(jobs):
+                    if missing(vkey, frame, name, level, prompt):
+                        vrows.append(result(vkey, frame, name, level, prompt, box, frac, kept,
+                                            latency + time.monotonic() - t1))
+            if failed_calls > MAX_FAILED_SHARE * len(jobs):
                 # Mostly failed calls (e.g. Astra out of quota): write nothing, so the next
-                # run tries this detector again instead of skipping it as done
-                print(f'{key}: {failed} of {len(jobs)} calls failed, no rows written',
+                # run asks these queries again
+                print(f'{key}: {failed_calls} of {len(jobs)} calls failed, no rows written',
                       flush=True)
                 del det
                 gc.collect()
+                torch.cuda.empty_cache()
                 continue
-            for k, rs, write in ((key, rows, write_raw), (vkey, vrows, verifier is not None)):
-                if not write or not rs:
+            for k, rs in ((key, rows), (vkey, vrows)):
+                if not rs:
                     continue
                 writer.writerows(rs)
                 fh.flush()
-                pos = [r for r in rs if r['level'] not in ABSENT_LEVELS + ('example',)]
-                ex = [r for r in rs if r['level'] == 'example']
-                neg = [r for r in rs if r['level'] == 'negative']
-                trap = [r for r in rs if r['level'] == 'trap']
-                parts = [f'correct by text {np.mean([r["correct"] for r in pos]):.2f}',
-                         f'FP on negatives {np.mean([r["false_positive"] for r in neg]):.2f}',
-                         f'FP on traps {np.mean([r["false_positive"] for r in trap]):.2f}']
-                if ex:
-                    by_example = np.mean([r['correct'] for r in ex])
-                    parts.append(f'correct by example image {by_example:.2f}')
-                parts.append(f'median latency {np.median([r["latency_s"] for r in rs]):.3f} s')
-                print(f'{k}: {len(rs)} queries, ' + ', '.join(parts), flush=True)
+                print(f'{k}: {len(rs)} new queries, ' + summary_line(rs), flush=True)
             del det
             gc.collect()
             torch.cuda.empty_cache()
-    if failed:  # visible to run_campaign.py instead of a silently shorter table
-        print(f'models that did not load: {failed}', flush=True)
+    if not_loaded:  # visible to run_campaign.py instead of a silently shorter table
+        print(f'models that did not load: {not_loaded}', flush=True)
         raise SystemExit(1)
+
+
+def summary_line(rs):
+    """Accuracy, false positives and latency of a list of result rows, for the log."""
+    def mean(key, level_filter):
+        vals = [r[key] for r in rs if level_filter(r['level'])]
+        return f'{np.mean(vals):.2f}' if vals else '-'
+    parts = [f'correct by text {mean("correct", lambda l: l not in ABSENT_LEVELS + ("example",))}',
+             f'FP on negatives {mean("false_positive", lambda l: l == "negative")}',
+             f'FP on traps {mean("false_positive", lambda l: l == "trap")}']
+    if any(r['level'] == 'example' for r in rs):
+        parts.append(f'correct by example image {mean("correct", lambda l: l == "example")}')
+    parts.append(f'median latency {np.median([r["latency_s"] for r in rs]):.3f} s')
+    return ', '.join(parts)
 
 
 if __name__ == '__main__':
