@@ -42,6 +42,11 @@ blocks:
   det_gemma4_e2b:
     launch: {detector: vlm, vlm_model: 'gemma4:e2b'}
     eval: {starts: [1, 4, 7], timeout: 90}
+  # Gemma's SAM 2 mask of the cup is 11 % smaller than DINO's (22 mm height error without any
+  # occluder, EVAL_LOG entry 10): does the enclosing circle remove that bias too?
+  det_gemma4_e2b_circle:
+    launch: {detector: vlm, vlm_model: 'gemma4:e2b'}
+    eval: {features: circle, timeout: 90}
   hard_gemma4_e2b:
     launch: {detector: vlm, vlm_model: 'gemma4:e2b'}
     eval: {prompt_set: hard, starts: [1, 4, 7], timeout: 90}
@@ -75,7 +80,8 @@ chunks:
               rob_occl40_circle, rob_occl20_mid, rob_occl20_mid_circle, rob_occl40_mid,
               rob_occl40_mid_circle]
   prompts: [hard_dino, ext_plain_dino, ext_hard_dino]
-  small_vlm: [rob_light30, rob_light150, det_gemma4_e2b, hard_gemma4_e2b, rob_occl20_gemma4_e2b,
+  small_vlm: [rob_light30, rob_light150, det_gemma4_e2b, det_gemma4_e2b_circle,
+              hard_gemma4_e2b, rob_occl20_gemma4_e2b,
               rob_occl20_circle_gemma4_e2b, rob_occl40_gemma4_e2b, rob_occl40_circle_gemma4_e2b,
               rob_light30_gemma4_e2b, rob_light150_gemma4_e2b, ext_plain_gemma4_e2b,
               ext_hard_gemma4_e2b]

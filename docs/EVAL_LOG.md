@@ -509,8 +509,10 @@ Findings:
 - **Gemma's cup bias is the occlusion mechanism without an occluder.** Gemma's box seeds a SAM 2
   mask 11 % smaller than DINO's (14 780 vs 16 615 px), the area feature reads "too far", the arm
   ends 22 mm off in height (sideways <=7 mm). With the enclosing circle the cup reaches 3 mm
-  even at 40 % occlusion. A Gemma nominal block with the circle (not run) would show whether it
-  removes the bias in general.
+  even at 40 % occlusion. Checked without occluder (`det_gemma4_e2b_circle`, 15:15): cup
+  22.2-22.4 mm with moments, 3.5-6.0 mm with the circle (2/3 within 5 mm); can, box and ball
+  unchanged (1.9-4.9 mm). The circle removes the bias of a tight mask in general, not only the
+  occluder's: an argument to make it the default for round targets after the current campaign.
 - **Gemma loses the can first.** Under occlusion and bright light it often answers "no target"
   for the red can (0/6 found under 40 %, 2/3 not found at 150 % light), while DINO always boxes it.
 - **Traps: Gemma 0/12 ignored**, like DINO. In the benchmark Qwen ignores 89 % of the traps
