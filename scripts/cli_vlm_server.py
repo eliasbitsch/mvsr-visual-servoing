@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'gpt-6-astra',
-          'gpt-6.2-astra', 'gpt-6.1-terra']
+          'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra']
 # Codex: medium effort, comparable to the Claude calls (default effort), not the top setting
 CODEX_EFFORT = os.environ.get('VLM_CODEX_EFFORT', 'medium')
 CLI = os.environ.get('VLM_CLI', 'claude')

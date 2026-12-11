@@ -73,6 +73,8 @@ DETECTORS = {
                    'conditions': 1, 'starts': ['S1', 'S4', 'S8']},
     'astra62': {'name': 'vlm', 'model': 'gpt-6.2-astra', 'url': 'http://localhost:11436/v1',
                 'conditions': 1, 'starts': ['S1', 'S4', 'S8'], 'example': True},
+    'sol62': {'name': 'vlm', 'model': 'gpt-6.2-sol', 'url': 'http://localhost:11436/v1',
+              'conditions': 1, 'starts': ['S1', 'S4', 'S8'], 'example': True},
     # Local VLMs through llama.cpp on the host (scripts/gguf_vlm_server.py), thinking off
     'qwen4_35b': {'name': 'vlm', 'model': 'qwen4-35b-a3b', 'url': 'http://localhost:8012/v1',
                   'think': 0, 'conditions': 2, 'example': True},

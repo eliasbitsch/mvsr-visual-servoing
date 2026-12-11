@@ -44,7 +44,7 @@ def _(mo):
         'Gemma 4 E4B: small VLM on this laptop, thinks out loud': ('vlm', 'gemma-4-e4b'),
         'Qwen 4 35B-A3B: larger VLM on this laptop, slower': ('vlm', 'qwen4-35b-a3b'),
         'Claude Opus 5.5: large VLM in the cloud': ('vlm', 'claude-opus-5-5'),
-        'GPT-6.2 Astra: large VLM in the cloud (Codex limit until 20:27)': ('vlm', 'gpt-6.2-astra'),
+        'GPT-6.2 Sol: mid-size VLM in the cloud': ('vlm', 'gpt-6.2-sol'),
     }, value='Grounding DINO: open-vocabulary detector, fast', label='**1. Model**')
     simple_target = mo.ui.dropdown(options={'blue box': 'blue_box', 'red can': 'red_can',
                                             'green cup': 'green_cup', 'yellow ball': 'yellow_ball'},
@@ -249,14 +249,15 @@ def _(mo):
     gz_gui = mo.ui.switch(value=False, label='Gazebo GUI window (the lab world; costs GPU)')
     # label -> (detector, model): the models of the final comparison. VLMs go through
     # scripts/vlm_gateway.py on the host, which starts llama-server (Qwen, Gemma with thinking)
-    # or the CLI shim (Opus, Astra) on demand; the first load of a local VLM takes up to 2 min
+    # or the CLI shim (Opus, Sol, Astra) on demand; the first load of a local VLM takes up to 2 min
     model_choice = mo.ui.dropdown(options={
         'Grounding DINO tiny': ('grounding_dino', ''),
         'Grounding DINO base': ('grounding_dino', 'IDEA-Research/grounding-dino-base'),
         'Qwen 4 35B-A3B (local)': ('vlm', 'qwen4-35b-a3b'),
         'Gemma 4 E4B, thinking (local)': ('vlm', 'gemma-4-e4b'),
         'Claude Opus 5.5 (cloud)': ('vlm', 'claude-opus-5-5'),
-        'GPT-6.2 Astra (cloud)': ('vlm', 'gpt-6.2-astra'),
+        'GPT-6.2 Sol (cloud)': ('vlm', 'gpt-6.2-sol'),
+        'GPT-6.2 Astra (cloud, usage limit)': ('vlm', 'gpt-6.2-astra'),
         'OWLv2': ('owlv2', ''),
     }, value='Grounding DINO tiny', label='foundation model')
     btn_model = mo.ui.run_button(label='load model')
@@ -312,6 +313,71 @@ def _(btn_capture, btn_clear, btn_light, btn_lost, btn_model, btn_occlude, btn_r
         mo.md('**Disturbances**'),
         mo.hstack([occlusion, btn_occlude, light, btn_light, btn_clear], justify='start'),
     ])})
+    return
+
+
+@app.cell
+def _(mo):
+    # Models for this computer: GPU detection, models that fit, download, load. Only a
+    # suggestion; the model choices above stay as they are
+    from vs_evaluation import model_advisor as advisor
+    gpu = advisor.detect_gpu()
+    fits, too_big = advisor.recommend(gpu['vram_gb'] if gpu else None)
+    pick = mo.ui.multiselect(
+        options={f'{_m.label} ({_m.params}, ~{_m.vram_gb:g} GB)' if _m.vram_gb else
+                 f'{_m.label} ({_m.params}, cloud)': _m.key for _m in fits},
+        value=[f'{_m.label} ({_m.params}, ~{_m.vram_gb:g} GB)' if _m.vram_gb else
+               f'{_m.label} ({_m.params}, cloud)' for _m in advisor.default_choice(fits)],
+        label='models for this computer (preselected: the largest local VLM that fits + DINO)')
+    btn_download = mo.ui.run_button(label='download selected')
+    use_model = mo.ui.dropdown(options={_m.label: _m.key for _m in fits},
+                               label='load one of them')
+    btn_use = mo.ui.run_button(label='load')
+    return advisor, btn_download, btn_use, fits, gpu, pick, too_big, use_model
+
+
+@app.cell
+def _(advisor, btn_download, btn_use, fits, gpu, mo, pd, pick, too_big, use_model):
+    _gpu = (f'**{gpu["name"]}**, {gpu["vram_gb"]:g} GB' if gpu else
+            '**no NVIDIA GPU found**: detectors run on the CPU (slowly), VLMs only in the cloud')
+    _rows = [{'model': _m.label, 'parameters': _m.params,
+              'VRAM': f'~{_m.vram_gb:g} GB' if _m.vram_gb else 'cloud',
+              'fits': '✅' if _m in fits else '❌',
+              'downloaded': {True: 'yes', False: 'no', None: '-'}[advisor.is_present(_m)],
+              'note': _m.note} for _m in fits + too_big]
+    mo.accordion({'Models for this computer: GPU check, download, load': mo.vstack([
+        mo.md(f'GPU: {_gpu}. SAM 2 (39 M parameters, ~0.5 GB) runs next to every model. '
+              'VRAM = weights at the precision used plus about 1 GB; the 4 GB values are from '
+              'an RTX 3050.'),
+        pd.DataFrame(_rows),
+        mo.hstack([pick, btn_download], justify='start'),
+        mo.hstack([use_model, btn_use], justify='start'),
+    ])})
+    return
+
+
+@app.cell
+def _(advisor, btn_download, mo, pick):
+    mo.stop(not btn_download.value or not pick.value)
+    _done = []
+    for _key in pick.value:
+        _m = next(_o for _o in advisor.CATALOG if _o.key == _key)
+        with mo.status.spinner(title=f'downloading {_m.label} ...'):
+            try:
+                _done.append(advisor.download(_m))
+            except Exception as _e:  # one failed download must not stop the others
+                _done.append(f'{_m.label}: failed ({_e})')
+    mo.callout(mo.md('  \n'.join(_done)), kind='info')
+    return
+
+
+@app.cell
+def _(advisor, btn_use, demo, mo, set_tick, use_model):
+    mo.stop(not btn_use.value or not use_model.value)
+    _m = next(_o for _o in advisor.CATALOG if _o.key == use_model.value)
+    with mo.status.spinner(title=f'loading {_m.label} ...'):
+        demo.set_detector(_m.detector, _m.model)
+    set_tick(lambda t: t + 1)
     return
 
 
@@ -454,11 +520,12 @@ def _(mo, pd):
 
 @app.cell
 def _(mo, pd):
-    # Trend run of 10.12. (start pose 1, all targets and prompts; benchmark on 4 frames)
-    _camp = '/root/vs_data/eval/final_quick'
+    # Trend run final_v2 of 10./11.12. (start pose 1, all targets and prompts; benchmark on 4 frames)
+    _camp = '/root/vs_data/eval/final_v2_quick'
     _nice = {'grounding_dino': 'Grounding DINO tiny', 'grounding_dino_base': 'Grounding DINO base',
              'owlv2': 'OWLv2', 'qwen4_35b': 'Qwen 4 35B-A3B', 'gemma4_e4b_gguf': 'Gemma 4 E4B',
-             'opus55': 'Claude Opus 5.5', 'astra62': 'GPT-6.2 Astra'}
+             'opus55': 'Claude Opus 5.5', 'astra62': 'GPT-6.2 Astra',
+             'sol62': 'GPT-6.2 Sol'}
     try:
         _b = pd.read_csv(f'{_camp}/bench/results.csv')
         _b['detector'] = _b.detector.map(lambda _k: _nice.get(_k, _k))
