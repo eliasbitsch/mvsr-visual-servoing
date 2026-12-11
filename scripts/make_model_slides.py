@@ -182,10 +182,12 @@ def prepare():
 
 
 def slide_models(prs):
-    s = new_slide(prs, 'Six models, one job: find the target once', (
+    s = new_slide(prs, 'Seven models, one job: find the target once', (
         'Every model only seeds the SAM 2 tracker; IBVS does the control. Parameters are counted '
         'from the weight files we run; Qwen is a mixture of experts, 36 billion in total but 3.9 '
-        'billion per token. The cloud models publish nothing: outside estimates for the Opus 4 '
+        'billion per token. LocateAnything (NVIDIA, non-commercial research licence) has 3.4 billion '
+        'in the language model and 0.4 billion in the vision encoder, runs locally in bf16 and needs '
+        '8.9 GB of GPU memory. The cloud models publish nothing: outside estimates for the Opus 4 '
         'generation range from 0.3 to 6 trillion, we assume about 3.5 trillion, which would need '
         'about 3.5 TB of GPU memory at 8 bit per weight. Time per call is the median during the '
         'hard-prompt runs; cloud times include network and CLI. From the next campaign on, '
@@ -195,10 +197,11 @@ def slide_models(prs):
             ['Grounding DINO base', 'detector', '232 million', 'fp32, laptop GPU', '0.5 s'],
             ['Gemma 4 E4B', 'VLM', '4.7 billion', '4-bit, llama.cpp', '3.8 s'],
             ['Qwen 4 35B-A3B', 'VLM, MoE', '36 billion (3.9 active)', '2-bit, llama.cpp', '6.0 s'],
+            ['LocateAnything-3B', 'VLM', '3.8 billion', 'bf16, laptop GPU', '1.2 s'],
             ['Claude Opus 5.5', 'VLM', ('~3.5 trillion*', SLATE), 'cloud', '7.9 s'],
             ['GPT-6.2 Astra', 'VLM', ('~3.5 trillion*', SLATE), 'cloud', '10.3 s'],
             ['SAM 2.1 tiny', 'tracker', '39 million', 'fp32, every frame', '0.06-0.13 s']]
-    table(s, 0.6, 1.45, [2.3, 1.15, 2.35, 1.75, 1.35], rows, size=13, row_h=0.47)
+    table(s, 0.6, 1.45, [2.3, 1.15, 2.35, 1.75, 1.35], rows, size=13, row_h=0.42)
     text(s, 0.6, 5.35, 8.9, 0.9, [
         '* not published; our estimate (outside estimates for Opus 4: 0.3-6 trillion; ~3.5 '
         'trillion ≈ 3.5 TB GPU memory at 8 bit). Laptop GPU: RTX 3080 Ti, 16 GB. '
@@ -216,7 +219,8 @@ def slide_hard(prs):
         'Descriptions name neither the object nor its colour; traps combine a colour and a noun '
         'that both exist in the scene but not together, like blue can. A detector scores words '
         'separately and always returns its best match, so it drives to the red can for red box. '
-        'Only VLMs can say no target. Opus rejects all four traps but is cautious with boxes: two '
+        'Only VLMs can say no target. LocateAnything ignores two of its three valid traps but boxes the '
+        'blue box for blue can; its ball description converged 5.8 mm off. Opus rejects all four traps but is cautious with boxes: two '
         'descriptions converged 5.2 and 5.4 mm from the goal, just outside the 5 mm tolerance. '
         'The drinking vessel goes to the red can for every model: a drinks can is a drinking '
         'vessel, so this prompt is ambiguous rather than hard. One start pose per prompt: '
@@ -226,11 +230,12 @@ def slide_hard(prs):
             ['Grounding DINO base', '3 / 4', ('0 / 4', ORANGE)],
             ['Qwen 4 35B-A3B', '2 / 4', ('0 / 4', ORANGE)],
             ['Gemma 4 E4B', '1 / 3', ('0 / 3', ORANGE)],
+            ['LocateAnything-3B', '2 / 4', '2 / 3'],
             ['Claude Opus 5.5', ('1 / 4', ORANGE), ('4 / 4', TEAL)],
             ['GPT-6.2 Astra', '3 / 4', '2 / 4']]
     text(s, 0.6, 1.3, 7.3, 0.4, 'Closed loop, start pose 1, valid runs only', size=15, color=INK,
          bold=True)
-    table(s, 0.6, 1.8, [2.9, 2.2, 2.2], rows, size=14, row_h=0.5)
+    table(s, 0.6, 1.8, [2.9, 2.2, 2.2], rows, size=14, row_h=0.45)
     text(s, 0.6, 5.5, 7.3, 0.8, 'Description: "the flat rectangular object". Trap: "blue can" '
          '(blue box and red can exist, a blue can does not).', size=13, italic=True)
     stat_card(s, 8.6, 1.3, 4.13, 1.6, 'Never "no"', 'Detectors always return their best match: '

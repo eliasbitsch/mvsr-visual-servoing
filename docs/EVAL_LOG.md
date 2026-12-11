@@ -192,6 +192,7 @@ Reading:
 | Grounding DINO base | 3/4 | 0/4 | same as tiny |
 | Qwen 4 35B-A3B | 2/4 | 0/4 | ball converged just outside tolerance |
 | Gemma 4 E4B | 1/3 | 0/3 | blue box: right object, offset box, track did not hold (entry 1); green cup not found even by name |
+| LocateAnything-3B | 2/4 | 2/3 | added 11.12.; boxes the blue box for "blue can"; ball converged 5.8 mm off; "green ball" invalid (no reference for the cup) |
 | Claude Opus 5.5 | 1/4 | 4/4 | can and ball converged at 5.2 / 5.4 mm, tolerance 5 mm |
 | GPT-6.2 Astra | 3/4 | 2/4 | false boxes for "blue can" and "green ball" |
 
