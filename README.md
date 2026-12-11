@@ -77,7 +77,7 @@ lab world in 3D, the camera with the detection, plots of the image feature error
 pose error and the commanded camera velocity, a converged timeline, and buttons for *Capture
 reference*, *Start servoing* and *Stop*. The right column shows the foundation model's side: the
 image of its last call and a chat of every call (prompt, reasoning, raw answer, result). That chat
-is a small Lichtblick extension: drag `docker/lichtblick-model-trace/vs.model-trace-1.0.0.foxe`
+is a small Lichtblick extension: drag `docker/lichtblick-model-trace/vs.model-trace-1.1.0.foxe`
 into the Lichtblick window once per browser (or user menu, *Extensions*, which accepts the
 file too). The panel and the calls are latched, so a browser that connects later still shows the
 last 20 calls. With the GUI the simulation can run with

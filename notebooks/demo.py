@@ -179,7 +179,7 @@ def _(demo, mo):
     _port = demo.serve_trace(css=(mo.notebook_dir() / 'demo.css').read_text())
     mo.vstack([
         mo.md('## What the model sees, thinks and answers'),
-        mo.md('Every model call as a chat, newest first: the camera image and prompt the pipeline '
+        mo.md('Every model call as a chat, newest at the bottom: the camera image and prompt the pipeline '
               'sends, the model\'s reasoning (Gemma 4 thinks out loud; Grounding DINO shows its '
               'scored candidates), the raw answer, and what the pipeline does with it.'),
         mo.Html(f'<iframe src="http://localhost:{_port}/" title="model chat" '

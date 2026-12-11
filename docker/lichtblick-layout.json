@@ -184,6 +184,9 @@
     },
     "VS model trace.Model trace!trace": {
       "lichtblickPanelTitle": "Foundation model: what it got, thought, answered"
+    },
+    "VS model trace.Tracking status!status": {
+      "lichtblickPanelTitle": "Tracking status (mask: red far, yellow near, green on target)"
     }
   },
   "globalVariables": {},
@@ -194,7 +197,12 @@
   "layout": {
     "first": {
       "first": "3D!robot",
-      "second": "Image!debug",
+      "second": {
+        "first": "VS model trace.Tracking status!status",
+        "second": "Image!debug",
+        "direction": "column",
+        "splitPercentage": 24
+      },
       "direction": "column",
       "splitPercentage": 58
     },

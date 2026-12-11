@@ -34,12 +34,18 @@ TRACE_PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; }
 /*CSS*/
 .vs-trace-list { max-height: none; }
+img { max-width: 100%; }
 </style></head><body><div id="chat"></div><script>
 let last = '';
 async function tick() {
   try {
     const text = await (await fetch('/fragment', {cache: 'no-store'})).text();
-    if (text !== last) { last = text; document.getElementById('chat').innerHTML = text; }
+    if (text !== last) {
+      last = text;
+      document.getElementById('chat').innerHTML = text;
+      window.scrollTo(0, document.body.scrollHeight);  // newest call is at the bottom
+      setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 100);
+    }
   } catch (e) {}
   setTimeout(tick, 1000);
 }
@@ -211,7 +217,7 @@ class Demo(Recorder):
 
     def model_trace(self, n=6):
         """The last model calls as a chat: what the model got, how it reasoned, what it answered,
-        and what the pipeline did with it. Newest first."""
+        and what the pipeline did with it. Oldest on top, newest at the bottom."""
         import base64
         import html
         esc = html.escape
@@ -219,7 +225,7 @@ class Demo(Recorder):
             return ('<div class="vs-trace-empty">No model call yet: the model runs when a target '
                     'is detected (reference pose, or the tracker lost it).</div>')
         out = []
-        for t in reversed(list(self.traces)[-n:]):
+        for t in list(self.traces)[-n:]:  # like a chat: newest at the bottom
             img = self.trace_images.get(t['id'])
             thumb = (f'<img class="vs-trace-img" src="data:image/jpeg;base64,'
                      f'{base64.b64encode(img).decode()}">' if img else '')

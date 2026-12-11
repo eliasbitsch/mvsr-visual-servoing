@@ -19,7 +19,8 @@ from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CompressedImage, Image
-from std_msgs.msg import String
+import numpy as np
+from std_msgs.msg import Bool, Float64MultiArray, String
 from vs_interfaces.msg import ObjectFeatures
 
 from vs_perception import features
@@ -44,6 +45,9 @@ class PerceptionNode(Node):
             'image_topic': '/camera/image_raw', 'max_missed_detections': 3,
             'frame_buffer_size': 150, 'publish_debug_image': True,
             'detect_on_loss': False,
+            # Colour of the target mask in the debug image while IBVS servos: red above this
+            # feature error norm, yellow below, green once the controller reports convergence
+            'servo_near_error': 0.1,
             # Frames per second through tracker and features, 0 = every frame. The demo lowers
             # it while the robot stands still: SAM 2 on every idle frame kept the GPU busy
             'max_rate': 0.0,
@@ -118,6 +122,15 @@ class PerceptionNode(Node):
         self.trace_img_pub = self.create_publisher(CompressedImage,
                                                    '/vs/detector_input/compressed', latched)
         self.trace_id = 0
+        # Tracking status as text for the GUI (vs_bringup layout, panel "Tracking status"): the
+        # debug image itself carries no text, burnt-in text was pixelated and hard to read
+        self.status_pub = self.create_publisher(String, '/vs/track_status', 10)
+        self.vis_mask = None  # mask of the target in the last processed frame, for the overlay
+        # Servo progress from the controller, only for the colour of the overlay
+        self.servo_err, self.servo_converged, self.servo_time = None, False, 0.0
+        self.create_subscription(Float64MultiArray, '/ibvs_node/error', self.on_servo_error, 10)
+        self.create_subscription(Bool, '/ibvs_node/converged',
+                                 lambda m: setattr(self, 'servo_converged', m.data), 10)
         # A slow tracker would otherwise work through a backlog of stale frames
         qos = qos_profile_sensor_data
         if self.tracker.slow:
@@ -404,6 +417,7 @@ class PerceptionNode(Node):
             if mask is None:
                 mask = self.det_mask if fresh and self.det_mask is not None else \
                     self.refiner.refine(img, box)
+            self.vis_mask = mask
             f = features.from_mask(mask) if mask is not None else None
             f = f or features.from_box(box)
             out.valid = True
@@ -419,8 +433,11 @@ class PerceptionNode(Node):
             out.detection_age = (Time.from_msg(msg.header.stamp)
                                  - Time.from_msg(self.det_stamp)).nanoseconds * 1e-9
         out.detector_latency = self.latency
+        if not out.valid:
+            self.vis_mask = None
         if not silent:
             self.pub.publish(out)
+        self.publish_status(out)
 
         raw_subs = self.debug_pub.get_subscription_count()
         jpeg_subs = self.debug_jpeg_pub.get_subscription_count()
@@ -435,18 +452,53 @@ class PerceptionNode(Node):
                     self.debug_jpeg_pub.publish(CompressedImage(header=msg.header, format='jpeg',
                                                                 data=jpg.tobytes()))
 
+    def on_servo_error(self, msg):
+        self.servo_err = float(np.linalg.norm(msg.data)) if len(msg.data) else None
+        self.servo_time = time.monotonic()
+
+    def servo_state(self, f):
+        """'lost', 'tracked' (not servoing), 'far', 'near' or 'on target', with its RGB colour."""
+        if not f.valid:
+            return 'lost', (220, 38, 38)
+        servoing = time.monotonic() - self.servo_time < 0.5 and self.servo_err is not None
+        if not servoing:
+            return 'tracked', (57, 255, 20)
+        if self.servo_converged:
+            return 'on target', (57, 255, 20)
+        if self.servo_err < self.get_parameter('servo_near_error').value:
+            return 'near', (250, 204, 21)
+        return 'far', (220, 38, 38)
+
+    def publish_status(self, f):
+        state, color = self.servo_state(f)
+        model = self.det_model.rsplit('/', 1)[-1] if self.det_model else self.det_name
+        self.status_pub.publish(String(data=json.dumps({
+            'prompt': self.prompt, 'model': model, 'tracker': self.tracker_name,
+            'valid': bool(f.valid), 'source': f.source, 'score': round(float(f.score), 2),
+            'latency_s': round(f.detector_latency, 2), 'age_s': round(f.detection_age, 2),
+            'state': state, 'color': '#%02x%02x%02x' % color,
+            'servo_error': None if self.servo_err is None or state == 'tracked'
+            else round(self.servo_err, 4)})))
+
     def draw(self, img, f):
+        """Camera image with the target: mask tinted by servo state, neon green box. No text:
+        the GUI shows the numbers as text (/vs/track_status)."""
         vis = img.copy()
         if f.valid:
+            state, color = self.servo_state(f)
+            mask = self.vis_mask
+            if mask is not None and mask.shape[:2] == vis.shape[:2]:
+                m = mask.astype(bool)
+                tint = np.empty_like(vis)
+                tint[:] = color
+                # 0.65 colour: on the blue box a weaker tint turned red into purple, yellow into grey
+                vis[m] = cv2.addWeighted(vis, 0.35, tint, 0.65, 0)[m]
+                contours, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL,
+                                               cv2.CHAIN_APPROX_SIMPLE)
+                cv2.drawContours(vis, contours, -1, color, 3, cv2.LINE_AA)
             x0, y0, x1, y1 = map(int, f.bbox)
-            color = (0, 255, 0) if f.source == 'detector' else (255, 200, 0)
-            cv2.rectangle(vis, (x0, y0), (x1, y1), color, 2)
-            cv2.circle(vis, (int(f.u), int(f.v)), 4, color, -1)
-        # det_name, not self.detector: that is None while a new detector loads
-        model = self.det_model.rsplit('/', 1)[-1] if self.det_model else self.det_name
-        text = (f'{model}+{self.tracker_name} "{self.prompt}" {f.source} '
-                f'lat {f.detector_latency * 1000:.0f} ms age {f.detection_age:.2f} s')
-        cv2.putText(vis, text, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+            cv2.rectangle(vis, (x0, y0), (x1, y1), (57, 255, 20), 2, cv2.LINE_AA)
+            cv2.circle(vis, (int(f.u), int(f.v)), 4, (57, 255, 20), -1, cv2.LINE_AA)
         return vis
 
     def destroy_node(self):
