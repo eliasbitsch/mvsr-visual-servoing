@@ -469,3 +469,66 @@ for both are therefore `no reference`, not counted. Same as entry 7, now from th
 circle for the VLMs), the new `ext_plain/hard_gemma4_e4b_gguf` and `ext_plain/hard_sol62`, the
 hard-prompt blocks without `--quick` (3 start poses, new cup wording), and the benchmark for the
 VLMs (it resumes and only computes the missing queries, including the extended frames).
+
+---
+
+## 10. Small VLMs and lighting on 4 GB (Philip, 11.12. afternoon)
+
+Same campaign `local_4gb` (chunk `small_vlm`): lighting 30 % / 150 % for DINO, ten blocks with
+Gemma 4 E2B (Ollama, 4-bit, thinking as the model decides) seeding SAM 2, three start poses,
+and the offline benchmark for Qwen3-VL 4B and Gemma 4 E2B. 162 runs, no failed attempts.
+
+**Qwen3-VL 4B only offline.** In the smoke run every call took ~29 s instead of 1.2 s: the model
+takes 3.9 of the 4 GB, next to SAM 2 the driver spills to system memory. Measured alone on the
+GPU the same call takes 1.15 s. It also answers "the red object is a sphere" at the can's
+reference view (closed loop 0/8 for can, cup and ball already in CONTROL_AND_SMALL_FMS.md), so
+the closed-loop blocks were dropped and Qwen runs only in the benchmark (no tracker there).
+
+**Lighting, DINO.** 30 %: 12/12 converged, 1.7-5.0 mm; 150 %: 12/12, 1.4-4.8 mm. Benchmark
+attribute 0.98 / 1.00. Lighting in this range does not affect DINO.
+
+**Gemma 4 E2B, closed loop (3 start poses).**
+
+| block | can | box | cup | ball |
+|---|---|---|---|---|
+| nominal | 3/3, <=4.4 mm | 3/3, <=3.7 mm | 3/3 converged, 22 mm off | 3/3, <=4.4 mm |
+| description | 3/3 | 3/3 | right object 2/3 (22 mm), 1 wrong | 2/3, 1 wrong |
+| traps ignored | 0/3 | 0/3 | 0/3 | 0/3 |
+| occlusion 20 % from start, moments / circle | 2/3 found (17 mm) / 0/3 found | 22-24 mm / same | 1.9-8.7 mm / 3.4-5.4 mm | 12-14 mm / 3.8-4.5 mm |
+| occlusion 40 % from start, moments / circle | 0/3 found / 0/3 | depth error or lost / same | 45-48 mm / **3/3, ~3 mm** | 56-59 mm / **3/3, <=5.2 mm** |
+| light 30 % | 3/3 | 3/3 | 22 mm | 3/3 |
+| light 150 % | 1/3 (2 not found) | 3/3 | 23 mm | 3/3 |
+
+Findings:
+- **The new cup description is solved by the VLMs, not by DINO.** "The object with the colour of
+  fresh grass", benchmark: Qwen 27/27, Gemma 21/27, DINO 6/27; closed loop: Gemma on the right
+  object 2/3, DINO 0/3. Together with entry 9: the old phrase was ambiguous, the new one is not,
+  and it separates the models that understand language from the one that matches words. Qwen
+  fails the plain "green cup" (2/27) but solves the description, so wording effects run both
+  ways and per model.
+- **Gemma's cup bias is the occlusion mechanism without an occluder.** Gemma's box seeds a SAM 2
+  mask 11 % smaller than DINO's (14 780 vs 16 615 px), the area feature reads "too far", the arm
+  ends 22 mm off in height (sideways <=7 mm). With the enclosing circle the cup reaches 3 mm
+  even at 40 % occlusion. A Gemma nominal block with the circle (not run) would show whether it
+  removes the bias in general.
+- **Gemma loses the can first.** Under occlusion and bright light it often answers "no target"
+  for the red can (0/6 found under 40 %, 2/3 not found at 150 % light), while DINO always boxes it.
+- **Traps: Gemma 0/12 ignored**, like DINO. In the benchmark Qwen ignores 89 % of the traps
+  (14/130 false boxes), Gemma 6 % (122/130), DINO 0 %. The only small model that can say no is
+  the one that does not fit next to the tracker.
+- **New objects: Gemma declines instead of guessing.** Water bottle and metal can: "no target"
+  at the reference view from all poses (0/3 each, rows not counted), where DINO took the red can
+  for "metal can". Benchmark: no model finds the bottle; metal can DINO 5/5 attribute, Gemma 1/5,
+  Qwen 0/5.
+
+**Offline benchmark** (Acc@IoU 0.5 of the top box; traps / negatives: share with a false box,
+lower is better; VLMs: nominal and occlusion frames plus the extended scene):
+
+| model | category | synonym | attribute | description | traps boxed | negatives boxed | median latency |
+|---|---|---|---|---|---|---|---|
+| Grounding DINO | 0.65 | 1.00 | 1.00 | 0.66 | 1.00 | 1.00 | 0.8 s |
+| Qwen3-VL 4B | 0.56 | 0.53 | 0.69 | **0.95** | **0.08** | 0.00 | 1.7 s |
+| Gemma 4 E2B | 0.39 | 0.90 | 0.97 | 0.74 | 1.00 | 0.00 | 1.8 s |
+
+(nominal frames; extended scene and occlusion in `bench/results.csv`.)
+
