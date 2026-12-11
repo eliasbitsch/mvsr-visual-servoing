@@ -314,7 +314,7 @@ def slide_pitfalls(prs):
         (ORANGE, 'Timeouts counted as "not found"', 'The Gemma contradiction: a slow model that '
          'had not answered yet scored as a miss. Now only real answers count.'),
         (ORANGE, 'Failed calls scored as answers', 'Offline benchmark: Astra HTTP 502 and an '
-         'OWLv2 bug read as "not found". Now no row; OWLv2 0.00 → 0.56.'),
+         'OWLv2 bug read as "not found". Now no row; OWLv2 0.00 → 0.69.'),
         (SLATE, 'Boxes, but no held track', 'Gemma: 32 boxes for the blue box, each a third '
          'off. Now "detected, track did not hold", a counted failure.'),
         (SLATE, 'Wrong reference converges', 'IBVS returns to a wrong reference without '

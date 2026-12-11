@@ -120,6 +120,18 @@ blocks:
   hard_sol62:
     launch: {detector: vlm, vlm_model: gpt-6.2-sol}
     eval: {prompt_set: hard, starts: [1, 4, 7], timeout: 90}
+  # Team models (Philip: YOLO-World, Jiayi: OWLv2 and Florence-2): same hard prompts; the
+  # standard-prompt blocks are det_yolo_world, det_owlv2, det_florence2 above. Run with
+  # --chunk team (notebook: one line each in the configuration cell, already there)
+  hard_yolo_world:
+    launch: {detector: yolo_world}
+    eval: {prompt_set: hard, starts: [1, 4, 7]}
+  hard_owlv2:
+    launch: {detector: owlv2}
+    eval: {prompt_set: hard, starts: [1, 4, 7]}
+  hard_florence2:
+    launch: {detector: florence2}
+    eval: {prompt_set: hard, starts: [1, 4, 7]}
   # Added 17.11.: same family, larger model; real-time detector with its own masks
   det_dino_base:
     launch: {detector: grounding_dino, detector_model: IDEA-Research/grounding-dino-base}
@@ -155,6 +167,7 @@ chunks:
   latency: [lat_p02, lat_p1, lat_p5, lat_p5_d1, lat_notracker]
   compare: [det_dino_base, hard_dino_base, det_qwen4_35b, hard_qwen4_35b, det_gemma4_e4b_gguf,
             hard_gemma4_e4b_gguf, det_opus55, hard_opus55, det_sol62, hard_sol62]
+  team: [det_yolo_world, hard_yolo_world, det_owlv2, hard_owlv2, det_florence2, hard_florence2]
   # Same launch config as main_dino_sam2 (lambda = 0.6, the reference of the gain study)
   extended: [ext_plain_dino, ext_hard_dino, ext_plain_qwen4_35b, ext_hard_qwen4_35b,
              ext_plain_opus55, ext_hard_opus55]
@@ -167,6 +180,6 @@ chunks:
 # After the closed-loop blocks: offline prompt comparison on the recorded images
 bench: true
 # 'example': OWLv2, the VLMs also by example image (text vs. image); OWLv2 only for that
-bench_detectors: [grounding_dino, grounding_dino_base, owlv2, qwen4_35b, gemma4_e4b_gguf, opus55,
-                  sol62]
+bench_detectors: [grounding_dino, grounding_dino_base, owlv2, yolo_world, florence2, qwen4_35b,
+                  gemma4_e4b_gguf, opus55, sol62]
 notebook: notebooks/evaluation.ipynb

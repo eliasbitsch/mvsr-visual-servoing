@@ -268,8 +268,9 @@ scored "not found", so OWLv2's "correct by example image" read 0.00.
 - A failed call writes no row. If more than 25 % of a detector's calls fail, it writes nothing
   at all, so the next run tries that detector again instead of skipping it as done.
 - OWLv2: the image-guided post-processing needs `target_sizes` as a tensor (the text path
-  accepts a list). Rerun: correct by example image 0.56 (was 0.00), by text 0.29, false boxes
-  on traps 0.31.
+  accepts a list). Rerun on the same 104 nominal queries as the other models (a first rerun
+  had picked frames from all conditions, so the common subset lost its negatives and traps):
+  correct by example image 0.69 (was 0.00), by text 0.31, false boxes on traps 0.31.
 - The 104 Astra rows were removed; Astra has no offline benchmark in `final_v2_quick` (its
   live runs, entries 4 and 5, are valid). Backup: `bench/results.before_error_fix.csv`.
 - `run_campaign.py --no-post` skips benchmark and notebook, so a block can be added without
