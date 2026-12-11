@@ -39,3 +39,13 @@ def test_timeout_without_boxes_stays_no_answer():
     assert timeout_decision([]) == 'no answer'
     assert timeout_decision([FOUND] * (UNSTABLE_FOUND - 1) + [NONE]) == 'no answer'
     assert timeout_decision([FOUND] * 5 + [ERROR] * MAX_ERRORS) == 'no answer'
+
+
+def test_reference_on_another_object_is_far_from_the_centre():
+    from vs_evaluation.run_eval import REF_OFFSET_PX, reference_offset
+    K = [554.25, 0.0, 320.0, 0.0, 554.25, 240.0, 0.0, 0.0, 1.0]
+    # 11.12.: correct references 5-20 px off, "metal can" on the red can 246 px
+    assert reference_offset(316, 242, K) < REF_OFFSET_PX
+    assert reference_offset(323, 259, K) < REF_OFFSET_PX
+    assert reference_offset(156, 423, K) > REF_OFFSET_PX
+    assert reference_offset(320, 240) == 0.0

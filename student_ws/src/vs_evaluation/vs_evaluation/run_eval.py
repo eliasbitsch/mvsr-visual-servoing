@@ -77,6 +77,9 @@ MAX_ERRORS = 3
 # (a real failure, valid row) instead of 'no answer'. Gemma on 10.12. answered 28-32 times
 # with a box for the blue box, but the box was offset and the tracker never held it.
 UNSTABLE_FOUND = 2
+# Reference centroid farther than this from the image centre: the reference is on another
+# object (11.12.: every model put "metal can" on the red can, 246 px off; correct ones <= 20 px)
+REF_OFFSET_PX = 60
 # Lab objects plus the extended scene (--scene extended, vs_evaluation.extra_objects)
 ALL_TARGETS = {**TARGETS, **extra_objects.EXTRA_TARGETS}
 ALL_HARD_PROMPTS = HARD_PROMPTS + extra_objects.EXTRA_HARD_PROMPTS
@@ -229,6 +232,17 @@ def classify_answers(answers):
     elif none >= NEG_ANSWERS and found == 0:
         verdict = 'no target'
     return verdict, f'{found}/{none}/{errors}'
+
+
+def reference_offset(u, v, K=None):
+    """Pixel distance of the reference centroid from the principal point.
+
+    At the reference pose the camera looks straight down at the target, so the true target
+    sits at the principal point. A large offset means the model picked another object for the
+    reference; IBVS cannot notice that (it returns to the reference and converges).
+    """
+    cx, cy = (K[2], K[5]) if K else (320.0, 240.0)
+    return math.hypot(u - cx, v - cy)
 
 
 def timeout_decision(answers):
@@ -437,6 +451,17 @@ class Recorder(Node):
         if decision == 'no answer':
             decision = timeout_decision(answers)
         return decision, classify_answers(answers)[1]
+
+    def latest_feature(self, prompt, timeout=1.0):
+        """The next valid feature message for this prompt, or None."""
+        self.feat = None
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            rclpy.spin_once(self, timeout_sec=0.05)
+            f, self.feat = self.feat, None
+            if f and f.valid and f.prompt == prompt:
+                return f
+        return None
 
     def _answers_since(self, start, prompt):
         return [(found, err) for t, p, found, err in self.answers if t >= start and p == prompt]
@@ -708,6 +733,24 @@ def main():
                                           'success': 0, 'converged': 0,
                                           'outcome': f'no reference ({why})',
                                           'prompt': run_prompt, 'level': level, 'valid': 0,
+                                          'model_answers': f'reference {answers}'})
+                    fh.flush()
+                    continue
+                ref = rec.latest_feature(prompt)
+                offset = reference_offset(ref.u, ref.v, rec.K) if ref else 0.0
+                if offset > REF_OFFSET_PX:
+                    # Reference on another object. Tested prompt = standard prompt: the model
+                    # failed (valid). Harder prompt: it was never tried (not valid)
+                    same = run_prompt == prompt
+                    print(f'{target}: reference {offset:.0f} px off centre, wrong object',
+                          flush=True)
+                    for start in todo:
+                        summary.writerow({'target': target, 'start': start, **fixed,
+                                          'success': 0, 'converged': 0,
+                                          'outcome': 'wrong object (reference)' if same
+                                          else 'no reference (wrong object)',
+                                          'prompt': run_prompt, 'level': level,
+                                          'valid': int(same),
                                           'model_answers': f'reference {answers}'})
                     fh.flush()
                     continue
