@@ -136,6 +136,9 @@ sporadically ("illegal memory access", HTTP 500 from Ollama). Then run Ollama na
 host with the Vulkan backend (`OLLAMA_LLM_LIBRARY=vulkan`, port 11434) and point
 `VS_VLM_URL=http://localhost:11434/v1` at it; `scripts/run_campaign.py` uses that host Ollama.
 
+**Adding a model:** step-by-step guide with a smoke test, demo, evaluation and notebook in
+[docs/ADD_YOUR_MODEL.md](docs/ADD_YOUR_MODEL.md).
+
 ### Live demo (marimo + Lichtblick)
 
 ```bash

@@ -22,6 +22,9 @@ services:
     tty: true
     environment:
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      # Local time in the container: the notebook's model chat showed UTC while Lichtblick (browser)
+      # showed local time for the same model call
+      - TZ=${TZ:-Europe/Vienna}
       # OpenAI-compatible VLM endpoint for detector:=vlm (the ollama service below, or vLLM, ...)
       # Read token of a Hugging Face account with access to the gated SAM 3 weights (.env)
       - HF_TOKEN=${HF_TOKEN:-}
