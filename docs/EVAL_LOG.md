@@ -430,3 +430,25 @@ Smoke test on `docs/sample_frame.png`, weights revision c32291c (RTX 3080 Ti):
 
 The current revision answers in 0.4-2 s instead of ~7 s in November. Peak VRAM 8.9 GB
 (13.9 GB used during the test, 5.0 GB before), so it does not fit an 8 GB GPU.
+
+Campaign `final_v2_quick` (start pose 1, same settings as the other models), 11.12. 19:53-20:11:
+
+| | LocateAnything-3B | Grounding DINO tiny | Opus 5.5 | Qwen 4 35B |
+|---|---|---|---|---|
+| benchmark: correct on present objects | 0.75 | 0.81 | 0.91 | 0.88 |
+| benchmark: false positive on traps | 0.75 | 1.00 | 0.12 | 0.88 |
+| benchmark: false positive on negatives | 0.00 | 1.00 | 0.00 | 1.00 |
+| benchmark: median latency | 2.9 s | 1.8 s | 5.7 s | 4.7 s |
+| closed loop, standard prompts: success / valid runs | 1 / 2 | 4 / 4 | 3 / 4 | 1 / 4 |
+| closed loop, hard prompts: success / valid runs | 4 / 7 | 3 / 8 | 5 / 8 | 2 / 8 |
+
+(Benchmark: 76 queries for LocateAnything, no query by example image. Closed loop: rows without a
+reference are invalid and not counted.)
+
+- **No reference for red can and green cup.** At the reference pose the camera looks straight
+  down: the can is a red disc, the cup a green circle. LocateAnything answered "no target" every
+  time (6 and 3 calls); the other models found them. On the side view of the sample frame it
+  finds both, but names every object for "red can" / "green cup" with its best guess first.
+  A model result, not a pipeline fault.
+- **Yellow ball** converged at 5.9 mm, just outside the success threshold; blue box 3.4 mm.
+- **Hard prompts:** 4 of 7 valid runs, the best local result next to Opus (5 / 8).
