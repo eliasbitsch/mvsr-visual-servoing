@@ -58,8 +58,8 @@ DETECTORS = {
     'sam3': {},
     'grounding_dino_base': {'name': 'grounding_dino', 'model_id': 'IDEA-Research/grounding-dino-base'},
     'yoloe': {},
-    # ~8 s per call (it repeats its boxes up to the token limit): same subset as Opus
-    'locate_anything': {'conditions': 1, 'starts': ['S1', 'S4', 'S8']},
+    # Full set since 11.12.: the current weights revision answers in 0.4-2 s (was ~8 s)
+    'locate_anything': {},
     'qwen3vl_8b': {'name': 'vlm', 'model': 'qwen3-vl:8b-instruct', 'conditions': 2},
     'gemma4_e4b': {'name': 'vlm', 'model': 'gemma4:e4b', 'conditions': 2},
     # Small VLMs for a 4 GB GPU (qwen3-vl-gpu:4b: scripts/ollama/qwen3-vl-gpu-4b.Modelfile)

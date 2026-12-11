@@ -411,3 +411,22 @@ Found while recording the walkthrough video, which checks both chats automatical
   laptop, one redraw of the run's live plot took about 3 s, and the "controller gave up" check
   (no error message for 3.5 s) ran after the redraw. It now runs right after taking in the
   messages. Before: 0.72 mm and 0.88 mm, both marked failed; after: 0.7 mm, success.
+
+## 11. NVIDIA LocateAnything-3B in the final comparison (11.12.)
+
+The adapter existed since November (`detectors/locate_anything.py`, worker process with
+transformers 4.57) but only ran in the early candidate round. It is now part of the final
+comparison: blocks `det_locate_anything` and `hard_locate_anything` (chunk `locate`), the
+offline benchmark (full query set), the evaluation notebook, the demo model list and the GPU
+advisor. Licence: NVIDIA non-commercial, academic research only; the repo holds no weights.
+
+Smoke test on `docs/sample_frame.png`, weights revision c32291c (RTX 3080 Ti):
+
+| prompt | result | time |
+|---|---|---|
+| blue box | 1 box (188,239)-(306,327), same as Grounding DINO | 0.90 s |
+| red box (trap: no red box in the scene) | 0 boxes, correct; Grounding DINO returns the red can at 0.79 | 0.44 s |
+| yellow ball | 1 box (90,365)-(195,469), correct | 2.13 s |
+
+The current revision answers in 0.4-2 s instead of ~7 s in November. Peak VRAM 8.9 GB
+(13.9 GB used during the test, 5.0 GB before), so it does not fit an 8 GB GPU.

@@ -60,7 +60,8 @@ blocks:
   det_yolo_world: {launch: {detector: yolo_world}}
   det_florence2: {launch: {detector: florence2}}
   det_sam3: {launch: {detector: sam3}}
-  # Since 11.12. in the final comparison (chunk locate): ~7 s per call, so the VLM timeout
+  # Since 11.12. in the final comparison (chunk locate); weights revision c32291c: 0.4-2 s per call
+  # (7 s with the November revision), timeout kept at the VLM value to be safe
   det_locate_anything:
     launch: {detector: locate_anything}
     eval: {timeout: 90}
