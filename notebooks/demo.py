@@ -270,6 +270,7 @@ def _(mo):
         'GPT-6.2 Sol (cloud)': ('vlm', 'gpt-6.2-sol'),
         'GPT-6.2 Astra (cloud, usage limit)': ('vlm', 'gpt-6.2-astra'),
         'OWLv2': ('owlv2', ''),
+        'NVIDIA LocateAnything-3B (~7 s per call)': ('locate_anything', ''),
     }, value='Grounding DINO tiny', label='foundation model')
     btn_model = mo.ui.run_button(label='load model')
     # Stops llama-server: frees VRAM and RAM for Unity & co., the next VLM request reloads it

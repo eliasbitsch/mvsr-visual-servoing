@@ -38,6 +38,8 @@ CATALOG = [
                 'IDEA-Research/grounding-dino-base', 2.5, '232 M', 'hf', 'detector'),
     ModelOption('owlv2', 'OWLv2 base', 'owlv2', '', 2.0, '155 M', 'hf',
                 'detector, also by example image'),
+    ModelOption('locate_anything', 'NVIDIA LocateAnything-3B', 'locate_anything', '', 8.0, '3 B', 'hf',
+                'grounding VLM, ~7 s per call; non-commercial research licence'),
     ModelOption('gemma4_e2b', 'Gemma 4 E2B (4-bit)', 'vlm', 'gemma4:e2b', 3.0, '~2 B (name)', 'ollama',
                 'small VLM, ran on a 4 GB RTX 3050 with thinking off'),
     ModelOption('qwen3vl_4b', 'Qwen3-VL 4B (4-bit)', 'vlm', 'qwen3-vl:4b', 3.5, '~4 B (name)', 'ollama',
@@ -57,6 +59,10 @@ CATALOG = [
     ModelOption('sol62', 'GPT-6.2 Sol', 'vlm', 'gpt-6.2-sol', 0.0, 'not published', 'cloud',
                 'needs the Codex CLI login; mid-size GPT model'),
 ]
+# Default Hugging Face repo per detector, when the option names no weights variant
+HF_REPOS = {'grounding_dino': 'IDEA-Research/grounding-dino-tiny',
+            'owlv2': 'google/owlv2-base-patch16-ensemble',
+            'locate_anything': 'nvidia/LocateAnything-3B'}
 # SAM 2.1 tiny (39 M parameters, ~0.5 GB) runs next to every model as the tracker
 TRACKER_VRAM_GB = 0.5
 
@@ -127,8 +133,7 @@ def is_present(m):
     if m.source == 'hf':
         try:
             from huggingface_hub import scan_cache_dir
-            repo = m.model or {'grounding_dino': 'IDEA-Research/grounding-dino-tiny',
-                               'owlv2': 'google/owlv2-base-patch16-ensemble'}[m.detector]
+            repo = m.model or HF_REPOS[m.detector]
             return any(r.repo_id == repo for r in scan_cache_dir().repos)
         except Exception:
             return None
@@ -145,8 +150,7 @@ def download(m):
     """Fetch the weights. Returns a short status line."""
     if m.source == 'hf':
         from huggingface_hub import snapshot_download
-        repo = m.model or {'grounding_dino': 'IDEA-Research/grounding-dino-tiny',
-                           'owlv2': 'google/owlv2-base-patch16-ensemble'}[m.detector]
+        repo = m.model or HF_REPOS[m.detector]
         snapshot_download(repo)
         return f'{m.label}: downloaded ({repo})'
     if m.source == 'ollama':
