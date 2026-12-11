@@ -92,6 +92,10 @@ ALL_HARD_PROMPTS = HARD_PROMPTS + extra_objects.EXTRA_HARD_PROMPTS
 # A run that converged this far from the reference pose servoed onto another object: the
 # nearest neighbours in the scene stand 11 cm apart
 WRONG_OBJECT_DIST = 0.05
+# ... but only if the error is sideways. Occlusion biases the area feature, so the arm ends on
+# the right object at the wrong height: local_4gb (11.12.) had 9-15 mm sideways and 56-62 mm in
+# depth for those runs, 48-150 mm sideways for runs on another object
+WRONG_OBJECT_LATERAL = 0.03
 
 # The two lights of vs_world.sdf. light_config replaces the whole light, so every field is restated;
 # without intensity Gazebo uses 0, which switches the light off.
@@ -122,7 +126,18 @@ SUMMARY_FIELDS = ['target', 'start', 'detector', 'tracker', 'detector_period', '
                   'final_pos_err_m', 'final_rot_err_deg', 'final_rot_err_raw_deg',
                   'final_feature_err', 'detector_calls', 'lost_stop_time_s', 'drift_after_loss_m',
                   'conv_time_sim_s', 'real_time_factor', 'stop_reason', 'detector_model',
-                  'prompt', 'level', 'valid', 'model_answers', 'features']
+                  'prompt', 'level', 'valid', 'model_answers', 'features',
+                  'final_lateral_err_m']
+
+
+def converged_label(pos_err, lateral_err):
+    """Outcome of a converged run from its final position error and the sideways part of it
+    (ground-truth x/y, the camera looks down at the reference pose)."""
+    if pos_err <= WRONG_OBJECT_DIST:
+        return 'converged'
+    if lateral_err is None or math.isnan(lateral_err) or lateral_err > WRONG_OBJECT_LATERAL:
+        return 'wrong object'
+    return 'converged, depth error'
 
 
 def feature_shape(mode, symmetry):
@@ -581,7 +596,9 @@ def run_one(rec, symmetry, args, target_cfg):
     rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], symmetry))
     result.update(converged=int(conv_time is not None),
                   conv_time_s=round(conv_time, 2) if conv_time is not None else '',
-                  outcome=outcome, final_pos_err_m=round(g[6], 5), final_rot_err_deg=round(rot, 3),
+                  outcome=outcome, final_pos_err_m=round(g[6], 5),
+                  final_lateral_err_m=round(math.hypot(g[0], g[1]), 5),
+                  final_rot_err_deg=round(rot, 3),
                   final_rot_err_raw_deg=round(math.degrees(g[7]), 3),
                   final_feature_err=round(feat_err, 5), detector_calls=rec.detections)
     result['success'] = int(conv_time is not None and g[6] < args.pos_tol and rot < args.rot_tol)
@@ -819,8 +836,9 @@ def main():
                             # Something was detected for an object that does not exist, and the
                             # arm servoed towards it: a failure wherever it ended up
                             row.update(success=0, outcome=f'false detection, {row["outcome"]}')
-                        elif row.get('converged') and row['final_pos_err_m'] > WRONG_OBJECT_DIST:
-                            row['outcome'] = 'wrong object'
+                        elif row.get('converged'):
+                            row['outcome'] = converged_label(row['final_pos_err_m'],
+                                                             row.get('final_lateral_err_m'))
                     summary.writerow(row)
                     fh.flush()
                     with open(os.path.join(out, 'runs', f'{tag}_S{start}.csv'), 'w',

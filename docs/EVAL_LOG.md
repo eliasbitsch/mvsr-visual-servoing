@@ -421,10 +421,20 @@ Findings:
   from S4/S7 are the same mechanism.
 - **The circle changes nothing without occlusion** (same errors, same times), so the circle can be
   the default for round targets.
-- **Label pitfall.** The moments rows at 40 % mid-run are labelled `wrong object` although the
-  mask is on the right object: the label fires on any converged run with more than 50 mm final
-  error (`WRONG_OBJECT_DIST`). A depth bias of 60 mm is a wrong distance, not a wrong object.
-  Read the error column, not the label, for occlusion rows.
+- **Label pitfall, fixed.** The moments rows at 40 % were labelled `wrong object` although the
+  mask was on the right object: the label fired on any converged run more than 50 mm off
+  (`WRONG_OBJECT_DIST`). The ground truth separates the two cases cleanly: depth-biased runs end
+  9-15 mm sideways and 56-62 mm in height, runs on another object 48-150 mm sideways. New rule
+  (`converged_label`, test in `test_answer_decision.py`): more than 50 mm off and at most 30 mm
+  sideways is `converged, depth error`; the summary gets the column `final_lateral_err_m`.
+  Relabelled post hoc in `local_4gb` (19 rows: 40 % mid-run 12, 40 % from the start 4, box in
+  the circle block 3; originals in `summary.csv.before_depth_label`). Not a success either way:
+  both are outside the 5 mm tolerance.
+- **Circle stays opt-in (`--features circle`), not the default.** It costs nothing without
+  occlusion, but `final.yaml` is half run: switching the default would change every block still
+  to come (main, hard, extended, gain study) against blocks already run with moments, and mix
+  two feature definitions in one campaign without a block name saying so. Proposal for the final
+  system after this campaign: circle for round targets everywhere.
 
 **Unambiguous cup description.** "The drinking vessel" also fits the can (entry 4), so it is
 retired as `ambiguous` (`RETIRED_PROMPTS`, notebook and benchmark exclude it) and replaced by

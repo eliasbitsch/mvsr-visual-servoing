@@ -60,3 +60,18 @@ def test_circle_features_only_for_round_targets():
                                 'metal_can')} == {'circle'}
     # Default: every target as before
     assert {feature_shape('moments', sym) for _, sym in ALL_TARGETS.values()} == {'moments'}
+
+
+def test_converged_label_separates_depth_error_from_wrong_object():
+    from vs_evaluation.run_eval import converged_label
+    # Within tolerance of the wrong-object check: plain convergence
+    assert converged_label(0.004, 0.002) == 'converged'
+    # Occlusion: right object, wrong height (local_4gb, 40 % mid-run: 59 mm, 9 mm sideways)
+    assert converged_label(0.059, 0.0094) == 'converged, depth error'
+    # Another object: far off sideways (red can on the wrong object: 125 mm, 119 mm sideways)
+    assert converged_label(0.125, 0.119) == 'wrong object'
+    # Box at 40 % from the start ended 48 mm sideways: another object, not a depth error
+    assert converged_label(0.108, 0.048) == 'wrong object'
+    # No sideways value (older rows): keep the old rule
+    assert converged_label(0.06, None) == 'wrong object'
+    assert converged_label(0.06, float('nan')) == 'wrong object'
