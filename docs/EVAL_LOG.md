@@ -394,3 +394,20 @@ The quick campaigns since then only start from S1, so nothing had caught it.
 Check: three demo runs from S2 after the fix: 1.07, 0.93, 0.99 mm (before: 41, 17.5, 0.9 mm).
 The campaign results are not affected: no converged-but-failed row in `final_v2_quick` has the
 S1 offset (99 mm) as its error; `run_eval` read the pose right after `stop`, before the jump.
+
+## 10. Demo: model chat live during a run, outcome judged before redrawing (11.12.)
+
+Found while recording the walkthrough video, which checks both chats automatically:
+
+- **The notebook chat stood still during a Run.** marimo cannot redraw a cell while another
+  cell runs, so the 2 s refresh waited for the whole Run: Lichtblick showed the call of
+  11:00:37, the notebook still the one of 10:58:46. The chat is now served by a small web
+  server in the kernel (`Demo.serve_trace`, port 2719) and shown as an iframe that polls every
+  second. Check in the recording: newest call identical in both chats mid-run and at the end
+  (time, prompt, scores, box).
+- **Clock.** The notebook printed UTC, Lichtblick local time for the same call: `TZ` is now set
+  in the fm service (container in local time).
+- **Converging runs judged 'target lost'.** With browser recording and Gazebo on the same
+  laptop, one redraw of the run's live plot took about 3 s, and the "controller gave up" check
+  (no error message for 3.5 s) ran after the redraw. It now runs right after taking in the
+  messages. Before: 0.72 mm and 0.88 mm, both marked failed; after: 0.7 mm, success.

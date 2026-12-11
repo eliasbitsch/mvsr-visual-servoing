@@ -29,6 +29,24 @@ POS_TOL, ROT_TOL = 0.005, 2.0
 IDLE_RATE, SERVO_RATE = 2.0, 5.0
 
 
+# Page for Demo.serve_trace: fetches the chat every second, redraws only when it changed
+TRACE_PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; }
+/*CSS*/
+.vs-trace-list { max-height: none; }
+</style></head><body><div id="chat"></div><script>
+let last = '';
+async function tick() {
+  try {
+    const text = await (await fetch('/fragment', {cache: 'no-store'})).text();
+    if (text !== last) { last = text; document.getElementById('chat').innerHTML = text; }
+  } catch (e) {}
+  setTimeout(tick, 1000);
+}
+tick();
+</script></body></html>"""
+
+
 def _marimo():
     try:
         import marimo as mo
@@ -146,6 +164,50 @@ class Demo(Recorder):
             self.trace_images[int(msg.header.frame_id[6:])] = bytes(msg.data)
             for old in sorted(self.trace_images)[:-30]:
                 del self.trace_images[old]
+
+    def serve_trace(self, port=2719, css=''):
+        """Serve the model chat over HTTP from a thread; returns the port.
+
+        A marimo cell cannot redraw while another cell runs, so the chat in the notebook stood
+        still during a Run (it lagged Lichtblick by the whole run). The page polls /fragment
+        every second instead, independent of the kernel. New calls still arrive through the
+        node's subscriptions, which every running cell and the idle refresh spin.
+        """
+        if getattr(self, '_trace_server', None):
+            return port
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        demo, page = self, TRACE_PAGE.replace('/*CSS*/', css)
+
+        class Handler(BaseHTTPRequestHandler):
+            last, key = '', None
+
+            def do_GET(self):
+                if self.path.startswith('/fragment'):
+                    # Rebuilt only after a new model call: the page asks every second, and the
+                    # kernel must not spend that time while it servos
+                    key = (len(demo.traces), demo.traces[-1].get('time') if demo.traces else None)
+                    if key != Handler.key:
+                        try:
+                            Handler.last, Handler.key = demo.model_trace(), key
+                        except RuntimeError:  # a callback changed the trace meanwhile
+                            pass
+                    body = Handler.last
+                else:
+                    body = page
+                data = body.encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):  # no access log in the notebook output
+                pass
+
+        self._trace_server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+        threading.Thread(target=self._trace_server.serve_forever, daemon=True).start()
+        return port
 
     def model_trace(self, n=6):
         """The last model calls as a chat: what the model got, how it reasoned, what it answered,
@@ -368,6 +430,11 @@ class Demo(Recorder):
         while time.monotonic() - self.t0 < timeout:
             self.spin_for(refresh)
             el = time.monotonic() - self.t0
+            # Judged right after taking in the messages, before drawing: one redraw can take
+            # seconds on a busy laptop, and a check after it saw an old error message and
+            # called a converging run 'target lost' (walkthrough recording, 11.12.)
+            converged = self.converged
+            gave_up = el > 2.0 and time.monotonic() - self.err_time > 3.5
             if lose_after is not None and mover is None and el >= lose_after:
                 pose = self.mover.cfg['targets'][self.target]['pose']
                 mover = threading.Thread(target=lambda: (move_model(
@@ -382,10 +449,10 @@ class Demo(Recorder):
                 if lost_t is not None and el > lost_t + 5.0:
                     break
                 continue
-            if self.converged:
+            if converged:
                 outcome, conv = 'converged', el
                 break
-            if el > 2.0 and time.monotonic() - self.err_time > 3.5:  # controller gave up
+            if gave_up:  # the controller's error stream stopped: it halted
                 outcome = 'target lost'
                 break
         self.spin_for(0.5)

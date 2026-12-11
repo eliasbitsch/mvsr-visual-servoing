@@ -172,17 +172,28 @@ def _(mo):
 
 
 @app.cell
-def _(demo, mo, trace_refresh):
-    trace_refresh.value
-    demo.spin_for(0.2)
+def _(demo, mo):
+    # The chat comes from a small web server in this kernel (Demo.serve_trace), so it keeps
+    # updating while the Run cell is busy, in step with Lichtblick. No UI element in here:
+    # a cell that references one re-runs on every tick and would reload the frame
+    _port = demo.serve_trace(css=(mo.notebook_dir() / 'demo.css').read_text())
     mo.vstack([
-        mo.hstack([mo.md('## What the model sees, thinks and answers'), trace_refresh],
-                  justify='space-between'),
+        mo.md('## What the model sees, thinks and answers'),
         mo.md('Every model call as a chat, newest first: the camera image and prompt the pipeline '
               'sends, the model\'s reasoning (Gemma 4 thinks out loud; Grounding DINO shows its '
               'scored candidates), the raw answer, and what the pipeline does with it.'),
-        mo.Html(demo.model_trace()),
+        mo.Html(f'<iframe src="http://localhost:{_port}/" title="model chat" '
+                'style="width: 100%; height: 720px; border: 0;"></iframe>'),
     ])
+    return
+
+
+@app.cell
+def _(demo, mo, trace_refresh):
+    # Takes in new model calls while no other cell runs (a running cell spins the node itself)
+    trace_refresh.value
+    demo.spin_for(0.2)
+    mo.hstack([mo.md('*new model calls are taken in every*'), trace_refresh], justify='end')
     return
 
 
