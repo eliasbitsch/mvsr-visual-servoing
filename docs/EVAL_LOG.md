@@ -130,14 +130,18 @@ for the two GGUF VLMs). Cloud models: providers publish nothing, so only a marke
 
 | model | parameters | note |
 |---|---|---|
-| Grounding DINO tiny | 0.172 B | detector |
-| Grounding DINO base | 0.232 B | detector |
-| OWLv2 base | 0.155 B | detector |
-| SAM 2.1 tiny | 0.039 B | tracker between model calls |
-| Gemma 4 E4B | 4.70 B | + 2.82 B per-layer embedding table, + 0.48 B vision encoder; 4-bit |
-| Qwen 4 35B-A3B | 35.9 B, 3.9 B active | 8 of 256 experts per token; + 20.5 B per-layer embedding table, + 0.45 B vision encoder; about 2-bit |
-| Claude Opus 5.5 | not published | outside estimates for the Opus 4 generation: 0.3-6 T |
-| GPT-6.2 Astra | not published | no outside estimate found |
+| Grounding DINO tiny | 172 M | detector |
+| Grounding DINO base | 232 M | detector |
+| OWLv2 base | 155 M | detector |
+| SAM 2.1 tiny | 39 M | tracker between model calls |
+| Gemma 4 E4B | 4.7 B | + 2.8 B per-layer embedding table, + 0.48 B vision encoder; 4-bit |
+| Qwen 4 35B-A3B | 36 B, 3.9 B active | 8 of 256 experts per token; + 20.5 B per-layer embedding table, + 0.45 B vision encoder; about 2-bit |
+| Claude Opus 5.5 | ~3.5 T (our estimate) | not published; outside estimates for the Opus 4 generation 0.3-6 T (one API-probe study ~4 T); ~3.5 T would need ~3.5 TB of GPU memory at 8 bit per weight |
+| GPT-6.2 Astra | ~3.5 T (our estimate) | not published; the vendor's most capable model, same class as Opus |
+| GPT-6.2 Sol | not published | the vendor's mid-size model, used from 11.12. instead of Astra |
+
+Units: M = million, B = billion, T = trillion (10^12). Counts below one billion are given in
+millions, which reads more easily than 0.04 B.
 
 **Problem on the way.** The first count of Qwen gave 56.4 B total and 24 B "active", which fits
 neither "35B" nor "A3B". Two reasons: `GGUFReader.tensors[].shape` is the storage shape of a
@@ -147,11 +151,11 @@ multiply, and the model name leaves it out: 56.4 - 20.5 = 35.9 B, and with 8 of 
 3.9 B are multiplied per token.
 
 **Learned.**
-- "Parameters" needs a definition: total, without lookup tables, active per token. For the
-  speed of a mixture-of-experts model the active count matters (Qwen 4: 3.9 B, less than
-  Gemma's 4.7 B, and indeed only about half Gemma's latency per call), for memory the total.
+- "Parameters" needs a definition: total, without lookup tables, active per token. For memory
+  the total counts. The active count alone does not set the speed here: Qwen 4 (3.9 B active)
+  took 6.0 s per call, Gemma 4 E4B (4.7 B) 3.8 s (stage timing below).
 - Quantization belongs in the same row. Our Qwen runs at about 2 bits per weight to fit the
-  laptop's 12 GB, so its results are a lower bound for the full-precision model.
+  laptop GPU (16 GB, shared with SAM 2 and the detector), so its results are a lower bound for the full-precision model.
 - The detectors are 20-30x smaller than the smallest VLM and still beat it on plain prompts.
 
 **Processing time per stage** (`scripts/measure_pipeline.py`, passive probe on the live topics
@@ -167,9 +171,10 @@ during each hard-prompt block, wall clock; `data/eval/pipeline_timing.csv`). Med
 | GPT-6.2 Astra + SAM 2 | 10.3 s | (mostly idle) | 148 ms | 33 ms |
 
 Reading:
-- The model is called once per target and again only after a loss; the 33 ms control loop
-  (30 Hz) never waits for it. Between calls SAM 2 follows the object at the camera rate
-  (~110-170 ms per frame in this sim, the camera is the bottleneck, not the tracker).
+- The model is called once per target and again only after a loss; the control loop never
+  waits for it. It runs at 50 Hz in simulation time; the 33 ms above are wall-clock time while
+  the simulation ran at about 0.6x real time. Between calls SAM 2 follows the object at the camera rate
+  (~110-170 ms per frame in wall time, ~10 Hz in sim time; the camera is the bottleneck, not the tracker).
 - A slow model therefore costs time before the first motion (0.5 s vs. 4-10 s), not control
   quality. That is the main argument for "model as sensor, IBVS as controller".
 - The cloud latencies include the network and the CLI shim; they are not comparable to a
@@ -304,8 +309,8 @@ setup. Both new objects failed, and both for perception reasons:
 | the transparent object | target lost | target lost | converged, 12 mm |
 | red bottle (trap) | false detection, lost | false detection, lost | false detection (the water bottle) |
 | metal can | wrong object (reference) | wrong object (reference) | wrong object (reference) |
-| the shiny metallic object | wrong object (reference) | wrong object (reference) | wrong object (reference) |
-| metal box (trap) | false detection, timeout | false detection, timeout | correctly ignored |
+| the shiny metallic object | not counted (reference wrong) | not counted | not counted |
+| metal box (trap) | not counted (reference wrong) | not counted | not counted (it did ignore the trap) |
 
 Findings:
 - **The transparent bottle is the hard case it was meant to be.** Only Opus finds it (the white
@@ -321,11 +326,16 @@ Findings:
   object, servoing returns to the reference pose and "converges" (Qwen: 42 mm, counted as
   converged). Check added post hoc: at the reference pose the true target is at the image
   centre, so for runs whose image error went to zero the final centroid shows where the
-  reference was. Six metal-can rows had it 246 px off; they were relabelled `wrong object
-  (reference)` (`summary.csv.before_ref_check` keeps the original). Next step for the runner:
-  check the reference centroid against the image centre right when the reference is captured.
-- Opus is again the only model that rejects a trap ("metal box"), but it also boxes the water
-  bottle for "red bottle": the noun wins over the colour on an object without colour.
+  reference was. Six metal-can rows had it 246 px off. Plain prompt ("metal can"): relabelled
+  `wrong object (reference)`, a counted failure. Harder prompts: the reference comes from the
+  plain name, so the harder prompt was never really tested; those rows are `no reference (wrong
+  object)`, not counted, like any other missing reference (`summary.csv.before_ref_check`
+  keeps the original).
+- **Fixed in the runner (11.12.):** right after the reference is captured, its centroid is
+  checked against the image centre (limit 60 px; correct references were 5-20 px off). A wrong
+  reference is recorded as above and the arm does not servo onto the wrong object.
+- Opus boxes the water bottle for the trap "red bottle": on an object without colour the noun
+  wins. (It did ignore "metal box", but that row has a wrong reference and is not counted.)
 
 **Incident on the way (00:10).** The first Qwen block crashed once (trajectory timeout) and the
 runner restarted only the simulation, not the perception container. The second ground-truth
@@ -338,3 +348,23 @@ blocks each ran in a fresh container in one attempt and are clean (checked: no f
 
 **Not done.** The offline benchmark has no images of the new objects yet (it is built from the
 lab scene), so the new objects appear only in the closed loop.
+
+---
+
+## 8. Clean-up of 11.12.
+
+- **Parameters in readable units** (feedback): below one billion in millions (SAM 2: 39 M, not
+  0.039 B). Cloud models get a marked estimate instead of a blank: Opus 5.5 and Astra ~3.5 T
+  (Opus: outside estimates 0.3-6 T; ~3.5 T needs ~3.5 TB of GPU memory at 8 bit per weight).
+- **GPT-6.2 Sol instead of Astra** for the next campaign (`det_sol62`, `hard_sol62`, bench
+  `sol62`): Astra hit the subscription's usage limit twice; Sol is the vendor's mid-size model
+  with several times more calls per window. The Astra results of `final_v2_quick` stay.
+- **Wrong statements fixed in this log:** the control loop runs at 50 Hz in simulation time
+  (the 33 ms are wall clock at ~0.6x real time, not "30 Hz"); the laptop GPU has 16 GB, not 12;
+  Qwen is not faster per call than Gemma (6.0 s vs. 3.8 s), so the active parameter count alone
+  does not predict latency.
+- **Demo: models for this computer.** `vs_evaluation/model_advisor.py` reads the GPU
+  (`nvidia-smi`, else PyTorch), lists the models that fit next to SAM 2 with parameters and VRAM,
+  preselects DINO plus the largest local VLM that fits, downloads (Hugging Face cache or Ollama
+  pull) and loads one on request. Figures for 4 GB come from the RTX 3050 runs. The demo's own
+  model choices are unchanged.

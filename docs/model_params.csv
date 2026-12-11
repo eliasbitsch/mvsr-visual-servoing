@@ -1,9 +1,10 @@
-model,role,where,parameters_B,parameters_note,source,weights_used
-Grounding DINO tiny,detector,local GPU,0.172,,counted from weights (scripts/count_params.py),IDEA-Research/grounding-dino-tiny fp32
-Grounding DINO base,detector,local GPU,0.232,,counted from weights (scripts/count_params.py),IDEA-Research/grounding-dino-base fp32
-OWLv2 base,detector,local GPU,0.155,,counted from weights (scripts/count_params.py),google/owlv2-base-patch16-ensemble fp32
-SAM 2.1 tiny,tracker,local GPU,0.039,,counted from weights (scripts/count_params.py),sam2.1_t.pt
-Gemma 4 E4B,VLM,local GPU (llama.cpp Vulkan),4.70,+2.82 B per-layer embedding table (lookup) +0.48 B vision encoder,counted from GGUF (scripts/count_gguf_params.py),gemma-4-E4B-it Q4_K_M (4-bit)
-Qwen 4 35B-A3B,VLM,local GPU (llama.cpp Vulkan),35.90,3.91 B active per token (8 of 256 experts); +20.48 B per-layer embedding table (lookup) +0.45 B vision encoder,counted from GGUF (scripts/count_gguf_params.py),UD-IQ2_XS (about 2-bit)
-Claude Opus 5.5,VLM,cloud (Anthropic),,not published; outside estimates for the Opus 4 generation range from 0.3 to 6 T (one API-probe study: ~4 T with a 90 % interval of 0.3-3x); none for 5.5,estimate only,
-GPT-6.2 Astra,VLM,cloud (OpenAI via Codex CLI),,not published; no outside estimate found,estimate only,
+model,role,where,parameters,parameters_B,parameters_note,source,weights_used
+Grounding DINO tiny,detector,local GPU,172 M,0.172,,counted from weights (scripts/count_params.py),IDEA-Research/grounding-dino-tiny fp32
+Grounding DINO base,detector,local GPU,232 M,0.232,,counted from weights (scripts/count_params.py),IDEA-Research/grounding-dino-base fp32
+OWLv2 base,detector,local GPU,155 M,0.155,,counted from weights (scripts/count_params.py),google/owlv2-base-patch16-ensemble fp32
+SAM 2.1 tiny,tracker,local GPU,39 M,0.039,,counted from weights (scripts/count_params.py),sam2.1_t.pt
+Gemma 4 E4B,VLM,local GPU (llama.cpp Vulkan),4.7 B,4.70,+2.8 B per-layer embedding table (lookup) +0.48 B vision encoder,counted from GGUF (scripts/count_gguf_params.py),gemma-4-E4B-it Q4_K_M (4-bit)
+Qwen 4 35B-A3B,VLM,local GPU (llama.cpp Vulkan),36 B (3.9 B active),35.90,3.9 B active per token (8 of 256 experts); +20.5 B per-layer embedding table (lookup) +0.45 B vision encoder,counted from GGUF (scripts/count_gguf_params.py),UD-IQ2_XS (about 2-bit)
+Claude Opus 5.5,VLM,cloud (Anthropic),~3.5 T (estimate),3500,not published; our estimate. Outside estimates for the Opus 4 generation: 0.3-6 T (one API-probe study ~4 T). ~3.5 T needs ~3.5 TB of GPU memory at 8 bit per weight,estimate,
+GPT-6.2 Astra,VLM,cloud (OpenAI via Codex CLI),~3.5 T (estimate),3500,not published; our estimate: same class as Opus (the vendor's most capable model); no outside estimate found,estimate,
+GPT-6.2 Sol,VLM,cloud (OpenAI via Codex CLI),not published,,the vendor's mid-size model (used from 11.12. instead of Astra); smaller than Astra; no estimate,not published,
