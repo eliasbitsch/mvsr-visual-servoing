@@ -17,6 +17,16 @@ blocks:
   rob_occl40_mid: {eval: {occlusion: 0.4, occlusion_after: 2}}
   rob_light30: {eval: {light: 0.3}}
   rob_light150: {eval: {light: 1.5}}
+  # Countermeasure (11.12.): round targets take centre and area from the smallest enclosing
+  # circle of the mask instead of its moments (perception feature_shape: circle), so a partly
+  # hidden can/cup/ball keeps its size and centre; the box keeps the moments (it has a yaw).
+  # Same occlusion cases as above, to be compared one to one
+  rob_occl20_circle: {eval: {occlusion: 0.2, features: circle}}
+  rob_occl40_circle: {eval: {occlusion: 0.4, features: circle}}
+  rob_occl20_mid_circle: {eval: {occlusion: 0.2, occlusion_after: 2, features: circle}}
+  rob_occl40_mid_circle: {eval: {occlusion: 0.4, occlusion_after: 2, features: circle}}
+  # Without occlusion: the circle must not cost accuracy in the nominal case
+  main_dino_circle: {eval: {features: circle}}
 
   # Safe stop: target leaves the view mid-run
   lost: {eval: {lose_target_after: 3, starts: [1, 3, 5]}}
@@ -157,6 +167,19 @@ blocks:
   ext_hard_opus55:
     launch: {detector: vlm, vlm_model: claude-opus-5-5}
     eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can], timeout: 90}
+  # Added 11.12.: the other two models of the final comparison on the new objects
+  ext_plain_gemma4_e4b_gguf:
+    launch: {detector: vlm, vlm_model: gemma-4-e4b, vlm_think: true}
+    eval: {scene: extended, targets: [water_bottle, metal_can], timeout: 90}
+  ext_hard_gemma4_e4b_gguf:
+    launch: {detector: vlm, vlm_model: gemma-4-e4b, vlm_think: true}
+    eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can], timeout: 90}
+  ext_plain_sol62:
+    launch: {detector: vlm, vlm_model: gpt-6.2-sol}
+    eval: {scene: extended, targets: [water_bottle, metal_can], timeout: 90}
+  ext_hard_sol62:
+    launch: {detector: vlm, vlm_model: gpt-6.2-sol}
+    eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can], timeout: 90}
 
 # Runnable one at a time (--chunk <name>, start_campaign.ps1 -Chunk <name>), in this order of
 # importance; finished blocks are skipped, so the chunks can be spread over several sessions.
@@ -170,7 +193,11 @@ chunks:
   team: [det_yolo_world, hard_yolo_world, det_owlv2, hard_owlv2, det_florence2, hard_florence2]
   # Same launch config as main_dino_sam2 (lambda = 0.6, the reference of the gain study)
   extended: [ext_plain_dino, ext_hard_dino, ext_plain_qwen4_35b, ext_hard_qwen4_35b,
-             ext_plain_opus55, ext_hard_opus55]
+             ext_plain_opus55, ext_hard_opus55, ext_plain_gemma4_e4b_gguf,
+             ext_hard_gemma4_e4b_gguf, ext_plain_sol62, ext_hard_sol62]
+  # Occlusion countermeasure (11.12.), next to the moment-based blocks of 'core'
+  occlusion: [main_dino_circle, rob_occl20_circle, rob_occl40_circle, rob_occl20_mid_circle,
+              rob_occl40_mid_circle]
   gain: [gain_0p3, gain_1p0, gain_1p5, gain_2p5, gainlc_1p0, gainlc_1p5, gainlc_2p5]
   # Earlier candidates, not part of the final comparison
   extra: [det_owlv2, det_yolo_world, det_yoloe, det_florence2, det_sam3, det_locate_anything,

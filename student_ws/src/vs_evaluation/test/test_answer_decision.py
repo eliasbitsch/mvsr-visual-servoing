@@ -49,3 +49,14 @@ def test_reference_on_another_object_is_far_from_the_centre():
     assert reference_offset(323, 259, K) < REF_OFFSET_PX
     assert reference_offset(156, 423, K) > REF_OFFSET_PX
     assert reference_offset(320, 240) == 0.0
+
+
+def test_circle_features_only_for_round_targets():
+    from vs_evaluation.run_eval import ALL_TARGETS, feature_shape
+    shapes = {t: feature_shape('circle', sym) for t, (_, sym) in ALL_TARGETS.items()}
+    # The box has a yaw to servo: its principal axis needs the moments
+    assert shapes['blue_box'] == 'moments'
+    assert {shapes[t] for t in ('red_can', 'green_cup', 'yellow_ball', 'water_bottle',
+                                'metal_can')} == {'circle'}
+    # Default: every target as before
+    assert {feature_shape('moments', sym) for _, sym in ALL_TARGETS.values()} == {'moments'}

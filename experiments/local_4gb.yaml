@@ -1,0 +1,36 @@
+# Subset of final.yaml for a 4 GB laptop GPU (Philip, RTX 3050 Ti): Grounding DINO + SAM 2 only.
+#   python3 scripts/run_campaign.py experiments/local_4gb.yaml
+# Same block names and settings as final.yaml, three start poses (1, 4, 7) instead of eight.
+# Purpose (feedback of 10.12., follow-up 11.12.):
+# - occlusion countermeasure: moments vs. enclosing circle, same machine, same runs
+# - offline benchmark frames of the extended scene (ext_plain_dino) and the new objects in it
+# - hard prompts with the new green-cup description ("the drinking vessel" was ambiguous)
+defaults:
+  launch: {detector: grounding_dino, tracker: sam2, detect_on_loss: true}
+  eval: {timeout: 60, starts: [1, 4, 7]}
+
+blocks:
+  main_dino_sam2: {}
+  main_dino_circle: {eval: {features: circle}}
+  rob_occl20: {eval: {occlusion: 0.2}}
+  rob_occl20_circle: {eval: {occlusion: 0.2, features: circle}}
+  rob_occl40: {eval: {occlusion: 0.4}}
+  rob_occl40_circle: {eval: {occlusion: 0.4, features: circle}}
+  rob_occl20_mid: {eval: {occlusion: 0.2, occlusion_after: 2}}
+  rob_occl20_mid_circle: {eval: {occlusion: 0.2, occlusion_after: 2, features: circle}}
+  rob_occl40_mid: {eval: {occlusion: 0.4, occlusion_after: 2}}
+  rob_occl40_mid_circle: {eval: {occlusion: 0.4, occlusion_after: 2, features: circle}}
+  hard_dino: {eval: {prompt_set: hard}}
+  ext_plain_dino:
+    eval: {scene: extended, targets: [red_can, blue_box, green_cup, yellow_ball, water_bottle, metal_can]}
+  ext_hard_dino:
+    eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can]}
+
+chunks:
+  occlusion: [main_dino_sam2, main_dino_circle, rob_occl20, rob_occl20_circle, rob_occl40,
+              rob_occl40_circle, rob_occl20_mid, rob_occl20_mid_circle, rob_occl40_mid,
+              rob_occl40_mid_circle]
+  prompts: [hard_dino, ext_plain_dino, ext_hard_dino]
+
+bench: true
+bench_detectors: [grounding_dino]
