@@ -1,9 +1,9 @@
 {
   "name": "model-trace",
   "displayName": "VS model trace",
-  "description": "Chat view of every foundation-model call of the visual servoing pipeline: image and prompt, reasoning, answer, result (topic /vs/detector_trace)",
+  "description": "Chat view of every foundation-model call of the visual servoing pipeline (topic /vs/detector_trace), newest at the bottom, and a tracking status panel for the camera view (topic /vs/track_status)",
   "publisher": "vs",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "main": "./dist/extension.js",
   "keywords": [],

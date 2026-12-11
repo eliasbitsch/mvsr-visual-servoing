@@ -348,7 +348,7 @@ Qwen blocks were rerun; the invalid data is kept in `_invalid_stale_gt/`. The DI
 blocks each ran in a fresh container in one attempt and are clean (checked: no frozen values).
 
 **Not done.** The offline benchmark has no images of the new objects yet (it is built from the
-lab scene), so the new objects appear only in the closed loop. *(Done 11.12., see entry 9.)*
+lab scene), so the new objects appear only in the closed loop. *(Done 11.12., see entry 11.)*
 
 ---
 
@@ -370,9 +370,51 @@ lab scene), so the new objects appear only in the closed loop. *(Done 11.12., se
   pull) and loads one on request. Figures for 4 GB come from the RTX 3050 runs. The demo's own
   model choices are unchanged.
 
+## 9. Demo run failed from S2: two causes, both fixed (11.12.)
+
+While recording the walkthrough video, the one-click demo run (blue box, Grounding DINO, start
+S2 = 5 cm up and 30 deg about the optical axis) ended with 24-50 mm error, although `run_eval`
+on the same stack converged from S2 to 2.6 mm and the November campaigns did too (0.6 mm).
+The quick campaigns since then only start from S1, so nothing had caught it.
+
+1. **Fresh detection at the start pose.** `demo.go_start` set the prompt again after the move.
+   Grounding DINO returns an axis-aligned box of the rotated object, SAM 2 builds a new mask from
+   it, and that mask no longer matches the reference mask: IBVS converges in the image
+   (feature error 0.004) but 36-50 mm off. `run_eval` never re-detects at the start; the demo now
+   does the same and keeps the track (detect_on_loss still re-detects if it is lost).
+2. **Arm jumps back after `stop`.** The time series of a "failed" run showed 1.0 mm at
+   convergence, then the camera back at the start pose (z 0.351 -> 0.400 m) right after `stop`.
+   The lab's `scaled_joint_trajectory_controller` has
+   `set_last_command_interface_value_as_state_on_activation: true` (ros2_control default): when
+   `stop` re-activates it, it takes its last position command (the start pose of the move before
+   servoing) as hold point and drives there. `ibvs_node` now sets this parameter to false at
+   runtime before each start (`hold_on_activation`), the lab's `controllers.yaml` is unchanged.
+   Demo and `run_eval` also read the final pose before `stop` now.
+
+Check: three demo runs from S2 after the fix: 1.07, 0.93, 0.99 mm (before: 41, 17.5, 0.9 mm).
+The campaign results are not affected: no converged-but-failed row in `final_v2_quick` has the
+S1 offset (99 mm) as its error; `run_eval` read the pose right after `stop`, before the jump.
+
+## 10. Demo: model chat live during a run, outcome judged before redrawing (11.12.)
+
+Found while recording the walkthrough video, which checks both chats automatically:
+
+- **The notebook chat stood still during a Run.** marimo cannot redraw a cell while another
+  cell runs, so the 2 s refresh waited for the whole Run: Lichtblick showed the call of
+  11:00:37, the notebook still the one of 10:58:46. The chat is now served by a small web
+  server in the kernel (`Demo.serve_trace`, port 2719) and shown as an iframe that polls every
+  second. Check in the recording: newest call identical in both chats mid-run and at the end
+  (time, prompt, scores, box).
+- **Clock.** The notebook printed UTC, Lichtblick local time for the same call: `TZ` is now set
+  in the fm service (container in local time).
+- **Converging runs judged 'target lost'.** With browser recording and Gazebo on the same
+  laptop, one redraw of the run's live plot took about 3 s, and the "controller gave up" check
+  (no error message for 3.5 s) ran after the redraw. It now runs right after taking in the
+  messages. Before: 0.72 mm and 0.88 mm, both marked failed; after: 0.7 mm, success.
+
 ---
 
-## 9. Review and follow-up of 11.12. (Philip)
+## 11. Review and follow-up of 11.12. (Philip)
 
 Campaign `local_4gb` (RTX 3050 Ti 4 GB, Grounding DINO + SAM 2 only, start poses 1, 4, 7,
 13 blocks, 174 runs, no failed attempts) plus the DINO offline benchmark including the extended
@@ -472,7 +514,7 @@ VLMs (it resumes and only computes the missing queries, including the extended f
 
 ---
 
-## 10. Small VLMs and lighting on 4 GB (Philip, 11.12. afternoon)
+## 12. Small VLMs and lighting on 4 GB (Philip, 11.12. afternoon)
 
 Same campaign `local_4gb` (chunk `small_vlm`): lighting 30 % / 150 % for DINO, ten blocks with
 Gemma 4 E2B (Ollama, 4-bit, thinking as the model decides) seeding SAM 2, three start poses,
@@ -502,7 +544,7 @@ attribute 0.98 / 1.00. Lighting in this range does not affect DINO.
 Findings:
 - **The new cup description is solved by the VLMs, not by DINO.** "The object with the colour of
   fresh grass", benchmark: Qwen 27/27, Gemma 21/27, DINO 6/27; closed loop: Gemma on the right
-  object 2/3, DINO 0/3. Together with entry 9: the old phrase was ambiguous, the new one is not,
+  object 2/3, DINO 0/3. Together with entry 11: the old phrase was ambiguous, the new one is not,
   and it separates the models that understand language from the one that matches words. Qwen
   fails the plain "green cup" (2/27) but solves the description, so wording effects run both
   ways and per model.

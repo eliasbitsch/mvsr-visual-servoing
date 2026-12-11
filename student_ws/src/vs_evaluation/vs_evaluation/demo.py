@@ -29,6 +29,30 @@ POS_TOL, ROT_TOL = 0.005, 2.0
 IDLE_RATE, SERVO_RATE = 2.0, 5.0
 
 
+# Page for Demo.serve_trace: fetches the chat every second, redraws only when it changed
+TRACE_PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; }
+/*CSS*/
+.vs-trace-list { max-height: none; }
+img { max-width: 100%; }
+</style></head><body><div id="chat"></div><script>
+let last = '';
+async function tick() {
+  try {
+    const text = await (await fetch('/fragment', {cache: 'no-store'})).text();
+    if (text !== last) {
+      last = text;
+      document.getElementById('chat').innerHTML = text;
+      window.scrollTo(0, document.body.scrollHeight);  // newest call is at the bottom
+      setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 100);
+    }
+  } catch (e) {}
+  setTimeout(tick, 1000);
+}
+tick();
+</script></body></html>"""
+
+
 def _marimo():
     try:
         import marimo as mo
@@ -147,9 +171,53 @@ class Demo(Recorder):
             for old in sorted(self.trace_images)[:-30]:
                 del self.trace_images[old]
 
+    def serve_trace(self, port=2719, css=''):
+        """Serve the model chat over HTTP from a thread; returns the port.
+
+        A marimo cell cannot redraw while another cell runs, so the chat in the notebook stood
+        still during a Run (it lagged Lichtblick by the whole run). The page polls /fragment
+        every second instead, independent of the kernel. New calls still arrive through the
+        node's subscriptions, which every running cell and the idle refresh spin.
+        """
+        if getattr(self, '_trace_server', None):
+            return port
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        demo, page = self, TRACE_PAGE.replace('/*CSS*/', css)
+
+        class Handler(BaseHTTPRequestHandler):
+            last, key = '', None
+
+            def do_GET(self):
+                if self.path.startswith('/fragment'):
+                    # Rebuilt only after a new model call: the page asks every second, and the
+                    # kernel must not spend that time while it servos
+                    key = (len(demo.traces), demo.traces[-1].get('time') if demo.traces else None)
+                    if key != Handler.key:
+                        try:
+                            Handler.last, Handler.key = demo.model_trace(), key
+                        except RuntimeError:  # a callback changed the trace meanwhile
+                            pass
+                    body = Handler.last
+                else:
+                    body = page
+                data = body.encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):  # no access log in the notebook output
+                pass
+
+        self._trace_server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+        threading.Thread(target=self._trace_server.serve_forever, daemon=True).start()
+        return port
+
     def model_trace(self, n=6):
         """The last model calls as a chat: what the model got, how it reasoned, what it answered,
-        and what the pipeline did with it. Newest first."""
+        and what the pipeline did with it. Oldest on top, newest at the bottom."""
         import base64
         import html
         esc = html.escape
@@ -157,7 +225,7 @@ class Demo(Recorder):
             return ('<div class="vs-trace-empty">No model call yet: the model runs when a target '
                     'is detected (reference pose, or the tracker lost it).</div>')
         out = []
-        for t in reversed(list(self.traces)[-n:]):
+        for t in list(self.traces)[-n:]:  # like a chat: newest at the bottom
             img = self.trace_images.get(t['id'])
             thumb = (f'<img class="vs-trace-img" src="data:image/jpeg;base64,'
                      f'{base64.b64encode(img).decode()}">' if img else '')
@@ -337,11 +405,15 @@ class Demo(Recorder):
         return res.success
 
     def go_start(self, start):
-        """Move to one of the lab's start configurations (S1-S8) and detect again there."""
+        """Move to one of the lab's start configurations (S1-S8); SAM 2 keeps the track.
+
+        No fresh detection here (as in run_eval): a new box prompt in the rotated start view gave
+        SAM 2 a mask that no longer matched the reference mask, and IBVS converged in the image
+        but 36-50 mm off (blue box, S2, 11.12.). If the track is lost, detect_on_loss detects again.
+        """
         prompt = self.text
         _, name = self.mover.go_to(self.target, start=start)
         self.start_name = name
-        self.set_param('prompt', prompt)  # fresh detection in the new view
         found = self.wait_target(prompt, 40.0)
         print(f'{name}: target ' + ('found' if found else 'NOT found'))
         self.show()
@@ -364,6 +436,11 @@ class Demo(Recorder):
         while time.monotonic() - self.t0 < timeout:
             self.spin_for(refresh)
             el = time.monotonic() - self.t0
+            # Judged right after taking in the messages, before drawing: one redraw can take
+            # seconds on a busy laptop, and a check after it saw an old error message and
+            # called a converging run 'target lost' (walkthrough recording, 11.12.)
+            converged = self.converged
+            gave_up = el > 2.0 and time.monotonic() - self.err_time > 3.5
             if lose_after is not None and mover is None and el >= lose_after:
                 pose = self.mover.cfg['targets'][self.target]['pose']
                 mover = threading.Thread(target=lambda: (move_model(
@@ -378,13 +455,14 @@ class Demo(Recorder):
                 if lost_t is not None and el > lost_t + 5.0:
                     break
                 continue
-            if self.converged:
+            if converged:
                 outcome, conv = 'converged', el
                 break
-            if el > 2.0 and time.monotonic() - self.err_time > 3.5:  # controller gave up
+            if gave_up:  # the controller's error stream stopped: it halted
                 outcome = 'target lost'
                 break
         self.spin_for(0.5)
+        self.gt_final = self.gt  # before 'stop': the controller switch can still move the arm
         self.call('stop')
         self.set_param('max_rate', IDLE_RATE)
         self.last, self.rows = pd.DataFrame(self.rows, columns=SERIES_FIELDS), None
@@ -426,7 +504,7 @@ class Demo(Recorder):
         fig.tight_layout()
 
     def _summary(self, outcome, conv):
-        df, g = self.last, self.gt or [math.nan] * 8
+        df, g = self.last, getattr(self, 'gt_final', None) or self.gt or [math.nan] * 8
         rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], TARGETS[self.target][1]))
         last = df.iloc[-1]
         feat_err = math.sqrt(sum(last[c] ** 2 for c in ['e_x', 'e_y', 'e_area', 'e_angle']

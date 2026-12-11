@@ -7,7 +7,7 @@ raw answer, and what the pipeline does with it (SAM 2 tracks the box, or the rob
 Reads `/vs/detector_trace` (std_msgs/String, JSON) and `/vs/detector_input/compressed`, both
 published by `vs_perception/perception_node.py`.
 
-Install once per browser: drag `vs.model-trace-1.0.0.foxe` into the Lichtblick window. The default
+Install once per browser: drag `vs.model-trace-1.1.0.foxe` into the Lichtblick window. The default
 layout (`docker/lichtblick-layout.json`) already places the panel in the right column. Lichtblick
 names the panel after the extension's `displayName` (`VS model trace.Model trace`), so a renamed
 `displayName` needs the layout changed too.

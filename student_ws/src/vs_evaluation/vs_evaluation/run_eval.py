@@ -570,6 +570,9 @@ def run_one(rec, symmetry, args, target_cfg):
             outcome = stop_reason_label(rec.status)
             break
     rec.spin_for(0.5)  # a few rows in the final pose
+    # Final pose before 'stop': switching back to the trajectory controller can move the arm
+    # (it used to jump back to the start pose, see ibvs_node.hold_on_activation)
+    g_final = rec.gt
     rec.call('stop')
     if occluder is not None:
         occluder.join()
@@ -586,7 +589,7 @@ def run_one(rec, symmetry, args, target_cfg):
                       drift_after_loss_m=drift,
                       success=int(stop_t != '' and stop_t < 1.0 and drift < 0.005))
         return result, rows
-    g = rec.gt or [math.nan] * 8
+    g = g_final or [math.nan] * 8
     wall = time.monotonic() - rec.t0
     rtf = (rec.sim_now - sim0) / wall if wall > 0 and not math.isnan(sim0) else math.nan
     result.update(conv_time_sim_s=round(conv_sim, 2) if conv_sim is not None else '',

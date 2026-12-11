@@ -94,11 +94,9 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
         (reference pose, or after the tracker lost it). Topic ${TRACE_TOPIC}.</div>`;
       return;
     }
-    root.innerHTML = traces
-      .slice()
-      .reverse()
-      .map((t) => renderTrace(t, images.get(t.id)))
-      .join("");
+    // Like a chat: oldest on top, newest at the bottom, scrolled into view
+    root.innerHTML = traces.map((t) => renderTrace(t, images.get(t.id))).join("");
+    root.scrollTop = root.scrollHeight;
   };
 
   context.onRender = (renderState, done) => {
@@ -116,6 +114,8 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
         const id = Number(msg.header.frame_id.replace("trace:", ""));
         if (!Number.isNaN(id)) {
           images.set(id, URL.createObjectURL(new Blob([msg.data], { type: "image/jpeg" })));
+          // the image arrives after its text: once loaded it pushes the chat up, follow it
+          setTimeout(() => (root.scrollTop = root.scrollHeight), 50);
           changed = true;
         }
       }

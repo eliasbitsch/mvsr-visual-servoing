@@ -22,6 +22,9 @@ services:
     tty: true
     environment:
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      # Local time in the container: the notebook's model chat showed UTC while Lichtblick (browser)
+      # showed local time for the same model call
+      - TZ=${TZ:-Europe/Vienna}
       # OpenAI-compatible VLM endpoint for detector:=vlm (the ollama service below, or vLLM, ...)
       # Read token of a Hugging Face account with access to the gated SAM 3 weights (.env)
       - HF_TOKEN=${HF_TOKEN:-}
@@ -90,7 +93,7 @@ services:
       - ./docker/lichtblick-layout.json:/lichtblick/default-layout.json:ro
       - ./docker/lichtblick-preload.js:/src/vs-preload.js:ro
       - ./docker/lichtblick-layout.json:/src/vs-layout.json:ro
-      - ./docker/lichtblick-model-trace/vs.model-trace-1.0.0.foxe:/src/vs-model-trace.foxe:ro
+      - ./docker/lichtblick-model-trace/vs.model-trace-1.1.0.foxe:/src/vs-model-trace.foxe:ro
       - ./docker/lichtblick-model-trace/model-trace.meta.json:/src/vs-model-trace.meta.json:ro
 
   # VLM server for detector:=vlm. Port 11435 so it does not clash with an Ollama on the host.

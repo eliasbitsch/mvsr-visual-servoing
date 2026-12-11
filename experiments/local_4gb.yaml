@@ -43,7 +43,7 @@ blocks:
     launch: {detector: vlm, vlm_model: 'gemma4:e2b'}
     eval: {starts: [1, 4, 7], timeout: 90}
   # Gemma's SAM 2 mask of the cup is 11 % smaller than DINO's (22 mm height error without any
-  # occluder, EVAL_LOG entry 10): does the enclosing circle remove that bias too?
+  # occluder, EVAL_LOG entry 12): does the enclosing circle remove that bias too?
   det_gemma4_e2b_circle:
     launch: {detector: vlm, vlm_model: 'gemma4:e2b'}
     eval: {features: circle, timeout: 90}

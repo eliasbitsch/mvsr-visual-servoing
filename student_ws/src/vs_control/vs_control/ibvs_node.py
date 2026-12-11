@@ -11,7 +11,8 @@ import pinocchio as pin
 import rclpy
 from controller_manager_msgs.srv import SwitchController
 from geometry_msgs.msg import TwistStamped
-from rcl_interfaces.msg import SetParametersResult
+from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue, SetParametersResult
+from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
@@ -94,6 +95,8 @@ class IbvsNode(Node):
         self.status_pub = self.create_publisher(String, '~/status', 10)
 
         self.switch = self.create_client(SwitchController, '/controller_manager/switch_controller')
+        self.position_params = self.create_client(
+            SetParameters, f"/{self.p['position_controller']}/set_parameters")
         self.create_service(Trigger, '~/start', self.srv_start)
         self.create_service(Trigger, '~/stop', self.srv_stop)
         self.create_service(Trigger, '~/capture_reference', self.srv_capture)
@@ -151,7 +154,26 @@ class IbvsNode(Node):
         future = self.switch.call_async(req)
         future.add_done_callback(lambda f: on_done(f.result() is not None and f.result().ok))
 
+    def hold_on_activation(self):
+        """Make the trajectory controller hold the actual pose when 'stop' re-activates it.
+
+        With its default (set_last_command_interface_value_as_state_on_activation: true) it
+        took its last position command, the start pose of the move before servoing, as the
+        hold point and pulled the arm back there right after a converged run (found 11.12. in
+        the demo: 1 mm at convergence, 50 mm after stop). Set at runtime, the lab's
+        controllers.yaml stays as it is.
+        """
+        if not self.position_params.service_is_ready():
+            self.get_logger().warn('trajectory controller parameters not reachable', once=True)
+            return
+        req = SetParameters.Request(parameters=[Parameter(
+            name='set_last_command_interface_value_as_state_on_activation',
+            value=ParameterValue(type=ParameterType.PARAMETER_BOOL, bool_value=False))])
+        self.position_params.call_async(req)
+
     def start(self):
+        self.hold_on_activation()
+
         def done(ok):
             self.active = ok
             self.converged_since = None

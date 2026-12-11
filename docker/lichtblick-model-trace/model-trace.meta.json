@@ -1,9 +1,9 @@
 {
   "name": "model-trace",
   "displayName": "VS model trace",
-  "description": "Chat view of every foundation-model call of the visual servoing pipeline: image and prompt, reasoning, answer, result (topic /vs/detector_trace)",
+  "description": "Chat view of every foundation-model call of the visual servoing pipeline (topic /vs/detector_trace), newest at the bottom, and a tracking status panel for the camera view (topic /vs/track_status)",
   "publisher": "vs",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "main": "./dist/extension.js",
   "keywords": [],
@@ -19,7 +19,7 @@
   "id": "vs.model-trace",
   "namespace": "local",
   "qualifiedName": "VS model trace",
-  "readme": "# VS model trace (Lichtblick panel)\r\n\r\nChat view of every foundation-model call of the visual servoing pipeline: the image and prompt the\r\npipeline sends, the model's reasoning (Gemma 4 thinking; Grounding DINO's scored candidates), its\r\nraw answer, and what the pipeline does with it (SAM 2 tracks the box, or the robot stays).\r\n\r\nReads `/vs/detector_trace` (std_msgs/String, JSON) and `/vs/detector_input/compressed`, both\r\npublished by `vs_perception/perception_node.py`.\r\n\r\nInstall once per browser: drag `vs.model-trace-1.0.0.foxe` into the Lichtblick window. The default\r\nlayout (`docker/lichtblick-layout.json`) already places the panel in the right column. Lichtblick\r\nnames the panel after the extension's `displayName` (`VS model trace.Model trace`), so a renamed\r\n`displayName` needs the layout changed too.\r\n\r\nRebuild after changes:\r\n\r\n```bash\r\nnpm install\r\nnpm run package      # writes vs.model-trace-<version>.foxe\r\n```\r\n",
-  "changelog": "# Changelog\n\n## 1.0.0\n\n- Chat view of /vs/detector_trace with the model input image\n",
-  "size": 9437
+  "readme": "# VS model trace (Lichtblick panel)\n\nChat view of every foundation-model call of the visual servoing pipeline: the image and prompt the\npipeline sends, the model's reasoning (Gemma 4 thinking; Grounding DINO's scored candidates), its\nraw answer, and what the pipeline does with it (SAM 2 tracks the box, or the robot stays).\n\nReads `/vs/detector_trace` (std_msgs/String, JSON) and `/vs/detector_input/compressed`, both\npublished by `vs_perception/perception_node.py`.\n\nInstall once per browser: drag `vs.model-trace-1.1.0.foxe` into the Lichtblick window. The default\nlayout (`docker/lichtblick-layout.json`) already places the panel in the right column. Lichtblick\nnames the panel after the extension's `displayName` (`VS model trace.Model trace`), so a renamed\n`displayName` needs the layout changed too.\n\nRebuild after changes:\n\n```bash\nnpm install\nnpm run package      # writes vs.model-trace-<version>.foxe\n```\n",
+  "changelog": "# Changelog\r\n\r\n## 1.1.0\r\n\r\n- Chat in reading order: newest call at the bottom, scrolled into view\r\n- New panel \"Tracking status\": target, model, servo state and timing as text for the camera view\r\n\r\n## 1.0.0\r\n\r\n- Chat view of /vs/detector_trace with the model input image\r\n",
+  "size": 12667
 }

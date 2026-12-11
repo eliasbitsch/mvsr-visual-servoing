@@ -2,7 +2,7 @@
 # dependencies = ["python-pptx", "matplotlib"]
 # ///
 """Builds docs/slides/followup_local_4gb.pptx and its two figures from the local campaign of
-11.12. (data/eval/local_4gb, EVAL_LOG entries 9 and 10): the enclosing-circle countermeasure
+11.12. (data/eval/local_4gb, EVAL_LOG entries 11 and 12): the enclosing-circle countermeasure
 under occlusion, the small VLMs on the new prompts, and what the evaluation taught us.
 
 Same template and helpers as scripts/make_model_slides.py; figures are drawn from the data,

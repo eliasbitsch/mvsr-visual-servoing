@@ -77,7 +77,7 @@ lab world in 3D, the camera with the detection, plots of the image feature error
 pose error and the commanded camera velocity, a converged timeline, and buttons for *Capture
 reference*, *Start servoing* and *Stop*. The right column shows the foundation model's side: the
 image of its last call and a chat of every call (prompt, reasoning, raw answer, result). That chat
-is a small Lichtblick extension: drag `docker/lichtblick-model-trace/vs.model-trace-1.0.0.foxe`
+is a small Lichtblick extension: drag `docker/lichtblick-model-trace/vs.model-trace-1.1.0.foxe`
 into the Lichtblick window once per browser (or user menu, *Extensions*, which accepts the
 file too). The panel and the calls are latched, so a browser that connects later still shows the
 last 20 calls. With the GUI the simulation can run with
@@ -135,6 +135,9 @@ On some laptop GPUs (seen on an RTX 3080 Ti under WSL) llama.cpp's CUDA kernels 
 sporadically ("illegal memory access", HTTP 500 from Ollama). Then run Ollama natively on the
 host with the Vulkan backend (`OLLAMA_LLM_LIBRARY=vulkan`, port 11434) and point
 `VS_VLM_URL=http://localhost:11434/v1` at it; `scripts/run_campaign.py` uses that host Ollama.
+
+**Adding a model:** step-by-step guide with a smoke test, demo, evaluation and notebook in
+[docs/ADD_YOUR_MODEL.md](docs/ADD_YOUR_MODEL.md).
 
 ### Live demo (marimo + Lichtblick)
 
