@@ -491,13 +491,16 @@ class PerceptionNode(Node):
                 m = mask.astype(bool)
                 tint = np.empty_like(vis)
                 tint[:] = color
-                # 0.65 colour: on the blue box a weaker tint turned red into purple, yellow into grey
-                vis[m] = cv2.addWeighted(vis, 0.35, tint, 0.65, 0)[m]
+                # Light fill so the object keeps its own colour; the solid contour carries the state
+                vis[m] = cv2.addWeighted(vis, 0.75, tint, 0.25, 0)[m]
                 contours, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL,
                                                cv2.CHAIN_APPROX_SIMPLE)
-                cv2.drawContours(vis, contours, -1, color, 3, cv2.LINE_AA)
+                cv2.drawContours(vis, contours, -1, color, 4, cv2.LINE_AA)
+            # Box a few pixels outside the mask, so it never hides the state colour of the contour
+            pad = 6
             x0, y0, x1, y1 = map(int, f.bbox)
-            cv2.rectangle(vis, (x0, y0), (x1, y1), (57, 255, 20), 2, cv2.LINE_AA)
+            cv2.rectangle(vis, (x0 - pad, y0 - pad), (x1 + pad, y1 + pad), (57, 255, 20), 2,
+                          cv2.LINE_AA)
             cv2.circle(vis, (int(f.u), int(f.v)), 4, (57, 255, 20), -1, cv2.LINE_AA)
         return vis
 
