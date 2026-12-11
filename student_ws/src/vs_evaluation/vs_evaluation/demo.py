@@ -337,11 +337,15 @@ class Demo(Recorder):
         return res.success
 
     def go_start(self, start):
-        """Move to one of the lab's start configurations (S1-S8) and detect again there."""
+        """Move to one of the lab's start configurations (S1-S8); SAM 2 keeps the track.
+
+        No fresh detection here (as in run_eval): a new box prompt in the rotated start view gave
+        SAM 2 a mask that no longer matched the reference mask, and IBVS converged in the image
+        but 36-50 mm off (blue box, S2, 11.12.). If the track is lost, detect_on_loss detects again.
+        """
         prompt = self.text
         _, name = self.mover.go_to(self.target, start=start)
         self.start_name = name
-        self.set_param('prompt', prompt)  # fresh detection in the new view
         found = self.wait_target(prompt, 40.0)
         print(f'{name}: target ' + ('found' if found else 'NOT found'))
         self.show()
@@ -385,6 +389,7 @@ class Demo(Recorder):
                 outcome = 'target lost'
                 break
         self.spin_for(0.5)
+        self.gt_final = self.gt  # before 'stop': the controller switch can still move the arm
         self.call('stop')
         self.set_param('max_rate', IDLE_RATE)
         self.last, self.rows = pd.DataFrame(self.rows, columns=SERIES_FIELDS), None
@@ -426,7 +431,7 @@ class Demo(Recorder):
         fig.tight_layout()
 
     def _summary(self, outcome, conv):
-        df, g = self.last, self.gt or [math.nan] * 8
+        df, g = self.last, getattr(self, 'gt_final', None) or self.gt or [math.nan] * 8
         rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], TARGETS[self.target][1]))
         last = df.iloc[-1]
         feat_err = math.sqrt(sum(last[c] ** 2 for c in ['e_x', 'e_y', 'e_area', 'e_angle']

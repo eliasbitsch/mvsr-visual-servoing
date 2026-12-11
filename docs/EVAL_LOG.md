@@ -369,3 +369,28 @@ lab scene), so the new objects appear only in the closed loop.
   preselects DINO plus the largest local VLM that fits, downloads (Hugging Face cache or Ollama
   pull) and loads one on request. Figures for 4 GB come from the RTX 3050 runs. The demo's own
   model choices are unchanged.
+
+## 9. Demo run failed from S2: two causes, both fixed (11.12.)
+
+While recording the walkthrough video, the one-click demo run (blue box, Grounding DINO, start
+S2 = 5 cm up and 30 deg about the optical axis) ended with 24-50 mm error, although `run_eval`
+on the same stack converged from S2 to 2.6 mm and the November campaigns did too (0.6 mm).
+The quick campaigns since then only start from S1, so nothing had caught it.
+
+1. **Fresh detection at the start pose.** `demo.go_start` set the prompt again after the move.
+   Grounding DINO returns an axis-aligned box of the rotated object, SAM 2 builds a new mask from
+   it, and that mask no longer matches the reference mask: IBVS converges in the image
+   (feature error 0.004) but 36-50 mm off. `run_eval` never re-detects at the start; the demo now
+   does the same and keeps the track (detect_on_loss still re-detects if it is lost).
+2. **Arm jumps back after `stop`.** The time series of a "failed" run showed 1.0 mm at
+   convergence, then the camera back at the start pose (z 0.351 -> 0.400 m) right after `stop`.
+   The lab's `scaled_joint_trajectory_controller` has
+   `set_last_command_interface_value_as_state_on_activation: true` (ros2_control default): when
+   `stop` re-activates it, it takes its last position command (the start pose of the move before
+   servoing) as hold point and drives there. `ibvs_node` now sets this parameter to false at
+   runtime before each start (`hold_on_activation`), the lab's `controllers.yaml` is unchanged.
+   Demo and `run_eval` also read the final pose before `stop` now.
+
+Check: three demo runs from S2 after the fix: 1.07, 0.93, 0.99 mm (before: 41, 17.5, 0.9 mm).
+The campaign results are not affected: no converged-but-failed row in `final_v2_quick` has the
+S1 offset (99 mm) as its error; `run_eval` read the pose right after `stop`, before the jump.
