@@ -348,7 +348,7 @@ Qwen blocks were rerun; the invalid data is kept in `_invalid_stale_gt/`. The DI
 blocks each ran in a fresh container in one attempt and are clean (checked: no frozen values).
 
 **Not done.** The offline benchmark has no images of the new objects yet (it is built from the
-lab scene), so the new objects appear only in the closed loop.
+lab scene), so the new objects appear only in the closed loop. *(Done 11.12., see entry 9.)*
 
 ---
 
@@ -369,3 +369,93 @@ lab scene), so the new objects appear only in the closed loop.
   preselects DINO plus the largest local VLM that fits, downloads (Hugging Face cache or Ollama
   pull) and loads one on request. Figures for 4 GB come from the RTX 3050 runs. The demo's own
   model choices are unchanged.
+
+---
+
+## 9. Review and follow-up of 11.12. (Philip)
+
+Campaign `local_4gb` (RTX 3050 Ti 4 GB, Grounding DINO + SAM 2 only, start poses 1, 4, 7,
+13 blocks, 174 runs, no failed attempts) plus the DINO offline benchmark including the extended
+scene. Config: `experiments/local_4gb.yaml`. The VLM blocks run on Elias' machine (see end).
+
+**Review findings (fixed, with tests).**
+- `bench_detectors`: the list of failed model loads was overwritten by an integer counter of the
+  same name, so a load failure crashed the summary instead of being reported. Split into
+  `not_loaded` / `failed_calls`; the benchmark now also resumes per query, not per detector.
+- `run_campaign`: bench groups started the Claude CLI shim even for local-only detectors; now only
+  when a cloud detector is in the group.
+- `run_eval`: when no feature was available after the reference capture, the reference check was
+  skipped silently; it now prints `reference not checked`.
+- Entry 5: Promptception (2509.03986) supports "wording changes accuracy"; 2512.17875 supports
+  "small samples reorder models" (visual markers, not text wording). Citations moved accordingly.
+- Open: entries 1/2 say Gemma takes ~10 s per call, entry 3 measures a 3.8 s median. Both may be
+  right (first calls with model loading vs. steady state); Elias to check against his data.
+
+**Occlusion countermeasure: enclosing circle for round targets.** Entry 2 showed that the grey
+plate shrinks the mask, the area feature reads "too far", and IBVS drives closer (19-85 mm).
+For round targets (can, cup, ball, bottle, metal can; `symmetry: round`) the features now come
+from the smallest circle enclosing the mask outline (`features.from_mask_circle`, perception
+parameter `feature_shape`, `run_eval --features circle`). The circle is exact while the visible
+part still contains more than half of the outline; beyond that it degrades gracefully (60 %
+hidden: ~96 % of the true area, 80 %: < 70 %; `test/test_features.py`). The box keeps the
+moments (a rectangle is not a circle), so its rows are a built-in control.
+
+Final position error, round targets (can, cup, ball) x 3 start poses:
+
+| condition | moments (before) | circle (new) |
+|---|---|---|
+| no occlusion | 9/9 converged, 3.2-5.2 mm | 9/9, 3.4-5.0 mm |
+| 20 % from the start | 0/9 within 5 mm (12-18 mm; can S4/S7 wrong object) | 7/9, 3.6-4.3 mm (can S4/S7 wrong object) |
+| 20 % mid-run | 0/9 (12.7-18.0 mm) | 9/9, 2.8-4.5 mm |
+| 40 % mid-run | 0/9 (57-60 mm) | 9/9, 2.3-3.4 mm |
+| 40 % from the start | 0/9 (56-127 mm, 2 lost) | 5/9 (ball 3/3, cup 2/3, can 0/3) |
+| box (control, moments in both) | 22-23 mm (20 %), 64 mm (40 % mid) | identical |
+
+Findings:
+- **The circle removes the occlusion bias whenever the target was seen whole once or is hidden
+  less than half.** Mid-run occlusion is fully compensated (18/18), 20 % from the start too,
+  except where the detector already picks the wrong object.
+- **Limit: the red can at 40 % from the start.** Seen from the start poses the plate covers more
+  than half of the can (parallax: the plate is above the can, the camera is oblique), and DINO
+  boxes another object; no feature choice repairs a wrong detection. The two 20 % can failures
+  from S4/S7 are the same mechanism.
+- **The circle changes nothing without occlusion** (same errors, same times), so the circle can be
+  the default for round targets.
+- **Label pitfall.** The moments rows at 40 % mid-run are labelled `wrong object` although the
+  mask is on the right object: the label fires on any converged run with more than 50 mm final
+  error (`WRONG_OBJECT_DIST`). A depth bias of 60 mm is a wrong distance, not a wrong object.
+  Read the error column, not the label, for occlusion rows.
+
+**Unambiguous cup description.** "The drinking vessel" also fits the can (entry 4), so it is
+retired as `ambiguous` (`RETIRED_PROMPTS`, notebook and benchmark exclude it) and replaced by
+"the object with the colour of fresh grass", built like the can's "colour of a ripe tomato".
+DINO: closed loop 0/3 (wrong object, 125-157 mm), benchmark 4/16 nominal, 2/11 extended; the
+tomato prompt is 13/14. Now the failure is the model's (DINO does not map "fresh grass" to
+green), not the prompt's. The VLM results with the new wording are still missing.
+
+**Hard prompts, DINO, 3 start poses.** Descriptions 9/12 (can, box, ball within 5 mm; cup as
+above). Traps 0/12 ignored: DINO always boxes something (as in entry 4).
+
+**Extended scene, DINO, 3 start poses.** The four lab objects 12/12 converged (2.0-5.6 mm).
+Water bottle 0/3 and metal can 0/3, all `wrong object (reference)`; the hard prompts and traps
+for both are therefore `no reference`, not counted. Same as entry 7, now from three poses.
+
+**Benchmark with the new objects** (frames from `ext_plain_dino`, Acc@IoU 0.5 of the top box):
+
+| condition | category | synonym | attribute | description | traps / negatives ignored |
+|---|---|---|---|---|---|
+| nominal (lab) | 0.65 | 1.00 | 1.00 | 0.66 | 0 / 0 |
+| extended scene | 0.58 | 0.92 | 0.96 | 0.60 | 0 / 0 |
+| occlusion 40 % | 0.17 | 0.75 | 0.50 | 0.17 | 0 / 0 |
+
+- Water bottle: 0/8 at every level; DINO never boxes the transparent bottle.
+- **Metal can: the viewpoint decides.** In the oblique start frames DINO's top box for "metal
+  can" is the metal can (5/5, IoU 0.98), but in the top-down reference view it is the red can
+  (closed loop 0/3). From above, the metal can is a shiny disc; from the side it is a can. The
+  benchmark alone would rate "metal can" as solved: offline accuracy on start frames does not
+  predict the closed loop when the reference view differs.
+
+**To run on Elias' machine (16 GB):** in `experiments/final.yaml`, chunk `occlusion` (moments vs.
+circle for the VLMs), the new `ext_plain/hard_gemma4_e4b_gguf` and `ext_plain/hard_sol62`, the
+hard-prompt blocks without `--quick` (3 start poses, new cup wording), and the benchmark for the
+VLMs (it resumes and only computes the missing queries, including the extended frames).
