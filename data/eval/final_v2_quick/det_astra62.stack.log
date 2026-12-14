@@ -1,0 +1,72 @@
+Starting >>> vs_interfaces
+Finished <<< vs_interfaces [27.7s]
+Starting >>> vs_control
+Starting >>> vs_perception
+Starting >>> vs_evaluation
+Finished <<< vs_control [30.5s]
+Finished <<< vs_evaluation [30.7s]
+Finished <<< vs_perception [31.9s]
+Starting >>> vs_bringup
+Finished <<< vs_bringup [5.51s]
+
+Summary: 5 packages finished [1min 7s]
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-10-21-31-32-268440-N1TE078-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python-1]: process started with pid [238]
+[INFO] [ibvs_node-2]: process started with pid [239]
+[INFO] [command_node-3]: process started with pid [240]
+[command_node-3] [INFO] [1796938298.976809138] [command_node]: ready, model gpt-6.2-astra
+[ibvs_node-2] [INFO] [1796938299.170733769] [ibvs_node]: kinematic model ready, 6 joints, 20 collision pairs checked
+[python-1] [INFO] [1796938303.680209753] [perception_node]: loading detector "vlm" on cuda ...
+[python-1] WARNING ⚠️ 'half' is deprecated and will be removed in the future. Use 'quantize' instead.
+[python-1] Ultralytics 8.4.210 🚀 Python-3.12.3 torch-2.6.0+cu124 CUDA:0 (NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384MiB)
+[python-1] [INFO] [1796938307.076919571] [perception_node]: models ready after 3.3 s
+[python-1] [INFO] [1796938318.287206781] [perception_node]: model call: gpt-6.2-astra "red can" -> target at (46,0)-(200,121) px (10.95 s)
+[python-1]   answer: [{"bbox_2d":[72,0,313,252],"label":"red can"}]
+[ibvs_node-2] [INFO] [1796938327.376064815] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796938335.377537971] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796938343.378980222] [perception_node]: model call: gpt-6.2-astra "red can" -> target at (259,179)-(381,301) px (7.99 s)
+[python-1]   answer: [{"bbox_2d":[405,373,595,627],"label":"red can"}]
+[ibvs_node-2] [INFO] [1796938345.223292799] [ibvs_node]: reference u=319.4 v=239.8 area=11555 angle=-0.02 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796938352.419888018] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796938362.183530211] [perception_node]: model call: gpt-6.2-astra "red can" -> target at (199,236)-(301,332) px (9.76 s)
+[python-1]   answer: [{"bbox_2d":[311,492,470,692],"label":"red can"}]
+[ibvs_node-2] [INFO] [1796938364.423337989] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796938368.600435754] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796938371.382682657] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796938371.433397222] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796938379.801543713] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796938388.448997051] [perception_node]: model call: gpt-6.2-astra "blue box" -> target at (246,184)-(394,296) px (8.67 s)
+[python-1]   answer: [{"bbox_2d":[384,383,616,617],"label":"blue box"}]
+[ibvs_node-2] [INFO] [1796938390.546493400] [ibvs_node]: reference u=319.4 v=239.6 area=16263 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796938397.591383245] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796938406.596858474] [perception_node]: model call: gpt-6.2-astra "blue box" -> target at (189,240)-(307,328) px (9.00 s)
+[python-1]   answer: [{"bbox_2d":[295,500,480,683],"label":"blue box"}]
+[ibvs_node-2] [INFO] [1796938408.624878647] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796938412.134283008] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796938414.820037353] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796938414.880164825] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796938422.352622183] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796938431.155114949] [perception_node]: model call: gpt-6.2-astra "green cup" -> target at (246,166)-(394,314) px (8.80 s)
+[python-1]   answer: [{"bbox_2d":[384,346,616,654],"label":"green cup"}]
+[ibvs_node-2] [INFO] [1796938432.965018802] [ibvs_node]: reference u=319.4 v=239.9 area=17033 angle=0.30 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796938440.617856094] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796938448.169576558] [perception_node]: model call: gpt-6.2-astra "green cup" -> target at (189,225)-(308,342) px (7.54 s)
+[python-1]   answer: [{"bbox_2d":[295,469,481,713],"label":"green cup"}]
+[ibvs_node-2] [INFO] [1796938450.866245697] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796938456.131294410] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796938457.149297985] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796938457.198306548] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796938464.854265863] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796938473.882737652] [perception_node]: model call: gpt-6.2-astra "yellow ball" -> target at (262,182)-(378,298) px (9.03 s)
+[python-1]   answer: [{"bbox_2d":[409,379,591,621],"label":"yellow ball"}]
+[ibvs_node-2] [INFO] [1796938475.633728688] [ibvs_node]: reference u=319.5 v=239.8 area=10537 angle=0.62 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796938483.401969678] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796938493.158122823] [perception_node]: model call: gpt-6.2-astra "yellow ball" -> target at (205,233)-(300,328) px (9.75 s)
+[python-1]   answer: [{"bbox_2d":[320,485,469,683],"label":"yellow ball"}]
+[ibvs_node-2] [INFO] [1796938495.355676805] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796938496.708771239] [ibvs_node]: holding: features stale, holding
+[python-1] [INFO] [1796938502.831032644] [perception_node]: model call: gpt-6.2-astra "yellow ball" -> target at (205,233)-(300,328) px (9.17 s)
+[python-1]   answer: [{"bbox_2d":[320,485,469,683],"label":"yellow ball"}]
+[ibvs_node-2] [INFO] [1796938504.389249677] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796938504.452163034] [ibvs_node]: servoing stopped

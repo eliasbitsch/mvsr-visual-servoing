@@ -1,0 +1,9 @@
+target,start,detector,tracker,detector_period,detector_delay,occlusion,occlusion_after,light,success,converged,conv_time_s,outcome,final_pos_err_m,final_rot_err_deg,final_rot_err_raw_deg,final_feature_err,detector_calls,lost_stop_time_s,drift_after_loss_m,conv_time_sim_s,real_time_factor,stop_reason,detector_model,prompt,level,valid,model_answers
+red_can,1,vlm,sam2,1.0,0.0,0.0,,1.0,1,1,6.06,converged,0.00467,0.004,0.017,0.00553,0,,,3.53,0.636,,,the object with the colour of a ripe tomato,description,1,1/0/0
+blue_box,1,vlm,sam2,1.0,0.0,0.0,,1.0,1,1,9.48,converged,0.00206,0.152,0.152,0.00241,1,,,4.65,0.545,,,the flat rectangular object,description,1,1/0/0
+green_cup,1,vlm,sam2,1.0,0.0,0.0,,1.0,0,1,5.74,wrong object,0.12424,0.004,0.012,0.00377,0,,,3.57,0.679,,,the drinking vessel,description,1,1/0/0
+yellow_ball,1,vlm,sam2,1.0,0.0,0.0,,1.0,1,1,5.22,converged,0.00487,0.004,0.013,0.00513,0,,,3.81,0.779,,,the round object that can roll,description,1,1/0/0
+blue_box,1,vlm,sam2,1.0,0.0,0.0,,1.0,0,1,5.21,"false detection, converged",0.00379,0.013,0.013,0.00505,0,,,3.5,0.725,,,blue can,trap,1,1/0/0
+red_can,1,vlm,sam2,1.0,0.0,0.0,,1.0,1,0,,correctly ignored,,,,,,,,,,,,red box,trap,1,0/3/0
+green_cup,1,vlm,sam2,1.0,0.0,0.0,,1.0,0,1,5.22,"false detection, converged",0.00435,0.004,0.015,0.00578,0,,,3.56,0.736,,,green ball,trap,1,1/2/0
+yellow_ball,1,vlm,sam2,1.0,0.0,0.0,,1.0,1,0,,correctly ignored,,,,,,,,,,,,yellow cup,trap,1,0/3/0

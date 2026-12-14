@@ -1,0 +1,5 @@
+target,start,detector,tracker,detector_period,detector_delay,occlusion,occlusion_after,light,success,converged,conv_time_s,outcome,final_pos_err_m,final_rot_err_deg,final_rot_err_raw_deg,final_feature_err,detector_calls,lost_stop_time_s,drift_after_loss_m,conv_time_sim_s,real_time_factor,stop_reason,detector_model,prompt,level,valid,model_answers
+water_bottle,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,0,,target lost,0.29792,0.014,74.583,0.02788,1,,,,0.773,"target lost, servoing stopped (call ~/start again)",,the transparent object,description,1,1/0/0
+metal_can,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,0,,no reference (wrong object),0.16218,0.001,165.905,0.10071,0,,,,0.749,,,the shiny metallic object,description,0,1/0/0
+water_bottle,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,0,,"false detection, target lost",0.23075,0.086,125.431,1.403,1,,,,0.797,"target lost, servoing stopped (call ~/start again)",,red bottle,trap,1,1/0/0
+metal_can,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,0,,no reference (wrong object),0.09142,0.021,15.036,0.47722,0,,,,0.825,,,metal box,trap,0,1/0/0

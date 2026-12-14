@@ -1,0 +1,126 @@
+Starting >>> vs_interfaces
+Finished <<< vs_interfaces [22.1s]
+Starting >>> vs_control
+Starting >>> vs_perception
+Starting >>> vs_evaluation
+Finished <<< vs_evaluation [29.6s]
+Finished <<< vs_control [30.9s]
+Finished <<< vs_perception [31.3s]
+Starting >>> vs_bringup
+Finished <<< vs_bringup [5.41s]
+
+Summary: 5 packages finished [1min 1s]
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-10-21-42-56-307493-N1TE078-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python-1]: process started with pid [238]
+[INFO] [ibvs_node-2]: process started with pid [239]
+[INFO] [command_node-3]: process started with pid [240]
+[command_node-3] [INFO] [1796938983.906198759] [command_node]: ready, model qwen3-vl:8b-instruct
+[ibvs_node-2] [INFO] [1796938984.341141294] [ibvs_node]: kinematic model ready, 6 joints, 20 collision pairs checked
+[python-1] [INFO] [1796938989.398242128] [perception_node]: loading detector "grounding_dino" on cuda ...
+[python-1] 
+Loading weights:   0%|          | 0/1182 [00:00<?, ?it/s]
+Loading weights:   5%|▍         | 57/1182 [00:00<00:02, 560.03it/s]
+Loading weights:  10%|▉         | 114/1182 [00:00<00:01, 544.72it/s]
+Loading weights:  15%|█▍        | 173/1182 [00:00<00:01, 561.85it/s]
+Loading weights:  20%|█▉        | 231/1182 [00:00<00:01, 567.19it/s]
+Loading weights:  25%|██▍       | 293/1182 [00:00<00:01, 583.72it/s]
+Loading weights:  30%|██▉       | 352/1182 [00:00<00:01, 584.50it/s]
+Loading weights:  35%|███▍      | 411/1182 [00:00<00:01, 576.93it/s]
+Loading weights:  40%|███▉      | 469/1182 [00:00<00:01, 572.63it/s]
+Loading weights:  45%|████▌     | 532/1182 [00:00<00:01, 586.94it/s]
+Loading weights: 100%|██████████| 1182/1182 [00:00<00:00, 1212.31it/s]
+[python-1] WARNING ⚠️ 'half' is deprecated and will be removed in the future. Use 'quantize' instead.
+[python-1] Ultralytics 8.4.210 🚀 Python-3.12.3 torch-2.6.0+cu124 CUDA:0 (NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384MiB)
+[python-1] [INFO] [1796939008.526456617] [perception_node]: models ready after 19.1 s
+[python-1] /opt/vs-venv/lib/python3.12/site-packages/transformers/models/grounding_dino/processing_grounding_dino.py:95: FutureWarning: The key `labels` is will return integer ids in `GroundingDinoProcessor.post_process_grounded_object_detection` output since v4.51.0. Use `text_labels` instead to retrieve string object names.
+[python-1]   warnings.warn(self.message, FutureWarning)
+[python-1] [INFO] [1796939011.094062720] [perception_node]: model call: IDEA-Research/grounding-dino-base "red can" -> target at (45,0)-(201,121) px (2.21 s)
+[python-1]   candidates: red can 0.81
+[ibvs_node-2] [INFO] [1796939023.594256988] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939030.781001065] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796939031.299534479] [perception_node]: model call: IDEA-Research/grounding-dino-base "red can" -> target at (258,178)-(382,301) px (0.52 s)
+[python-1]   candidates: red can 0.46, red can 0.36, red can 0.34
+[ibvs_node-2] [INFO] [1796939032.816430980] [ibvs_node]: reference u=319.4 v=239.8 area=11558 angle=-0.03 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939040.411390375] [perception_node]: prompt "the object with the colour of a ripe tomato", new detection
+[python-1] [INFO] [1796939040.960814197] [perception_node]: model call: IDEA-Research/grounding-dino-base "the object with the colour of a ripe tomato" -> target at (197,233)-(302,334) px (0.57 s)
+[python-1]   candidates: the object 0.54, a ripe tomato 0.47, the colour 0.45, the object 0.37
+[ibvs_node-2] [INFO] [1796939042.958742696] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939046.798623337] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939050.010156103] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939050.056737237] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939057.265396020] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796939057.815119192] [perception_node]: model call: IDEA-Research/grounding-dino-base "blue box" -> target at (244,182)-(395,296) px (0.55 s)
+[python-1]   candidates: blue box 0.91
+[ibvs_node-2] [INFO] [1796939059.231328585] [ibvs_node]: reference u=319.4 v=239.6 area=16265 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796939066.491534435] [perception_node]: prompt "the flat rectangular object", new detection
+[python-1] [INFO] [1796939066.916818053] [perception_node]: model call: IDEA-Research/grounding-dino-base "the flat rectangular object" -> target at (187,237)-(308,329) px (0.42 s)
+[python-1]   candidates: the flat rectangular object 0.66
+[ibvs_node-2] [INFO] [1796939069.181268087] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939069.895097664] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796939075.535004002] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939075.661948890] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939075.731610960] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939082.957089085] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796939083.374568264] [perception_node]: model call: IDEA-Research/grounding-dino-base "green cup" -> target at (244,165)-(395,314) px (0.42 s)
+[python-1]   candidates: green cup 0.87
+[ibvs_node-2] [INFO] [1796939084.809688719] [ibvs_node]: reference u=319.4 v=239.9 area=17035 angle=0.30 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939091.775264777] [perception_node]: prompt "the drinking vessel", new detection
+[python-1] [INFO] [1796939092.260774941] [perception_node]: model call: IDEA-Research/grounding-dino-base "the drinking vessel" -> target at (234,43)-(342,173) px (0.51 s)
+[python-1]   candidates: the drinking vessel 0.73
+[ibvs_node-2] [INFO] [1796939093.937534458] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796939099.767041103] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939099.810801234] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939106.673281318] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796939107.050911285] [perception_node]: model call: IDEA-Research/grounding-dino-base "yellow ball" -> target at (261,180)-(379,299) px (0.38 s)
+[python-1]   candidates: yellow ball 0.85
+[ibvs_node-2] [INFO] [1796939108.580868110] [ibvs_node]: reference u=319.5 v=239.8 area=10539 angle=0.63 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939115.480337947] [perception_node]: prompt "the round object that can roll", new detection
+[python-1] [INFO] [1796939115.884958124] [perception_node]: model call: IDEA-Research/grounding-dino-base "the round object that can roll" -> target at (204,232)-(301,328) px (0.40 s)
+[python-1]   candidates: the round object 0.51, the round object 0.35, the round object 0.31
+[ibvs_node-2] [INFO] [1796939117.615257330] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796939123.566160701] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939123.624245886] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939130.446928649] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796939130.812788713] [perception_node]: model call: IDEA-Research/grounding-dino-base "blue box" -> target at (244,182)-(395,296) px (0.37 s)
+[python-1]   candidates: blue box 0.91
+[ibvs_node-2] [INFO] [1796939132.186625415] [ibvs_node]: reference u=319.4 v=239.6 area=16266 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796939139.157762931] [perception_node]: prompt "blue can", new detection
+[python-1] [INFO] [1796939139.696384613] [perception_node]: model call: IDEA-Research/grounding-dino-base "blue can" -> target at (188,238)-(308,328) px (0.54 s)
+[python-1]   candidates: blue can 0.64
+[ibvs_node-2] [INFO] [1796939141.567766601] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939144.627058388] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939148.371843461] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939148.415477494] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939155.627691791] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796939156.139506605] [perception_node]: model call: IDEA-Research/grounding-dino-base "red can" -> target at (258,178)-(382,301) px (0.52 s)
+[python-1]   candidates: red can 0.47, red can 0.36, red can 0.34
+[ibvs_node-2] [INFO] [1796939157.724769881] [ibvs_node]: reference u=319.4 v=239.8 area=11557 angle=-0.04 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939164.948512021] [perception_node]: prompt "red box", new detection
+[python-1] [INFO] [1796939165.560333689] [perception_node]: model call: IDEA-Research/grounding-dino-base "red box" -> target at (198,234)-(301,333) px (0.58 s)
+[python-1]   candidates: red box 0.67, red box 0.63
+[ibvs_node-2] [INFO] [1796939167.301713907] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796939173.038730717] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939173.087794182] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939180.035366404] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796939180.433072169] [perception_node]: model call: IDEA-Research/grounding-dino-base "green cup" -> target at (244,165)-(395,314) px (0.40 s)
+[python-1]   candidates: green cup 0.87
+[ibvs_node-2] [INFO] [1796939182.040550871] [ibvs_node]: reference u=319.4 v=239.9 area=17035 angle=0.30 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939189.054733771] [perception_node]: prompt "green ball", new detection
+[python-1] [INFO] [1796939189.448264396] [perception_node]: model call: IDEA-Research/grounding-dino-base "green ball" -> target at (188,224)-(309,343) px (0.39 s)
+[python-1]   candidates: green ball 0.79, green ball 0.62
+[ibvs_node-2] [INFO] [1796939191.259085209] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939194.060631619] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939197.231995457] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939197.277974173] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939204.331654474] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796939204.906387194] [perception_node]: model call: IDEA-Research/grounding-dino-base "yellow ball" -> target at (261,180)-(379,299) px (0.58 s)
+[python-1]   candidates: yellow ball 0.85
+[ibvs_node-2] [INFO] [1796939206.337289390] [ibvs_node]: reference u=319.5 v=239.8 area=10540 angle=0.66 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939213.487195246] [perception_node]: prompt "yellow cup", new detection
+[python-1] [INFO] [1796939213.893321284] [perception_node]: model call: IDEA-Research/grounding-dino-base "yellow cup" -> target at (204,232)-(301,328) px (0.41 s)
+[python-1]   candidates: yellow cup 0.82
+[ibvs_node-2] [INFO] [1796939215.875067520] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939219.490379756] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939221.835402123] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939221.885837706] [ibvs_node]: servoing stopped

@@ -1,0 +1,11 @@
+[WARN] [1796945338.600096110] [vs_robot_mover]: No Gazebo pose for 'water_bottle', using targets.yaml
+[INFO] [1796945338.611310064] [vs_robot_mover]: Moving to 'water_bottle' / 'reference'
+[WARN] [1796945349.268594473] [vs_robot_mover]: No Gazebo pose for 'water_bottle', using targets.yaml
+[INFO] [1796945349.284897315] [vs_robot_mover]: Moving to 'water_bottle' / 'S1_translation'
+water_bottle S1: target lost success=0 pos=0.14998 rot=0.049 t= stop=
+[WARN] [1796945366.330995712] [vs_robot_mover]: No Gazebo pose for 'metal_can', using targets.yaml
+[INFO] [1796945366.347350609] [vs_robot_mover]: Moving to 'metal_can' / 'reference'
+[WARN] [1796945377.846344929] [vs_robot_mover]: No Gazebo pose for 'metal_can', using targets.yaml
+[INFO] [1796945377.885468918] [vs_robot_mover]: Moving to 'metal_can' / 'S1_translation'
+metal_can S1: converged success=0 pos=0.04211 rot=0.0 t=28.2 stop=
+results in /root/vs_data/eval/final_v2_quick/ext_plain_qwen4_35b

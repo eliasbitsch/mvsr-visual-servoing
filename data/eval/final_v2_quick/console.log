@@ -1,0 +1,196 @@
+22:13:13 campaign final_v2_quick: 13 blocks, free RAM 35.9 GB
+22:13:13 unloaded gemma4:e4b from the host Ollama
+22:13:15 starting sim (vs-lab), attempt 1
+22:13:48 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True}
+22:15:08 rob_occl20: attempt 1
+22:17:07 rob_occl20: finished
+22:17:17 rob_occl40: attempt 1
+22:19:32 rob_occl40: finished
+22:19:42 rob_occl20_mid: attempt 1
+22:21:58 rob_occl20_mid: finished
+22:22:09 rob_occl40_mid: attempt 1
+22:24:27 rob_occl40_mid: finished
+22:24:40 rob_light30: attempt 1
+22:27:10 rob_light30: finished
+22:27:15 rob_light150: attempt 1
+22:29:50 rob_light150: finished
+22:29:50 starting the CLI VLM shim on the host
+22:29:57 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'gpt-6.2-astra'}
+22:31:52 det_astra62: attempt 1
+22:35:10 det_astra62: finished
+22:35:14 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True}
+22:37:18 hard_dino: attempt 1
+22:41:27 hard_dino: finished
+22:41:31 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True, 'detector_model': 'IDEA-Research/grounding-dino-base'}
+22:43:29 hard_dino_base: attempt 1
+22:47:12 hard_dino_base: finished
+22:47:12 starting llama-server with qwen4-35b-a3b
+22:48:02 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'qwen4-35b-a3b', 'vlm_think': False}
+22:49:38 hard_qwen4_35b: attempt 1
+22:54:50 hard_qwen4_35b: finished
+22:54:52 stopped the llama-server on the host
+22:54:53 starting llama-server with gemma-4-e4b
+22:55:23 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'gemma-4-e4b', 'vlm_think': True}
+22:57:54 hard_gemma4_e4b_gguf: attempt 1
+23:08:12 hard_gemma4_e4b_gguf: finished
+23:08:14 stopped the llama-server on the host
+23:08:14 unloaded gemma4:e4b from the host Ollama
+23:08:21 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'claude-opus-5-5'}
+23:11:02 hard_opus55: attempt 1
+23:18:11 hard_opus55: finished
+23:18:18 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'gpt-6.2-astra'}
+23:21:06 hard_astra62: attempt 1
+23:28:27 hard_astra62: finished
+23:28:27 offline detector benchmark
+time="2026-12-10T23:28:35+01:00" level=warning msg="Found orphan containers ([vs-fm]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+4 frames, 13 objects
+grounding_dino: done, skipped
+grounding_dino_base: done, skipped
+owlv2: done, skipped
+opus55: done, skipped
+astra62: done, skipped
+23:30:24 starting llama-server with qwen4-35b-a3b
+time="2026-12-10T23:31:07+01:00" level=warning msg="Found orphan containers ([vs-fm]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+4 frames, 13 objects
+qwen4_35b: done, skipped
+23:32:54 stopped the llama-server on the host
+23:32:54 starting llama-server with gemma-4-e4b
+time="2026-12-10T23:33:23+01:00" level=warning msg="Found orphan containers ([vs-fm]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+4 frames, 13 objects
+gemma4_e4b_gguf: done, skipped
+23:35:17 executing the notebook
+time="2026-12-10T23:35:18+01:00" level=warning msg="Found orphan containers ([vs-fm]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+[NbConvertApp] Converting notebook /repo/notebooks/evaluation.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+Traceback (most recent call last):
+  File "/opt/vs-venv/bin/jupyter-nbconvert", line 8, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/jupyter_core/application.py", line 284, in launch_instance
+    super().launch_instance(argv=argv, **kwargs)
+  File "/opt/vs-venv/lib/python3.12/site-packages/traitlets/config/application.py", line 1080, in launch_instance
+    app.start()
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/nbconvertapp.py", line 420, in start
+    self.convert_notebooks()
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/nbconvertapp.py", line 597, in convert_notebooks
+    self.convert_single_notebook(notebook_filename)
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/nbconvertapp.py", line 563, in convert_single_notebook
+    output, resources = self.export_single_notebook(
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/nbconvertapp.py", line 487, in export_single_notebook
+    output, resources = self.exporter.from_filename(
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/exporters/exporter.py", line 201, in from_filename
+    return self.from_file(f, resources=resources, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/exporters/exporter.py", line 220, in from_file
+    return self.from_notebook_node(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/exporters/notebook.py", line 36, in from_notebook_node
+    nb_copy, resources = super().from_notebook_node(nb, resources, **kw)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/exporters/exporter.py", line 154, in from_notebook_node
+    nb_copy, resources = self._preprocess(nb_copy, resources)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/exporters/exporter.py", line 353, in _preprocess
+    nbc, resc = preprocessor(nbc, resc)
+                ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/preprocessors/base.py", line 48, in __call__
+    return self.preprocess(nb, resources)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/preprocessors/execute.py", line 103, in preprocess
+    self.preprocess_cell(cell, resources, index)
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbconvert/preprocessors/execute.py", line 124, in preprocess_cell
+    cell = self.execute_cell(cell, index, store_history=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/jupyter_core/utils/__init__.py", line 165, in wrapped
+    return loop.run_until_complete(inner)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/base_events.py", line 687, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbclient/client.py", line 1062, in async_execute_cell
+    await self._check_raise_for_error(cell, cell_index, exec_reply)
+  File "/opt/vs-venv/lib/python3.12/site-packages/nbclient/client.py", line 918, in _check_raise_for_error
+    raise CellExecutionError.from_cell_and_msg(cell, exec_reply_content)
+nbclient.exceptions.CellExecutionError: An error occurred while executing the following cell:
+------------------
+if bench is not None:
+    fig, axes = plt.subplots(1, 2, figsize=(12, 3.8))
+    acc[[c for c in ['attribute', 'category', 'synonym', 'description', 'rare', 'example'] if c in acc]].plot.bar(ax=axes[0])
+    axes[0].set_ylim(0, 1); axes[0].set_ylabel('correct (IoU >= 0.5)'); axes[0].set_title('Prompt formulation')
+    axes[0].legend(title='prompt level', ncol=4, loc='lower center', bbox_to_anchor=(0.5, 1.08), fontsize=8)
+    plt.setp(axes[0].get_xticklabels(), rotation=25, ha='right')
+    lat = bench.groupby('detector').latency_s.median().sort_values()
+    axes[1].barh(lat.index, lat.values, color='tab:gray'); axes[1].set_xscale('log')
+    axes[1].set_xlabel('median latency per call [s]'); axes[1].set_title('Inference time')
+    fig.tight_layout()
+    fig.savefig(FIG / 'bench_prompts_latency.png')
+    # Accuracy vs latency: the trade-off behind choosing a model for the loop
+    fig, ax = plt.subplots(figsize=(7, 4.2))
+    summary = pd.DataFrame({'correct': pos.groupby('detector').correct.mean(),
+                            'latency': bench.groupby('detector').latency_s.median()})
+    ax.scatter(summary.latency, summary.correct, color='tab:blue')
+    nice = {'grounding_dino': 'Grounding DINO tiny', 'grounding_dino_base': 'Grounding DINO base',
+            'owlv2': 'OWLv2', 'qwen4_35b': 'Qwen 4 35B-A3B', 'gemma4_e4b_gguf': 'Gemma 4 E4B',
+            'opus55': 'Claude Opus 5.5 (~2.7 ct/call)', 'astra62': 'GPT-6.2 Astra (subscription)'}
+    for name, r in summary.iterrows():
+        label = nice.get(name, name)
+        left = name.startswith('qwen')  # Qwen and Opus sit close together
+        ax.annotate(label, (r.latency, r.correct), textcoords='offset points',
+                    xytext=(-5, 4) if left else (5, 4), ha='right' if left else 'left', fontsize=8)
+    ax.set_xscale('log'); ax.set_ylim(0, 1)
+    ax.set_xlabel('median latency per call [s]'); ax.set_ylabel('correct (IoU >= 0.5), all prompt levels')
+    ax.set_title('Quality vs inference time (local: RTX 3080 Ti; local VLMs via llama.cpp/Vulkan; Opus: cloud; Astra not measured, usage limit)', fontsize=9)
+    fig.tight_layout(); fig.savefig(FIG / 'bench_tradeoff.png')
+    cond = pos[pos.level == 'attribute'].pivot_table(index='detector', columns='condition',
+                                                     values='correct', aggfunc='mean')
+    display(cond.round(2))
+------------------
+
+
+[31m---------------------------------------------------------------------------[39m
+[31mTypeError[39m                                 Traceback (most recent call last)
+[36mCell[39m[36m [39m[32mIn[23][39m[32m, line 3[39m
+[32m      1[39m [38;5;28;01mif[39;00m bench [38;5;28;01mis[39;00m [38;5;28;01mnot[39;00m [38;5;28;01mNone[39;00m:
+[32m      2[39m     fig, axes = plt.subplots([32m1[39m, [32m2[39m, figsize=([32m12[39m, [32m3.8[39m))
+[32m----> [39m[32m3[39m     acc[[c [38;5;28;01mfor[39;00m c [38;5;28;01min[39;00m [[33m'attribute'[39m, [33m'category'[39m, [33m'synonym'[39m, [33m'description'[39m, [33m'rare'[39m, [33m'example'[39m] [38;5;28;01mif[39;00m c [38;5;28;01min[39;00m acc]].plot.bar(ax=axes[[32m0[39m])
+[32m      4[39m     axes[[32m0[39m].set_ylim([32m0[39m, [32m1[39m); axes[[32m0[39m].set_ylabel([33m'correct (IoU >= 0.5)'[39m); axes[[32m0[39m].set_title([33m'Prompt formulation'[39m)
+[32m      5[39m     axes[[32m0[39m].legend(title=[33m'prompt level'[39m, ncol=[32m4[39m, loc=[33m'lower center'[39m, bbox_to_anchor=([32m0.5[39m, [32m1.08[39m), fontsize=[32m8[39m)
+[32m      6[39m     plt.setp(axes[[32m0[39m].get_xticklabels(), rotation=[32m25[39m, ha=[33m'right'[39m)
+
+[36mFile [39m[32m/opt/vs-venv/lib/python3.12/site-packages/pandas/plotting/_core.py:1696[39m, in [36mPlotAccessor.bar[39m[34m(self, x, y, color, **kwargs)[39m
+[32m   1694[39m [38;5;28;01mif[39;00m color [38;5;129;01mis[39;00m [38;5;129;01mnot[39;00m [38;5;28;01mNone[39;00m:
+[32m   1695[39m     kwargs[[33m"[39m[33mcolor[39m[33m"[39m] = color
+[32m-> [39m[32m1696[39m [38;5;28;01mreturn[39;00m [30;43mself[39;49m[30;43m([39;49m[30;43mkind[39;49m[30;43m=[39;49m[30;43m"[39;49m[30;43mbar[39;49m[30;43m"[39;49m[30;43m,[39;49m[30;43m [39;49m[30;43mx[39;49m[30;43m=[39;49m[30;43mx[39;49m[30;43m,[39;49m[30;43m [39;49m[30;43my[39;49m[30;43m=[39;49m[30;43my[39;49m[30;43m,[39;49m[30;43m [39;49m[30;43m*[39;49m[30;43m*[39;49m[30;43mkwargs[39;49m[30;43m)[39;49m
+
+[36mFile [39m[32m/opt/vs-venv/lib/python3.12/site-packages/pandas/plotting/_core.py:1435[39m, in [36mPlotAccessor.__call__[39m[34m(self, *args, **kwargs)[39m
+[32m   1432[39m             label_name = label_kw [38;5;129;01mor[39;00m data.columns
+[32m   1433[39m             data.columns = label_name
+[32m-> [39m[32m1435[39m [38;5;28;01mreturn[39;00m [30;43mplot_backend[39;49m[30;43m.[39;49m[30;43mplot[39;49m[30;43m([39;49m[30;43mdata[39;49m[30;43m,[39;49m[30;43m [39;49m[30;43mkind[39;49m[30;43m=[39;49m[30;43mkind[39;49m[30;43m,[39;49m[30;43m [39;49m[30;43m*[39;49m[30;43m*[39;49m[30;43mkwargs[39;49m[30;43m)[39;49m
+
+[36mFile [39m[32m/opt/vs-venv/lib/python3.12/site-packages/pandas/plotting/_matplotlib/__init__.py:71[39m, in [36mplot[39m[34m(data, kind, **kwargs)[39m
+[32m     69[39m         kwargs[[33m"[39m[33max[39m[33m"[39m] = [38;5;28mgetattr[39m(ax, [33m"[39m[33mleft_ax[39m[33m"[39m, ax)
+[32m     70[39m plot_obj = PLOT_CLASSES[kind](data, **kwargs)
+[32m---> [39m[32m71[39m [30;43mplot_obj[39;49m[30;43m.[39;49m[30;43mgenerate[39;49m[30;43m([39;49m[30;43m)[39;49m
+[32m     72[39m plt.draw_if_interactive()
+[32m     73[39m [38;5;28;01mreturn[39;00m plot_obj.result
+
+[36mFile [39m[32m/opt/vs-venv/lib/python3.12/site-packages/pandas/plotting/_matplotlib/core.py:526[39m, in [36mMPLPlot.generate[39m[34m(self)[39m
+[32m    524[39m [38;5;129m@final[39m
+[32m    525[39m [38;5;28;01mdef[39;00m[38;5;250m [39m[34mgenerate[39m([38;5;28mself[39m) -> [38;5;28;01mNone[39;00m:
+[32m--> [39m[32m526[39m     [30;43mself[39;49m[30;43m.[39;49m[30;43m_compute_plot_data[39;49m[30;43m([39;49m[30;43m)[39;49m
+[32m    527[39m     fig = [38;5;28mself[39m.fig
+[32m    528[39m     [38;5;28mself[39m._make_plot(fig)
+
+[36mFile [39m[32m/opt/vs-venv/lib/python3.12/site-packages/pandas/plotting/_matplotlib/core.py:755[39m, in [36mMPLPlot._compute_plot_data[39m[34m(self)[39m
+[32m    753[39m [38;5;66;03m# no non-numeric frames or series allowed[39;00m
+[32m    754[39m [38;5;28;01mif[39;00m is_empty:
+[32m--> [39m[32m755[39m     [38;5;28;01mraise[39;00m [38;5;167;01mTypeError[39;00m([33m"[39m[33mno numeric data to plot[39m[33m"[39m)
+[32m    757[39m [38;5;28mself[39m.data = numeric_data.apply([38;5;28mtype[39m([38;5;28mself[39m)._convert_to_ndarray)
+
+[31mTypeError[39m: no numeric data to plot
+
+
+23:35:44 stopped the llama-server on the host
+23:36:00 campaign final_v2_quick ended, failed: ['notebook']

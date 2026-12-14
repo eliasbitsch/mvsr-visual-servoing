@@ -1,6 +1,11 @@
 .env
 data/*
 !data/.gitkeep
+# Campaign results the notebook compares new models against
+!data/eval/
+data/eval/*
+!data/eval/final_v2_quick/
+data/eval/final_v2_quick/_invalid_stale_gt/
 student_ws/build/
 student_ws/install/
 student_ws/log/

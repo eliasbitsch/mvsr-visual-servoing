@@ -1,0 +1,9 @@
+target,start,detector,tracker,detector_period,detector_delay,occlusion,occlusion_after,light,success,converged,conv_time_s,outcome,final_pos_err_m,final_rot_err_deg,final_rot_err_raw_deg,final_feature_err,detector_calls,lost_stop_time_s,drift_after_loss_m,conv_time_sim_s,real_time_factor,stop_reason,detector_model,prompt,level,valid,model_answers
+red_can,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,5.17,converged,0.00386,0.004,0.017,0.00478,0,,,3.6,0.747,,,the object with the colour of a ripe tomato,description,1,1/0/0
+blue_box,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,5.4,converged,0.00431,0.064,0.064,0.00568,0,,,3.54,0.702,,,the flat rectangular object,description,1,0/0/0
+green_cup,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,7.04,wrong object,0.12385,0.005,0.013,0.00525,1,,,3.47,0.557,,,the drinking vessel,description,1,2/0/0
+yellow_ball,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,5.56,converged,0.00498,0.004,0.013,0.00507,0,,,3.82,0.73,,,the round object that can roll,description,1,0/0/0
+blue_box,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,5.88,"false detection, converged",0.0033,0.026,0.026,0.00433,0,,,3.74,0.693,"features stale, holding",,blue can,trap,1,0/0/0
+red_can,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,6.77,"false detection, converged",0.00421,0.004,0.017,0.00495,1,,,4.28,0.678,,,red box,trap,1,2/0/0
+green_cup,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,7.49,"false detection, converged",0.1457,0.002,0.003,0.00395,0,,,4.29,0.63,,,green ball,trap,1,1/0/0
+yellow_ball,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,7.15,"false detection, converged",0.00515,0.004,0.013,0.00558,0,,,4.5,0.678,,,yellow cup,trap,1,1/0/0

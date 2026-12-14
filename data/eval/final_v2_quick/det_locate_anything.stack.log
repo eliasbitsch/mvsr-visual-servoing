@@ -1,0 +1,95 @@
+Starting >>> vs_interfaces
+Finished <<< vs_interfaces [21.3s]
+Starting >>> vs_control
+Starting >>> vs_perception
+Starting >>> vs_evaluation
+Finished <<< vs_control [29.8s]
+Finished <<< vs_evaluation [29.8s]
+Finished <<< vs_perception [30.7s]
+Starting >>> vs_bringup
+Finished <<< vs_bringup [4.55s]
+
+Summary: 5 packages finished [58.5s]
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-11-19-55-39-977914-N1TE078-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python-1]: process started with pid [239]
+[INFO] [ibvs_node-2]: process started with pid [240]
+[INFO] [command_node-3]: process started with pid [241]
+[command_node-3] [INFO] [1797015346.480675269] [command_node]: ready, model qwen3-vl:8b-instruct
+[ibvs_node-2] [INFO] [1797015347.039277906] [ibvs_node]: kinematic model ready, 6 joints, 20 collision pairs checked
+[python-1] [INFO] [1797015354.845041734] [perception_node]: loading detector "locate_anything" on cuda ...
+[python-1] <frozen runpy>:128: RuntimeWarning: 'vs_perception.detectors.locate_anything_worker' found in sys.modules after import of package 'vs_perception.detectors', but prior to execution of 'vs_perception.detectors.locate_anything_worker'; this may result in unpredictable behaviour
+[python-1] Using a slow image processor as `use_fast` is unset and a slow processor was saved with this model. `use_fast=True` will be the default behavior in v4.52, even if the model was saved with a slow processor. This will result in minor differences in outputs. You'll still be able to use a slow processor with `use_fast=False`.
+[python-1] /opt/la-site/transformers/models/auto/image_processing_auto.py:647: FutureWarning: The image_processor_class argument is deprecated and will be removed in v4.42. Please use `slow_image_processor_class`, or `fast_image_processor_class` instead
+[python-1]   warnings.warn(
+[python-1] `torch_dtype` is deprecated! Use `dtype` instead!
+[python-1] /opt/vs-venv/lib/python3.12/site-packages/peft/import_utils.py:52: FutureWarning: Support for Transformers < 5.6 is deprecated in PEFT and will be removed in the next release, v1.0. You have Transformers 4.57.1. Please upgrade to Transformers >= 5.6.
+[python-1]   warnings.warn(
+[python-1] flash_attn is not available for MoonViT inference; falling back to sdpa.
+[python-1] Qwen2ForCausalLM has generative capabilities, as `prepare_inputs_for_generation` is explicitly defined. However, it doesn't directly inherit from `GenerationMixin`. From 👉v4.50👈 onwards, `PreTrainedModel` will NOT inherit from `GenerationMixin`, and this model will lose the ability to call `generate` and other related functions.
+[python-1]   - If you're using `trust_remote_code=True`, you can get rid of this warning by loading the model with an auto class. See https://huggingface.co/docs/transformers/en/model_doc/auto#auto-classes
+[python-1]   - If you are the owner of the model architecture code, please modify your model class such that it inherits from `GenerationMixin` (after `PreTrainedModel`, otherwise you'll get an exception).
+[python-1]   - If you are not the owner of the model architecture class, please contact the model code owner to update it.
+[python-1] magi_attention not available, falling back to sdpa
+[python-1] 
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s]
+Loading checkpoint shards:  50%|█████     | 1/2 [00:00<00:00,  1.69it/s]
+Loading checkpoint shards: 100%|██████████| 2/2 [00:00<00:00,  2.83it/s]
+Loading checkpoint shards: 100%|██████████| 2/2 [00:00<00:00,  2.57it/s]
+[python-1] WARNING ⚠️ 'half' is deprecated and will be removed in the future. Use 'quantize' instead.
+[python-1] Ultralytics 8.4.210 🚀 Python-3.12.3 torch-2.6.0+cu124 CUDA:0 (NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384MiB)
+[python-1] [INFO] [1797015417.584580583] [perception_node]: models ready after 62.7 s
+[python-1] /models/huggingface/modules/transformers_modules/nvidia/LocateAnything_hyphen_3B/c32291ca5e996f5a7a485845b4f57a233936bba0/generate_utils.py:186: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.clone().detach() or sourceTensor.clone().detach().requires_grad_(True), rather than torch.tensor(sourceTensor).
+[python-1]   box_avg.append(torch.tensor(out_ref, dtype=x0.dtype, device=x0.device))
+[python-1] [INFO] [1797015419.774814322] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (1.98 s)
+[python-1] [INFO] [1797015420.558815081] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.74 s)
+[python-1] [INFO] [1797015421.598174909] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.77 s)
+[python-1] [INFO] [1797015422.592672235] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.78 s)
+[python-1] [INFO] [1797015423.560542603] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.74 s)
+[python-1] [INFO] [1797015424.607277451] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.79 s)
+[python-1] [INFO] [1797015425.599904815] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.78 s)
+[python-1] [INFO] [1797015426.618573145] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.79 s)
+[python-1] [INFO] [1797015427.654446344] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.83 s)
+[python-1] [INFO] [1797015428.752127782] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.91 s)
+[python-1] [INFO] [1797015429.725070657] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.85 s)
+[ibvs_node-2] [INFO] [1797015431.004362699] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1797015431.149012190] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (1.31 s)
+[python-1] [INFO] [1797015432.085868647] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.89 s)
+[python-1] [INFO] [1797015432.977218889] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.78 s)
+[python-1] [INFO] [1797015434.012526533] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.81 s)
+[python-1] [INFO] [1797015435.033597841] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.83 s)
+[python-1] [INFO] [1797015435.994851076] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.79 s)
+[python-1] [INFO] [1797015437.045508482] [perception_node]: model call: locate_anything "red can" -> no target, robot stays (0.84 s)
+[python-1] [INFO] [1797015438.422468508] [perception_node]: prompt "red can", new detection
+[ibvs_node-2] [INFO] [1797015439.093279029] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1797015440.409860679] [perception_node]: model call: locate_anything "red can" -> target at (222,244)-(351,376) px (3.20 s)
+[python-1]   candidates: red can 1.00
+[python-1] [INFO] [1797015446.475096719] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1797015452.290847451] [perception_node]: model call: locate_anything "blue box" -> target at (245,185)-(395,296) px (5.81 s)
+[python-1]   candidates: blue box 1.00
+[ibvs_node-2] [INFO] [1797015453.920937392] [ibvs_node]: reference u=319.4 v=239.6 area=16262 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1797015462.208315238] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1797015466.557865356] [perception_node]: model call: locate_anything "blue box" -> target at (188,239)-(307,327) px (4.35 s)
+[python-1]   candidates: blue box 1.00
+[ibvs_node-2] [INFO] [1797015468.437666535] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1797015475.749198614] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1797015475.801647948] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1797015483.384506867] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1797015484.740745979] [perception_node]: model call: locate_anything "green cup" -> no target, robot stays (1.35 s)
+[python-1] [INFO] [1797015485.980494070] [perception_node]: model call: locate_anything "green cup" -> no target, robot stays (1.19 s)
+[python-1] [INFO] [1797015487.326021605] [perception_node]: model call: locate_anything "green cup" -> no target, robot stays (1.29 s)
+[ibvs_node-2] [INFO] [1797015487.328354482] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1797015488.613072244] [perception_node]: model call: locate_anything "green cup" -> no target, robot stays (1.20 s)
+[python-1] [INFO] [1797015490.144335895] [perception_node]: model call: locate_anything "green cup" -> no target, robot stays (1.47 s)
+[python-1] [INFO] [1797015495.385878454] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1797015503.337712236] [perception_node]: model call: locate_anything "green cup" -> target at (246,165)-(394,314) px (13.11 s)
+[python-1]   candidates: green cup 1.00, green cup 0.99, green cup 0.98, green cup 0.97
+[python-1] [INFO] [1797015516.035985709] [perception_node]: model call: locate_anything "yellow ball" -> target at (262,182)-(378,298) px (11.96 s)
+[python-1]   candidates: yellow ball 1.00, yellow ball 0.99, yellow ball 0.98
+[ibvs_node-2] [INFO] [1797015518.033424895] [ibvs_node]: reference u=319.5 v=239.8 area=10537 angle=0.62 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1797015526.142626179] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1797015536.595536839] [perception_node]: model call: locate_anything "yellow ball" -> target at (206,233)-(300,327) px (10.45 s)
+[python-1]   candidates: yellow ball 1.00, yellow ball 0.99
+[ibvs_node-2] [INFO] [1797015538.722370597] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1797015546.339093726] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1797015546.419608731] [ibvs_node]: servoing stopped

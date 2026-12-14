@@ -1,0 +1,42 @@
+23:47:40 campaign final_v2_quick: 1 blocks, free RAM 38.6 GB
+23:47:42 starting sim (vs-lab), attempt 1
+23:48:10 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True}
+23:49:44 ext_plain_dino: attempt 1
+23:54:29 ext_plain_dino: finished
+23:54:53 campaign final_v2_quick ended, failed: none
+run_ext done: ext_plain_dino
+23:55:22 campaign final_v2_quick: 5 blocks, free RAM 37.8 GB
+23:55:33 starting sim (vs-lab), attempt 1
+23:56:10 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True}
+23:58:05 ext_hard_dino: attempt 1
+00:02:16 ext_hard_dino: finished
+00:02:25 starting llama-server with qwen4-35b-a3b
+00:04:19 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'qwen4-35b-a3b', 'vlm_think': False}
+00:06:00 ext_plain_qwen4_35b: attempt 1
+00:07:41 ext_plain_qwen4_35b: run_eval exit 1, restarting the sim
+00:07:41 starting sim (vs-lab), attempt 1
+00:08:17 ext_plain_qwen4_35b: attempt 2
+00:10:14 ext_plain_qwen4_35b: finished
+00:10:20 ext_hard_qwen4_35b: attempt 1
+00:14:58 ext_hard_qwen4_35b: finished
+00:14:59 stopped the llama-server on the host
+00:14:59 starting the CLI VLM shim on the host
+00:15:06 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'claude-opus-5-5'}
+00:16:53 ext_plain_opus55: attempt 1
+00:20:21 ext_plain_opus55: finished
+00:20:29 ext_hard_opus55: attempt 1
+00:25:37 ext_hard_opus55: finished
+00:25:55 campaign final_v2_quick ended, failed: none
+run_ext done: ext_hard_dino ext_plain_qwen4_35b ext_hard_qwen4_35b ext_plain_opus55 ext_hard_opus55
+00:26:11 campaign final_v2_quick: 2 blocks, free RAM 35.6 GB
+00:26:11 WARNING: GPU already 22 % busy before the campaign, latencies will be inflated: 
+00:26:11 starting llama-server with qwen4-35b-a3b
+00:26:29 starting sim (vs-lab), attempt 1
+00:27:06 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'qwen4-35b-a3b', 'vlm_think': False}
+00:28:39 ext_plain_qwen4_35b: attempt 1
+00:30:34 ext_plain_qwen4_35b: finished
+00:30:40 ext_hard_qwen4_35b: attempt 1
+00:36:02 ext_hard_qwen4_35b: finished
+00:36:03 stopped the llama-server on the host
+00:36:22 campaign final_v2_quick ended, failed: none
+run_ext done: ext_plain_qwen4_35b ext_hard_qwen4_35b

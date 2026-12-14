@@ -1,0 +1,21 @@
+[WARN] [1796945460.750299310] [vs_robot_mover]: No Gazebo pose for 'water_bottle', using targets.yaml
+[INFO] [1796945460.774577458] [vs_robot_mover]: Moving to 'water_bottle' / 'reference'
+[WARN] [1796945477.514159431] [vs_robot_mover]: No Gazebo pose for 'water_bottle', using targets.yaml
+[INFO] [1796945477.573849568] [vs_robot_mover]: Moving to 'water_bottle' / 'S1_translation'
+water_bottle_the-transparent-object S1: target lost success=0 pos=0.18162 rot=0.014 t= stop=
+[WARN] [1796945504.492839257] [vs_robot_mover]: No Gazebo pose for 'metal_can', using targets.yaml
+[INFO] [1796945504.510092843] [vs_robot_mover]: Moving to 'metal_can' / 'reference'
+[WARN] [1796945528.543852198] [vs_robot_mover]: No Gazebo pose for 'metal_can', using targets.yaml
+[INFO] [1796945528.567523277] [vs_robot_mover]: Moving to 'metal_can' / 'S1_translation'
+metal_can_the-shiny-metallic-object S1: timeout success=0 pos=0.16164 rot=0.002 t= stop=
+[WARN] [1796945606.597592030] [vs_robot_mover]: No Gazebo pose for 'water_bottle', using targets.yaml
+[INFO] [1796945606.608192349] [vs_robot_mover]: Moving to 'water_bottle' / 'reference'
+[WARN] [1796945624.018266169] [vs_robot_mover]: No Gazebo pose for 'water_bottle', using targets.yaml
+[INFO] [1796945624.053998671] [vs_robot_mover]: Moving to 'water_bottle' / 'S1_translation'
+water_bottle_red-bottle S1: false detection, target lost success=0 pos=0.17786 rot=0.112 t= stop=
+[WARN] [1796945662.010568970] [vs_robot_mover]: No Gazebo pose for 'metal_can', using targets.yaml
+[INFO] [1796945662.022058163] [vs_robot_mover]: Moving to 'metal_can' / 'reference'
+[WARN] [1796945685.494034771] [vs_robot_mover]: No Gazebo pose for 'metal_can', using targets.yaml
+[INFO] [1796945685.516240767] [vs_robot_mover]: Moving to 'metal_can' / 'S1_translation'
+metal_can_metal-box S1: false detection, timeout success=0 pos=0.14803 rot=0.016 t= stop=
+results in /root/vs_data/eval/final_v2_quick/ext_hard_qwen4_35b

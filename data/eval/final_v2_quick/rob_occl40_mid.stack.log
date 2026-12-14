@@ -1,0 +1,240 @@
+Starting >>> vs_interfaces
+Finished <<< vs_interfaces [16.0s]
+Starting >>> vs_control
+Starting >>> vs_perception
+Starting >>> vs_evaluation
+Finished <<< vs_control [19.4s]
+Finished <<< vs_evaluation [19.4s]
+Finished <<< vs_perception [20.1s]
+Starting >>> vs_bringup
+Finished <<< vs_bringup [3.70s]
+
+Summary: 5 packages finished [41.1s]
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-10-21-14-43-210914-N1TE078-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python-1]: process started with pid [239]
+[INFO] [ibvs_node-2]: process started with pid [240]
+[INFO] [command_node-3]: process started with pid [241]
+[command_node-3] [INFO] [1796937287.625628728] [command_node]: ready, model qwen3-vl:8b-instruct
+[ibvs_node-2] [INFO] [1796937287.885666862] [ibvs_node]: kinematic model ready, 6 joints, 20 collision pairs checked
+[python-1] [INFO] [1796937291.683537975] [perception_node]: loading detector "grounding_dino" on cuda ...
+[python-1] 
+Loading weights:   0%|          | 0/978 [00:00<?, ?it/s]
+Loading weights:   7%|▋         | 69/978 [00:00<00:01, 677.97it/s]
+Loading weights:  14%|█▍        | 137/978 [00:00<00:01, 665.04it/s]
+Loading weights:  21%|██        | 204/978 [00:00<00:01, 654.55it/s]
+Loading weights:  28%|██▊       | 270/978 [00:00<00:01, 651.56it/s]
+Loading weights:  35%|███▌      | 347/978 [00:00<00:00, 683.74it/s]
+Loading weights:  43%|████▎     | 425/978 [00:00<00:00, 714.83it/s]
+Loading weights:  78%|███████▊  | 765/978 [00:00<00:00, 1579.09it/s]
+Loading weights: 100%|██████████| 978/978 [00:00<00:00, 1351.80it/s]
+[python-1] WARNING ⚠️ 'half' is deprecated and will be removed in the future. Use 'quantize' instead.
+[python-1] Ultralytics 8.4.210 🚀 Python-3.12.3 torch-2.6.0+cu124 CUDA:0 (NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384MiB)
+[python-1] [INFO] [1796937305.641815799] [perception_node]: models ready after 13.9 s
+[python-1] /opt/vs-venv/lib/python3.12/site-packages/transformers/models/grounding_dino/processing_grounding_dino.py:95: FutureWarning: The key `labels` is will return integer ids in `GroundingDinoProcessor.post_process_grounded_object_detection` output since v4.51.0. Use `text_labels` instead to retrieve string object names.
+[python-1]   warnings.warn(self.message, FutureWarning)
+[python-1] [INFO] [1796937307.278578685] [perception_node]: model call: grounding_dino "red can" -> target at (227,146)-(413,332) px (1.48 s)
+[python-1]   candidates: red can 0.44, can 0.34
+[ibvs_node-2] [INFO] [1796937317.421656412] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937323.324101498] [perception_node]: model call: grounding_dino "red can" -> target at (173,320)-(318,479) px (0.43 s)
+[python-1]   candidates: can 0.39
+[python-1] [INFO] [1796937324.271586477] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796937324.525993728] [perception_node]: model call: grounding_dino "red can" -> target at (258,178)-(382,301) px (0.25 s)
+[python-1]   candidates: can 0.39, can 0.31
+[ibvs_node-2] [INFO] [1796937326.154335477] [ibvs_node]: reference u=319.4 v=239.8 area=11558 angle=-0.03 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937333.318055530] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796937333.709570728] [perception_node]: model call: grounding_dino "red can" -> target at (198,234)-(275,332) px (0.39 s)
+[python-1]   candidates: can 0.36
+[ibvs_node-2] [INFO] [1796937335.511223230] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937337.664483990] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937341.101968553] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937341.526404829] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937348.279245637] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796937348.588665507] [perception_node]: model call: grounding_dino "blue box" -> target at (245,183)-(395,296) px (0.31 s)
+[python-1]   candidates: blue box 0.86
+[ibvs_node-2] [INFO] [1796937349.950067120] [ibvs_node]: reference u=319.4 v=239.6 area=16264 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796937357.213041305] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796937357.512388394] [perception_node]: model call: grounding_dino "blue box" -> target at (188,238)-(308,328) px (0.30 s)
+[python-1]   candidates: blue box 0.68, blue box 0.54
+[ibvs_node-2] [INFO] [1796937359.215196689] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937365.192272054] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937367.064115762] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937367.519733795] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937374.213085073] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796937374.529268303] [perception_node]: model call: grounding_dino "green cup" -> target at (245,165)-(394,314) px (0.32 s)
+[python-1]   candidates: green cup 0.76, green cup 0.63, green cup 0.60, green cup 0.34
+[ibvs_node-2] [INFO] [1796937375.810922088] [ibvs_node]: reference u=319.4 v=239.9 area=17034 angle=0.33 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937382.953005840] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796937383.353591028] [perception_node]: model call: grounding_dino "green cup" -> target at (188,224)-(281,343) px (0.40 s)
+[python-1]   candidates: green cup 0.57, green cup 0.42, green cup 0.37, green cup 0.36, green cup 0.30
+[ibvs_node-2] [INFO] [1796937384.966817002] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796937390.366439328] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937396.119339796] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937403.085222982] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796937403.459260222] [perception_node]: model call: grounding_dino "yellow ball" -> target at (261,181)-(378,299) px (0.37 s)
+[python-1]   candidates: yellow ball 0.87, yellow ball 0.33
+[ibvs_node-2] [INFO] [1796937404.819231822] [ibvs_node]: reference u=319.5 v=239.8 area=10538 angle=0.67 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937412.078593012] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796937412.429629009] [perception_node]: model call: grounding_dino "yellow ball" -> target at (205,233)-(277,327) px (0.34 s)
+[python-1]   candidates: yellow ball 0.84, yellow ball 0.30
+[ibvs_node-2] [INFO] [1796937414.073940204] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937416.574277644] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937419.576007882] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937420.115319942] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937450.611619322] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937457.532637039] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796937457.913986912] [perception_node]: model call: grounding_dino "red can" -> target at (258,178)-(382,301) px (0.38 s)
+[python-1]   candidates: can 0.39, can 0.32
+[ibvs_node-2] [INFO] [1796937459.275984992] [ibvs_node]: reference u=319.4 v=239.8 area=11557 angle=-0.04 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937466.667628947] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796937466.966123467] [perception_node]: model call: grounding_dino "red can" -> target at (157,361)-(276,479) px (0.31 s)
+[python-1]   candidates: can 0.32, can 0.30
+[ibvs_node-2] [INFO] [1796937468.807196539] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937472.013407960] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796937474.636836467] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937477.748119353] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937478.304970797] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937478.405361504] [perception_node]: model call: grounding_dino "red can" -> target at (92,323)-(214,448) px (0.38 s)
+[python-1]   candidates: can 0.34
+[python-1] [INFO] [1796937479.315279121] [perception_node]: model call: grounding_dino "red can" -> target at (87,-0)-(640,398) px (0.28 s)
+[python-1]   candidates: can 0.31
+[python-1] [INFO] [1796937480.319424114] [perception_node]: model call: grounding_dino "red can" -> target at (377,-0)-(486,57) px (0.29 s)
+[python-1]   candidates: red can 0.42
+[python-1] [INFO] [1796937481.327358556] [perception_node]: model call: grounding_dino "red can" -> target at (362,37)-(481,164) px (0.29 s)
+[python-1]   candidates: can 0.39, can 0.33, can 0.31
+[python-1] [INFO] [1796937482.341997839] [perception_node]: model call: grounding_dino "red can" -> target at (-0,431)-(11,480) px (0.29 s)
+[python-1]   candidates: red can 0.42
+[python-1] [INFO] [1796937483.451265309] [perception_node]: model call: grounding_dino "red can" -> target at (250,77)-(356,199) px (0.41 s)
+[python-1]   candidates: can 0.39
+[python-1] [INFO] [1796937485.389666789] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796937485.755831408] [perception_node]: model call: grounding_dino "blue box" -> target at (245,183)-(395,296) px (0.37 s)
+[python-1]   candidates: blue box 0.86
+[ibvs_node-2] [INFO] [1796937487.239522743] [ibvs_node]: reference u=319.4 v=239.6 area=16265 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796937494.877321823] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796937495.372147151] [perception_node]: model call: grounding_dino "blue box" -> target at (219,224)-(397,414) px (0.50 s)
+[python-1]   candidates: blue box 0.61, blue box 0.58
+[ibvs_node-2] [INFO] [1796937497.305703700] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937501.369819157] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937507.917766476] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937508.469363715] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937508.874378803] [perception_node]: model call: grounding_dino "blue box" -> target at (191,254)-(325,365) px (0.32 s)
+[python-1]   candidates: blue box 0.89
+[python-1] [INFO] [1796937515.882622287] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796937516.496800971] [perception_node]: model call: grounding_dino "green cup" -> target at (245,165)-(394,314) px (0.62 s)
+[python-1]   candidates: green cup 0.76, green cup 0.63, green cup 0.60, green cup 0.34
+[ibvs_node-2] [INFO] [1796937518.022943704] [ibvs_node]: reference u=319.4 v=239.9 area=17033 angle=0.30 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937525.399471178] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796937525.796598179] [perception_node]: model call: grounding_dino "green cup" -> target at (188,224)-(257,343) px (0.39 s)
+[python-1]   candidates: green cup 0.57, green cup 0.54, green cup 0.45, green cup 0.32
+[ibvs_node-2] [INFO] [1796937527.599712539] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796937532.815972434] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937533.381926200] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937540.169498135] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796937540.543985525] [perception_node]: model call: grounding_dino "yellow ball" -> target at (261,181)-(378,299) px (0.37 s)
+[python-1]   candidates: yellow ball 0.87, yellow ball 0.33
+[ibvs_node-2] [INFO] [1796937542.064856303] [ibvs_node]: reference u=319.5 v=239.8 area=10538 angle=0.67 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937549.901103769] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796937550.488851556] [perception_node]: model call: grounding_dino "yellow ball" -> target at (205,233)-(256,327) px (0.59 s)
+[python-1]   candidates: yellow ball 0.80, yellow ball 0.34
+[ibvs_node-2] [INFO] [1796937552.313067996] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937555.406272115] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937557.923510661] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937558.486000274] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937595.269291836] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937602.228332442] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796937602.507972251] [perception_node]: model call: grounding_dino "red can" -> target at (258,178)-(382,301) px (0.29 s)
+[python-1]   candidates: can 0.39, can 0.32
+[ibvs_node-2] [INFO] [1796937603.945054769] [ibvs_node]: reference u=319.4 v=239.8 area=11559 angle=-0.02 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937610.670795465] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796937611.028896029] [perception_node]: model call: grounding_dino "red can" -> target at (198,234)-(302,332) px (0.36 s)
+[python-1]   candidates: can 0.37
+[ibvs_node-2] [INFO] [1796937612.600879019] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937615.715421623] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937619.948274368] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937621.014859385] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937627.898721941] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796937628.219305020] [perception_node]: model call: grounding_dino "blue box" -> target at (245,183)-(395,296) px (0.33 s)
+[python-1]   candidates: blue box 0.86
+[ibvs_node-2] [INFO] [1796937629.917798341] [ibvs_node]: reference u=319.4 v=239.6 area=16265 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796937637.747073421] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796937638.276198846] [perception_node]: model call: grounding_dino "blue box" -> target at (188,238)-(307,328) px (0.53 s)
+[python-1]   candidates: blue box 0.85
+[ibvs_node-2] [INFO] [1796937640.281774582] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937643.839833719] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937650.340415391] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937651.342294519] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937658.297669854] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796937658.770325831] [perception_node]: model call: grounding_dino "green cup" -> target at (245,165)-(394,314) px (0.47 s)
+[python-1]   candidates: green cup 0.76, green cup 0.63, green cup 0.60, green cup 0.34
+[ibvs_node-2] [INFO] [1796937660.413745834] [ibvs_node]: reference u=319.4 v=239.9 area=17033 angle=0.30 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937667.409696648] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796937667.788816234] [perception_node]: model call: grounding_dino "green cup" -> target at (188,224)-(309,343) px (0.37 s)
+[python-1]   candidates: green cup 0.82, green cup 0.57, green cup 0.41, green cup 0.31
+[ibvs_node-2] [INFO] [1796937669.615727020] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937672.269540100] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796937675.310576450] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937677.318212431] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937678.390180524] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937685.827103424] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796937686.489374534] [perception_node]: model call: grounding_dino "yellow ball" -> target at (261,181)-(378,299) px (0.66 s)
+[python-1]   candidates: yellow ball 0.87, yellow ball 0.33
+[ibvs_node-2] [INFO] [1796937688.138226385] [ibvs_node]: reference u=319.5 v=239.8 area=10538 angle=0.67 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937695.471726027] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796937695.919425246] [perception_node]: model call: grounding_dino "yellow ball" -> target at (205,232)-(300,327) px (0.46 s)
+[python-1]   candidates: yellow ball 0.87
+[ibvs_node-2] [INFO] [1796937697.876959180] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937698.679539375] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796937701.879721156] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796937705.648488623] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937706.062939412] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937707.228515635] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937743.279590692] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937751.276087767] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796937751.892059866] [perception_node]: model call: grounding_dino "red can" -> target at (258,178)-(382,301) px (0.61 s)
+[python-1]   candidates: can 0.39, can 0.31
+[python-1] [INFO] [1796937753.400312108] [perception_node]: model call: grounding_dino "red can" -> target at (258,178)-(382,301) px (0.67 s)
+[python-1]   candidates: can 0.39, can 0.32
+[ibvs_node-2] [INFO] [1796937754.013581683] [ibvs_node]: reference u=319.4 v=239.8 area=11557 angle=-0.04 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937762.030589175] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796937762.435778998] [perception_node]: model call: grounding_dino "red can" -> target at (198,234)-(302,332) px (0.40 s)
+[python-1]   candidates: can 0.37
+[ibvs_node-2] [INFO] [1796937764.508408759] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937770.942672322] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937771.954274513] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937773.132056054] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937780.309681498] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796937780.753508564] [perception_node]: model call: grounding_dino "blue box" -> target at (245,183)-(395,296) px (0.46 s)
+[python-1]   candidates: blue box 0.86
+[ibvs_node-2] [INFO] [1796937782.095775460] [ibvs_node]: reference u=319.4 v=239.6 area=16265 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796937789.454405873] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796937789.957726104] [perception_node]: model call: grounding_dino "blue box" -> target at (188,238)-(307,328) px (0.51 s)
+[python-1]   candidates: blue box 0.85
+[ibvs_node-2] [INFO] [1796937792.080831237] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937800.542401065] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937804.711550238] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937805.710762137] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937812.614596830] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796937813.222214844] [perception_node]: model call: grounding_dino "green cup" -> target at (245,165)-(394,314) px (0.61 s)
+[python-1]   candidates: green cup 0.76, green cup 0.63, green cup 0.60, green cup 0.34
+[ibvs_node-2] [INFO] [1796937814.911979016] [ibvs_node]: reference u=319.4 v=239.9 area=17033 angle=0.30 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937822.535005771] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796937822.910276241] [perception_node]: model call: grounding_dino "green cup" -> target at (188,224)-(309,343) px (0.38 s)
+[python-1]   candidates: green cup 0.82, green cup 0.57, green cup 0.41, green cup 0.31
+[ibvs_node-2] [INFO] [1796937824.682733195] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937825.309693140] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796937827.668036123] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796937830.213662419] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937834.021301152] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937835.295165342] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796937842.605780823] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796937843.089547969] [perception_node]: model call: grounding_dino "yellow ball" -> target at (261,181)-(378,299) px (0.49 s)
+[python-1]   candidates: yellow ball 0.87, yellow ball 0.33
+[ibvs_node-2] [INFO] [1796937844.679309400] [ibvs_node]: reference u=319.5 v=239.8 area=10538 angle=0.58 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796937852.230125835] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796937852.667250168] [perception_node]: model call: grounding_dino "yellow ball" -> target at (205,232)-(300,327) px (0.44 s)
+[python-1]   candidates: yellow ball 0.87
+[ibvs_node-2] [INFO] [1796937854.513860815] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796937857.282467268] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796937861.383695261] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796937863.664637182] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796937865.252765200] [ibvs_node]: servoing stopped

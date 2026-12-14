@@ -1,0 +1,36 @@
+== blocks Fri Dec 11 19:53:35 CET 2026
+19:53:37 campaign final_v2_quick: 2 blocks, free RAM 31.6 GB
+19:53:37 unloaded gemma4:e4b from the host Ollama
+19:53:41 starting sim (vs-lab), attempt 1
+19:54:22 starting stack {'detector': 'locate_anything', 'tracker': 'sam2', 'detect_on_loss': True}
+19:56:57 det_locate_anything: attempt 1
+19:59:20 det_locate_anything: finished
+19:59:27 hard_locate_anything: attempt 1
+20:05:34 hard_locate_anything: finished
+20:05:54 campaign final_v2_quick ended, failed: none
+== bench Fri Dec 11 20:05:54 CET 2026
+time="2026-12-11T20:05:55+01:00" level=warning msg="Found orphan containers ([vs-fm vs-lab]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+4 frames, 13 objects
+<frozen runpy>:128: RuntimeWarning: 'vs_perception.detectors.locate_anything_worker' found in sys.modules after import of package 'vs_perception.detectors', but prior to execution of 'vs_perception.detectors.locate_anything_worker'; this may result in unpredictable behaviour
+Using a slow image processor as `use_fast` is unset and a slow processor was saved with this model. `use_fast=True` will be the default behavior in v4.52, even if the model was saved with a slow processor. This will result in minor differences in outputs. You'll still be able to use a slow processor with `use_fast=False`.
+/opt/la-site/transformers/models/auto/image_processing_auto.py:647: FutureWarning: The image_processor_class argument is deprecated and will be removed in v4.42. Please use `slow_image_processor_class`, or `fast_image_processor_class` instead
+  warnings.warn(
+`torch_dtype` is deprecated! Use `dtype` instead!
+/opt/vs-venv/lib/python3.12/site-packages/peft/import_utils.py:52: FutureWarning: Support for Transformers < 5.6 is deprecated in PEFT and will be removed in the next release, v1.0. You have Transformers 4.57.1. Please upgrade to Transformers >= 5.6.
+  warnings.warn(
+flash_attn is not available for MoonViT inference; falling back to sdpa.
+Qwen2ForCausalLM has generative capabilities, as `prepare_inputs_for_generation` is explicitly defined. However, it doesn't directly inherit from `GenerationMixin`. From 👉v4.50👈 onwards, `PreTrainedModel` will NOT inherit from `GenerationMixin`, and this model will lose the ability to call `generate` and other related functions.
+  - If you're using `trust_remote_code=True`, you can get rid of this warning by loading the model with an auto class. See https://huggingface.co/docs/transformers/en/model_doc/auto#auto-classes
+  - If you are the owner of the model architecture code, please modify your model class such that it inherits from `GenerationMixin` (after `PreTrainedModel`, otherwise you'll get an exception).
+  - If you are not the owner of the model architecture class, please contact the model code owner to update it.
+magi_attention not available, falling back to sdpa
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s]Loading checkpoint shards:  50%|█████     | 1/2 [00:00<00:00,  9.62it/s]Loading checkpoint shards: 100%|██████████| 2/2 [00:00<00:00, 14.81it/s]
+/models/huggingface/modules/transformers_modules/nvidia/LocateAnything_hyphen_3B/c32291ca5e996f5a7a485845b4f57a233936bba0/generate_utils.py:186: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.clone().detach() or sourceTensor.clone().detach().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  box_avg.append(torch.tensor(out_ref, dtype=x0.dtype, device=x0.device))
+locate_anything: 76 queries, correct by text 0.75, FP on negatives 0.00, FP on traps 0.75, median latency 2.936 s
+== notebook Fri Dec 11 20:11:27 CET 2026
+time="2026-12-11T20:11:28+01:00" level=warning msg="Found orphan containers ([vs-fm vs-lab]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+[NbConvertApp] Converting notebook /repo/notebooks/evaluation.ipynb to notebook
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+[NbConvertApp] Writing 776883 bytes to /repo/notebooks/evaluation.ipynb
+== done Fri Dec 11 20:11:48 CET 2026

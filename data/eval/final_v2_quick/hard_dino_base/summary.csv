@@ -1,0 +1,9 @@
+target,start,detector,tracker,detector_period,detector_delay,occlusion,occlusion_after,light,success,converged,conv_time_s,outcome,final_pos_err_m,final_rot_err_deg,final_rot_err_raw_deg,final_feature_err,detector_calls,lost_stop_time_s,drift_after_loss_m,conv_time_sim_s,real_time_factor,stop_reason,detector_model,prompt,level,valid,model_answers
+red_can,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,5.55,converged,0.00291,0.003,0.017,0.00438,0,,,4.12,0.789,,IDEA-Research/grounding-dino-base,the object with the colour of a ripe tomato,description,1,1/0/0
+blue_box,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,4.85,converged,0.00353,0.112,0.112,0.00653,0,,,3.66,0.788,"features stale, holding",IDEA-Research/grounding-dino-base,the flat rectangular object,description,1,1/0/0
+green_cup,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,4.32,wrong object,0.12453,0.003,0.012,0.00302,0,,,3.91,0.916,,IDEA-Research/grounding-dino-base,the drinking vessel,description,1,1/0/0
+yellow_ball,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,4.45,converged,0.00452,0.003,0.013,0.00415,0,,,4.0,0.918,,IDEA-Research/grounding-dino-base,the round object that can roll,description,1,1/0/0
+blue_box,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,5.3,"false detection, converged",0.0019,0.066,0.066,0.00608,0,,,4.42,0.867,,IDEA-Research/grounding-dino-base,blue can,trap,1,1/0/0
+red_can,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,4.22,"false detection, converged",0.0037,0.003,0.016,0.00471,0,,,3.69,0.894,,IDEA-Research/grounding-dino-base,red box,trap,1,1/0/0
+green_cup,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,4.48,"false detection, converged",0.00363,0.003,0.015,0.00384,0,,,3.68,0.86,,IDEA-Research/grounding-dino-base,green ball,trap,1,1/0/0
+yellow_ball,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,4.46,"false detection, converged",0.00414,0.003,0.013,0.00422,0,,,4.11,0.935,,IDEA-Research/grounding-dino-base,yellow cup,trap,1,1/0/0

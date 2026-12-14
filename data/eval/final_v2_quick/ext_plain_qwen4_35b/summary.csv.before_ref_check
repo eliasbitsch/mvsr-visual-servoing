@@ -1,0 +1,3 @@
+target,start,detector,tracker,detector_period,detector_delay,occlusion,occlusion_after,light,success,converged,conv_time_s,outcome,final_pos_err_m,final_rot_err_deg,final_rot_err_raw_deg,final_feature_err,detector_calls,lost_stop_time_s,drift_after_loss_m,conv_time_sim_s,real_time_factor,stop_reason,detector_model,prompt,level,valid,model_answers
+water_bottle,1,vlm,sam2,1.0,0.0,0.0,,1.0,0,0,,target lost,0.14998,0.049,0.051,0.12797,1,,,,0.765,"target lost, servoing stopped (call ~/start again)",,water bottle,attribute,1,1/0/0
+metal_can,1,vlm,sam2,1.0,0.0,0.0,,1.0,0,1,28.2,converged,0.04211,0.0,15.631,0.00886,0,,,19.9,0.716,,,metal can,attribute,1,1/0/0

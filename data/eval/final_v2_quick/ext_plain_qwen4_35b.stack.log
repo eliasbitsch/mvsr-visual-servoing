@@ -1,0 +1,73 @@
+Starting >>> vs_interfaces
+Finished <<< vs_interfaces [22.3s]
+Starting >>> vs_control
+Starting >>> vs_perception
+Starting >>> vs_evaluation
+Finished <<< vs_control [27.0s]
+Finished <<< vs_evaluation [26.9s]
+Finished <<< vs_perception [27.8s]
+Starting >>> vs_bringup
+Finished <<< vs_bringup [4.35s]
+
+Summary: 5 packages finished [56.5s]
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-10-23-28-21-447049-N1TE078-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python-1]: process started with pid [237]
+[INFO] [ibvs_node-2]: process started with pid [238]
+[INFO] [command_node-3]: process started with pid [239]
+[command_node-3] [INFO] [1796945307.364393304] [command_node]: ready, model qwen4-35b-a3b
+[ibvs_node-2] [INFO] [1796945307.661106634] [ibvs_node]: kinematic model ready, 6 joints, 20 collision pairs checked
+[python-1] [INFO] [1796945312.132970602] [perception_node]: loading detector "vlm" on cuda ...
+[python-1] WARNING ⚠️ 'half' is deprecated and will be removed in the future. Use 'quantize' instead.
+[python-1] Ultralytics 8.4.210 🚀 Python-3.12.3 torch-2.6.0+cu124 CUDA:0 (NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384MiB)
+[python-1] [INFO] [1796945316.206885617] [perception_node]: models ready after 4.0 s
+[python-1] [INFO] [1796945317.351784783] [perception_node]: model call: qwen4-35b-a3b "red can" -> no target, robot stays (0.91 s)
+[python-1]   answer: ```json [] ```
+[python-1] [INFO] [1796945318.149642077] [perception_node]: model call: qwen4-35b-a3b "red can" -> no target, robot stays (0.71 s)
+[python-1]   answer: ```json [] ```
+[python-1] [INFO] [1796945319.155668521] [perception_node]: model call: qwen4-35b-a3b "red can" -> no target, robot stays (0.71 s)
+[python-1]   answer: ```json [] ```
+[python-1] [INFO] [1796945320.164261738] [perception_node]: model call: qwen4-35b-a3b "red can" -> no target, robot stays (0.71 s)
+[python-1]   answer: ```json [] ```
+[python-1] [INFO] [1796945321.134788971] [perception_node]: model call: qwen4-35b-a3b "red can" -> no target, robot stays (0.69 s)
+[python-1]   answer: ```json [] ```
+[python-1] [INFO] [1796945322.151631820] [perception_node]: model call: qwen4-35b-a3b "red can" -> no target, robot stays (0.69 s)
+[python-1]   answer: ```json [] ```
+[python-1] [INFO] [1796945323.206973234] [perception_node]: model call: qwen4-35b-a3b "red can" -> no target, robot stays (0.76 s)
+[python-1]   answer: ```json [] ```
+[python-1] [INFO] [1796945324.165444273] [perception_node]: model call: qwen4-35b-a3b "red can" -> no target, robot stays (0.71 s)
+[python-1]   answer: ```json [] ```
+[python-1] [INFO] [1796945326.020834281] [perception_node]: model call: qwen4-35b-a3b "red can" -> target at (256,240)-(320,274) px (1.55 s)
+[python-1]   answer: ```json [ {"bbox_2d": [400, 500, 500, 571], "label": "red can"} ] ```
+[ibvs_node-2] [INFO] [1796945334.347249347] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796945342.016907180] [perception_node]: prompt "water bottle", new detection
+[python-1] [INFO] [1796945343.435663392] [perception_node]: model call: qwen4-35b-a3b "water bottle" -> target at (0,0)-(87,197) px (1.41 s)
+[python-1]   answer: ```json [{"bbox_2d": [0, 0, 136, 411], "label": "water bottle"}] ```
+[ibvs_node-2] [INFO] [1796945345.264438860] [ibvs_node]: reference u=33.9 v=102.6 area=12184 angle=1.49 (yaw servoed)
+[python-1] [INFO] [1796945345.594808908] [perception_node]: model call: qwen4-35b-a3b "water bottle" -> target at (0,0)-(87,197) px (1.65 s)
+[python-1]   answer: ```json [{"bbox_2d": [0, 0, 136, 411], "label": "water bottle"}] ```
+[python-1] [INFO] [1796945353.009210172] [perception_node]: prompt "water bottle", new detection
+[python-1] [INFO] [1796945354.734263424] [perception_node]: model call: qwen4-35b-a3b "water bottle" -> target at (223,260)-(270,308) px (1.71 s)
+[python-1]   answer: ```json [{"bbox_2d": [349, 542, 422, 642], "label": "water bottle"}] ```
+[ibvs_node-2] [INFO] [1796945356.765687314] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796945359.845249423] [ibvs_node]: holding: target lost, servoing stopped (call ~/start again)
+[python-1] [INFO] [1796945361.409942105] [perception_node]: model call: qwen4-35b-a3b "water bottle" -> target at (236,350)-(368,480) px (1.57 s)
+[python-1]   answer: ```json [ {"bbox_2d": [369, 729, 575, 1000], "label": "water bottle"} ] ```
+[ibvs_node-2] [INFO] [1796945362.319487400] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796945362.379477381] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796945363.606351735] [perception_node]: model call: qwen4-35b-a3b "water bottle" -> target at (234,350)-(368,480) px (1.83 s)
+[python-1]   answer: ```json [ {"bbox_2d": [365, 729, 575, 999], "label": "water bottle"} ] ```
+[python-1] [INFO] [1796945369.894694526] [perception_node]: prompt "metal can", new detection
+[python-1] [INFO] [1796945372.019348768] [perception_node]: model call: qwen4-35b-a3b "metal can" -> target at (74,353)-(232,480) px (2.12 s)
+[python-1]   answer: ```json [ {"bbox_2d": [115, 736, 363, 999], "label": "metal can"} ] ```
+[ibvs_node-2] [INFO] [1796945373.843080880] [ibvs_node]: reference u=157.3 v=425.0 area=13828 angle=-0.58 (yaw servoed)
+[python-1] [INFO] [1796945374.981600571] [perception_node]: model call: qwen4-35b-a3b "metal can" -> target at (74,353)-(232,480) px (2.34 s)
+[python-1]   answer: ```json [ {"bbox_2d": [115, 736, 362, 1000], "label": "metal can"} ] ```
+[python-1] [INFO] [1796945383.454574171] [perception_node]: prompt "metal can", new detection
+[python-1] [INFO] [1796945396.417120408] [perception_node]: model call: qwen4-35b-a3b "metal can" -> target at (52,371)-(191,480) px (12.96 s)
+[python-1]   answer: ```json [ {"bbox_2d": [81, 772, 298, 1000], "label": "metal can"} ] ```
+[ibvs_node-2] [INFO] [1796945398.227475761] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796945402.743749699] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796945414.161716750] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796945427.936932609] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796945428.012506033] [ibvs_node]: servoing stopped

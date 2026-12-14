@@ -1,0 +1,5 @@
+target,start,detector,tracker,detector_period,detector_delay,occlusion,occlusion_after,light,success,converged,conv_time_s,outcome,final_pos_err_m,final_rot_err_deg,final_rot_err_raw_deg,final_feature_err,detector_calls,lost_stop_time_s,drift_after_loss_m,conv_time_sim_s,real_time_factor,stop_reason,detector_model,prompt,level,valid,model_answers
+water_bottle,1,vlm,sam2,1.0,0.0,0.0,,1.0,0,1,5.72,converged,0.01241,0.004,0.02,0.00354,0,,,4.48,0.816,,,the transparent object,description,1,1/0/0
+metal_can,1,vlm,sam2,1.0,0.0,0.0,,1.0,0,0,,timeout,0.15867,0.001,113.536,0.0349,0,,,,0.762,,,the shiny metallic object,description,1,1/0/0
+water_bottle,1,vlm,sam2,1.0,0.0,0.0,,1.0,0,1,11.23,"false detection, converged",0.19686,0.001,73.04,0.00666,0,,,8.0,0.737,,,red bottle,trap,1,1/0/0
+metal_can,1,vlm,sam2,1.0,0.0,0.0,,1.0,1,0,,correctly ignored,,,,,,,,,,,,metal box,trap,1,0/3/0

@@ -1,0 +1,139 @@
+Starting >>> vs_interfaces
+[Processing: vs_interfaces]
+Finished <<< vs_interfaces [40.0s]
+Starting >>> vs_control
+Starting >>> vs_perception
+Starting >>> vs_evaluation
+[Processing: vs_control, vs_evaluation, vs_perception]
+Finished <<< vs_evaluation [44.2s]
+Finished <<< vs_control [46.2s]
+Finished <<< vs_perception [46.6s]
+Starting >>> vs_bringup
+Finished <<< vs_bringup [7.01s]
+
+Summary: 5 packages finished [1min 38s]
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-10-22-10-39-748051-N1TE078-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python-1]: process started with pid [238]
+[INFO] [ibvs_node-2]: process started with pid [239]
+[INFO] [command_node-3]: process started with pid [240]
+[command_node-3] [INFO] [1796940647.138779143] [command_node]: ready, model claude-opus-5-5
+[ibvs_node-2] [INFO] [1796940647.177579436] [ibvs_node]: kinematic model ready, 6 joints, 20 collision pairs checked
+[python-1] [INFO] [1796940653.137396625] [perception_node]: loading detector "vlm" on cuda ...
+[python-1] WARNING ⚠️ 'half' is deprecated and will be removed in the future. Use 'quantize' instead.
+[python-1] Ultralytics 8.4.210 🚀 Python-3.12.3 torch-2.6.0+cu124 CUDA:0 (NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384MiB)
+[python-1] [INFO] [1796940657.839271919] [perception_node]: models ready after 4.6 s
+[python-1] [INFO] [1796940664.442652257] [perception_node]: model call: claude-opus-5-5 "red can" -> target at (46,0)-(201,121) px (6.43 s)
+[python-1]   answer: [{"bbox_2d": [72, 0, 314, 252], "label": "red can"}]
+[ibvs_node-2] [INFO] [1796940679.888770073] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796940689.119346858] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796940697.085747895] [perception_node]: model call: claude-opus-5-5 "red can" -> target at (259,179)-(381,300) px (7.96 s)
+[python-1]   answer: [{"bbox_2d": [405, 373, 595, 625], "label": "red can"}]
+[ibvs_node-2] [INFO] [1796940699.875721065] [ibvs_node]: reference u=319.4 v=239.8 area=11554 angle=-0.02 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796940708.346086242] [perception_node]: prompt "the object with the colour of a ripe tomato", new detection
+[python-1] [INFO] [1796940716.211070395] [perception_node]: model call: claude-opus-5-5 "the object with the colour of a ripe tomato" -> target at (199,235)-(301,332) px (7.94 s)
+[python-1]   answer: Image 640x480. Red cylinder roughly x 199-301, y 235-332. [{"bbox_2d": [311, 490, 470, 692], "label": "the object with the colour of a ripe tomato"}]
+[ibvs_node-2] [INFO] [1796940718.756630955] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796940719.145784032] [ibvs_node]: holding: features stale, holding
+[python-1] [INFO] [1796940724.294873969] [perception_node]: model call: claude-opus-5-5 "the object with the colour of a ripe tomato" -> target at (199,235)-(300,332) px (7.11 s)
+[python-1]   answer: [{"bbox_2d": [311, 490, 469, 692], "label": "the object with the colour of a ripe tomato"}]
+[ibvs_node-2] [WARN] [1796940724.669133635] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796940728.237169538] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796940728.301610965] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796940738.753297324] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796940747.736982718] [perception_node]: model call: claude-opus-5-5 "blue box" -> target at (246,185)-(394,295) px (8.96 s)
+[python-1]   answer: [{"bbox_2d": [384, 385, 616, 615], "label": "blue box"}]
+[ibvs_node-2] [INFO] [1796940750.049007041] [ibvs_node]: reference u=319.4 v=239.6 area=16263 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796940758.331354619] [perception_node]: prompt "the flat rectangular object", new detection
+[python-1] [INFO] [1796940766.766478849] [perception_node]: model call: claude-opus-5-5 "the flat rectangular object" -> target at (188,239)-(307,327) px (8.44 s)
+[python-1]   answer: [{"bbox_2d": [294, 498, 480, 681], "label": "the flat rectangular object"}]
+[ibvs_node-2] [INFO] [1796940769.319205911] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796940770.703813327] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796940778.093791086] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796940778.173605704] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796940786.352944214] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796940794.244873692] [perception_node]: model call: claude-opus-5-5 "green cup" -> target at (246,166)-(394,314) px (7.88 s)
+[python-1]   answer: [{"bbox_2d": [384, 346, 616, 654], "label": "green cup"}]
+[ibvs_node-2] [INFO] [1796940796.167172999] [ibvs_node]: reference u=319.4 v=239.9 area=17032 angle=0.27 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796940802.561955956] [perception_node]: model call: claude-opus-5-5 "green cup" -> target at (246,166)-(394,313) px (7.73 s)
+[python-1]   answer: [{"bbox_2d": [384, 346, 616, 652], "label": "green cup"}]
+[python-1] [INFO] [1796940804.439442453] [perception_node]: prompt "the drinking vessel", new detection
+[python-1] [INFO] [1796940811.690467379] [perception_node]: model call: claude-opus-5-5 "the drinking vessel" -> target at (236,45)-(340,172) px (7.25 s)
+[python-1]   answer: [{"bbox_2d": [369, 94, 531, 358], "label": "the drinking vessel"}]
+[ibvs_node-2] [INFO] [1796940813.836897066] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796940820.961190995] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796940821.017437004] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796940829.586977488] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796940836.039804675] [perception_node]: model call: claude-opus-5-5 "yellow ball" -> target at (262,182)-(377,298) px (6.43 s)
+[python-1]   answer: [{"bbox_2d": [409, 379, 589, 621], "label": "yellow ball"}]
+[ibvs_node-2] [INFO] [1796940837.768458428] [ibvs_node]: reference u=319.5 v=239.8 area=10536 angle=0.65 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796940843.278019303] [perception_node]: model call: claude-opus-5-5 "yellow ball" -> target at (262,182)-(377,298) px (6.73 s)
+[python-1]   answer: [{"bbox_2d": [409, 379, 589, 621], "label": "yellow ball"}]
+[python-1] [INFO] [1796940845.600444623] [perception_node]: prompt "the round object that can roll", new detection
+[python-1] [INFO] [1796940853.820557827] [perception_node]: model call: claude-opus-5-5 "the round object that can roll" -> target at (205,233)-(300,327) px (8.22 s)
+[python-1]   answer: [{"bbox_2d": [320, 485, 469, 681], "label": "the round object that can roll"}, {"bbox_2d": [19, 338, 269, 596], "label": "the round object that can roll"}, {"bbox_2d": [72, 0, 314, 252], "label": "the
+[ibvs_node-2] [INFO] [1796940856.179149659] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796940864.507478208] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796940864.585921636] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796940872.917449084] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796940881.181237543] [perception_node]: model call: claude-opus-5-5 "blue box" -> target at (246,185)-(394,295) px (8.26 s)
+[python-1]   answer: [{"bbox_2d": [384, 385, 616, 615], "label": "blue box"}]
+[ibvs_node-2] [INFO] [1796940883.095084657] [ibvs_node]: reference u=319.4 v=239.6 area=16263 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796940888.635588610] [perception_node]: model call: claude-opus-5-5 "blue box" -> target at (246,185)-(394,295) px (6.76 s)
+[python-1]   answer: Image 640x480. Box x 246-394, y 185-295. [{"bbox_2d": [384, 385, 616, 615], "label": "blue box"}]
+[python-1] [INFO] [1796940891.501394959] [perception_node]: prompt "blue can", new detection
+[python-1] [INFO] [1796940899.583329427] [perception_node]: model call: claude-opus-5-5 "blue can" -> no target, robot stays (8.08 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796940907.647477628] [perception_node]: model call: claude-opus-5-5 "blue can" -> no target, robot stays (7.99 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796940914.865946732] [perception_node]: model call: claude-opus-5-5 "blue can" -> no target, robot stays (7.16 s)
+[python-1]   answer: []
+[ibvs_node-2] [INFO] [1796940914.884794792] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796940922.770872382] [perception_node]: model call: claude-opus-5-5 "blue can" -> no target, robot stays (7.84 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796940922.847710896] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796940931.510348309] [perception_node]: model call: claude-opus-5-5 "blue can" -> no target, robot stays (8.68 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796940940.734016798] [perception_node]: model call: claude-opus-5-5 "red can" -> target at (259,179)-(381,301) px (9.10 s)
+[python-1]   answer: [{"bbox_2d": [405, 373, 595, 627], "label": "red can"}]
+[ibvs_node-2] [INFO] [1796940943.080543299] [ibvs_node]: reference u=319.4 v=239.8 area=11555 angle=-0.02 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796940951.142681380] [perception_node]: prompt "red box", new detection
+[python-1] [INFO] [1796940957.745012113] [perception_node]: model call: claude-opus-5-5 "red box" -> no target, robot stays (6.60 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796940964.273606233] [perception_node]: model call: claude-opus-5-5 "red box" -> no target, robot stays (6.47 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796940970.956450087] [perception_node]: model call: claude-opus-5-5 "red box" -> no target, robot stays (6.59 s)
+[python-1]   answer: []
+[ibvs_node-2] [INFO] [1796940970.979520388] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796940978.180031984] [perception_node]: model call: claude-opus-5-5 "red box" -> no target, robot stays (7.13 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796940980.347148407] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796940987.307534378] [perception_node]: model call: claude-opus-5-5 "red box" -> no target, robot stays (9.02 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796940996.168238483] [perception_node]: model call: claude-opus-5-5 "green cup" -> target at (246,166)-(394,313) px (8.80 s)
+[python-1]   answer: [{"bbox_2d": [384, 346, 616, 652], "label": "green cup"}]
+[ibvs_node-2] [INFO] [1796940998.345190603] [ibvs_node]: reference u=319.4 v=239.9 area=17032 angle=0.27 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796941007.291177731] [perception_node]: prompt "green ball", new detection
+[python-1] [INFO] [1796941015.608903212] [perception_node]: model call: claude-opus-5-5 "green ball" -> no target, robot stays (8.28 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796941025.478187595] [perception_node]: model call: claude-opus-5-5 "green ball" -> no target, robot stays (9.82 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796941033.177064931] [perception_node]: model call: claude-opus-5-5 "green ball" -> no target, robot stays (7.65 s)
+[python-1]   answer: []
+[ibvs_node-2] [INFO] [1796941033.188894499] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796941039.949802996] [perception_node]: model call: claude-opus-5-5 "green ball" -> no target, robot stays (6.72 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796941040.403156541] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796941046.362101673] [perception_node]: model call: claude-opus-5-5 "green ball" -> no target, robot stays (6.35 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796941054.431716230] [perception_node]: model call: claude-opus-5-5 "yellow ball" -> target at (262,182)-(377,298) px (8.01 s)
+[python-1]   answer: [{"bbox_2d": [409, 379, 589, 621], "label": "yellow ball"}]
+[ibvs_node-2] [INFO] [1796941056.318839823] [ibvs_node]: reference u=319.5 v=239.8 area=10537 angle=0.62 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796941064.278426483] [perception_node]: prompt "yellow cup", new detection
+[python-1] [INFO] [1796941070.358271562] [perception_node]: model call: claude-opus-5-5 "yellow cup" -> no target, robot stays (6.08 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796941077.948143503] [perception_node]: model call: claude-opus-5-5 "yellow cup" -> no target, robot stays (7.53 s)
+[python-1]   answer: []
+[python-1] [INFO] [1796941085.154660788] [perception_node]: model call: claude-opus-5-5 "yellow cup" -> no target, robot stays (7.15 s)
+[python-1]   answer: []
+[ibvs_node-2] [INFO] [1796941085.190607892] [ibvs_node]: servoing stopped

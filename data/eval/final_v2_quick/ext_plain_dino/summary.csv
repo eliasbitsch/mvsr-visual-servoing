@@ -1,0 +1,7 @@
+target,start,detector,tracker,detector_period,detector_delay,occlusion,occlusion_after,light,success,converged,conv_time_s,outcome,final_pos_err_m,final_rot_err_deg,final_rot_err_raw_deg,final_feature_err,detector_calls,lost_stop_time_s,drift_after_loss_m,conv_time_sim_s,real_time_factor,stop_reason,detector_model,prompt,level,valid,model_answers
+red_can,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,4.67,converged,0.00343,0.003,0.017,0.00407,0,,,3.68,0.823,,,red can,attribute,1,1/0/0
+blue_box,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,4.2,converged,0.0034,0.122,0.122,0.00598,0,,,3.65,0.895,,,blue box,attribute,1,1/0/0
+green_cup,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,1,1,4.05,converged,0.00396,0.003,0.015,0.00474,0,,,3.48,0.886,,,green cup,attribute,1,1/0/0
+yellow_ball,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,1,4.82,converged,0.00537,0.004,0.013,0.00517,0,,,3.76,0.815,,,yellow ball,attribute,1,1/0/0
+water_bottle,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,0,,safety stop,0.44584,0.098,68.659,0.05962,0,,,,0.707,tool0 leaving the workspace,,water bottle,attribute,1,1/0/0
+metal_can,1,grounding_dino,sam2,1.0,0.0,0.0,,1.0,0,0,,wrong object (reference),0.24943,0.002,136.3,0.11573,0,,,,0.743,,,metal can,attribute,1,1/0/0

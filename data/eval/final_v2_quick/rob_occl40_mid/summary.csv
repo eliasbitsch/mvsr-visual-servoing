@@ -1,0 +1,5 @@
+target,start,detector,tracker,detector_period,detector_delay,occlusion,occlusion_after,light,success,converged,conv_time_s,outcome,final_pos_err_m,final_rot_err_deg,final_rot_err_raw_deg,final_feature_err,detector_calls,lost_stop_time_s,drift_after_loss_m,conv_time_sim_s,real_time_factor,stop_reason,detector_model,prompt,level,valid,model_answers
+red_can,1,grounding_dino,sam2,1.0,0.0,0.4,2.0,1.0,0,1,5.94,wrong object,0.05807,0.006,0.02,0.00471,0,,,4.98,0.799,,,red can,attribute,1,0/0/0
+blue_box,1,grounding_dino,sam2,1.0,0.0,0.4,2.0,1.0,0,1,11.14,wrong object,0.06388,51.903,51.903,0.00444,0,,,9.46,0.832,,,blue box,attribute,1,0/0/0
+green_cup,1,grounding_dino,sam2,1.0,0.0,0.4,2.0,1.0,0,1,7.84,wrong object,0.05958,0.005,0.019,0.00455,0,,,4.85,0.625,,,green cup,attribute,1,0/0/0
+yellow_ball,1,grounding_dino,sam2,1.0,0.0,0.4,2.0,1.0,0,1,7.65,wrong object,0.05777,0.005,0.015,0.00372,0,,,4.98,0.633,,,yellow ball,attribute,1,0/0/0

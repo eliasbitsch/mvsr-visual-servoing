@@ -1,0 +1,71 @@
+Starting >>> vs_interfaces
+Finished <<< vs_interfaces [23.2s]
+Starting >>> vs_control
+Starting >>> vs_perception
+Starting >>> vs_evaluation
+[Processing: vs_control, vs_evaluation, vs_perception]
+Finished <<< vs_control [33.0s]
+Finished <<< vs_evaluation [33.1s]
+Finished <<< vs_perception [34.2s]
+Starting >>> vs_bringup
+Finished <<< vs_bringup [5.29s]
+
+Summary: 5 packages finished [1min 5s]
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-10-23-16-34-059245-N1TE078-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python-1]: process started with pid [238]
+[INFO] [ibvs_node-2]: process started with pid [239]
+[INFO] [command_node-3]: process started with pid [240]
+[command_node-3] [INFO] [1796944601.226152405] [command_node]: ready, model claude-opus-5-5
+[ibvs_node-2] [INFO] [1796944601.341611179] [ibvs_node]: kinematic model ready, 6 joints, 20 collision pairs checked
+[python-1] [INFO] [1796944606.232174034] [perception_node]: loading detector "vlm" on cuda ...
+[python-1] WARNING ⚠️ 'half' is deprecated and will be removed in the future. Use 'quantize' instead.
+[python-1] Ultralytics 8.4.210 🚀 Python-3.12.3 torch-2.6.0+cu124 CUDA:0 (NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384MiB)
+[python-1] [INFO] [1796944610.362660749] [perception_node]: models ready after 4.1 s
+[python-1] [INFO] [1796944616.289776471] [perception_node]: model call: claude-opus-5-5 "red can" -> target at (52,370)-(190,480) px (5.78 s)
+[python-1]   answer: [{"bbox_2d": [81, 771, 297, 1000], "label": "red can"}]
+[ibvs_node-2] [INFO] [1796944630.569756132] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796944638.585808510] [perception_node]: prompt "water bottle", new detection
+[python-1] [INFO] [1796944646.227432967] [perception_node]: model call: claude-opus-5-5 "water bottle" -> target at (272,188)-(370,292) px (7.65 s)
+[python-1]   answer: [{"bbox_2d": [425, 392, 578, 608], "label": "water bottle"}]
+[ibvs_node-2] [INFO] [1796944648.027750900] [ibvs_node]: reference u=324.6 v=245.9 area=4514 angle=-0.56 (yaw servoed)
+[python-1] [INFO] [1796944654.930741519] [perception_node]: model call: claude-opus-5-5 "water bottle" -> target at (272,188)-(370,292) px (8.04 s)
+[python-1]   answer: [{"bbox_2d": [425, 392, 578, 608], "label": "water bottle"}]
+[python-1] [INFO] [1796944656.570490295] [perception_node]: prompt "water bottle", new detection
+[python-1] [INFO] [1796944664.381239948] [perception_node]: model call: claude-opus-5-5 "water bottle" -> target at (218,235)-(300,318) px (7.82 s)
+[python-1]   answer: [{"bbox_2d": [341, 490, 469, 663], "label": "water bottle"}]
+[ibvs_node-2] [INFO] [1796944666.538794222] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796944668.930400982] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796944674.108415355] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796944674.163181087] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796944682.147791824] [perception_node]: prompt "metal can", new detection
+[python-1] [INFO] [1796944692.776182734] [perception_node]: model call: claude-opus-5-5 "water bottle" -> target at (0,125)-(161,265) px (11.76 s)
+[python-1]   answer: [{"bbox_2d": [0, 260, 252, 552], "label": "water bottle"}]
+[python-1] [INFO] [1796944700.543327384] [perception_node]: model call: claude-opus-5-5 "metal can" -> target at (75,354)-(232,480) px (7.15 s)
+[python-1]   answer: [{"bbox_2d": [117, 738, 363, 1000], "label": "metal can"}]
+[ibvs_node-2] [INFO] [1796944702.288413067] [ibvs_node]: reference u=157.3 v=425.0 area=13829 angle=-0.58 (yaw servoed)
+[python-1] [INFO] [1796944710.748891635] [perception_node]: prompt "metal can", new detection
+[python-1] [INFO] [1796944717.640997029] [perception_node]: model call: claude-opus-5-5 "metal can" -> target at (199,236)-(301,331) px (6.95 s)
+[python-1]   answer: [{"bbox_2d": [311, 492, 470, 690], "label": "metal can"}]
+[ibvs_node-2] [INFO] [1796944719.676322803] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796944721.470198012] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944734.513843000] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944737.806046014] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944742.696765663] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944744.926069031] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944747.967317614] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944750.004380326] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944753.392977942] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944770.597131095] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944774.056803545] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944776.595127222] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944784.029326030] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944788.029365446] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944793.598996118] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944804.309316455] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944806.404175863] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796944809.697558347] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796944810.186155946] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796944810.382906805] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796944817.118752824] [perception_node]: model call: claude-opus-5-5 "metal can" -> no target, robot stays (6.50 s)
+[python-1]   answer: []

@@ -1,0 +1,98 @@
+22:13:13 campaign final_v2_quick: 13 blocks, free RAM 35.9 GB
+22:13:13 unloaded gemma4:e4b from the host Ollama
+22:13:15 starting sim (vs-lab), attempt 1
+22:13:48 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True}
+22:15:08 rob_occl20: attempt 1
+22:17:07 rob_occl20: finished
+22:17:17 rob_occl40: attempt 1
+22:19:32 rob_occl40: finished
+22:19:42 rob_occl20_mid: attempt 1
+22:21:58 rob_occl20_mid: finished
+22:22:09 rob_occl40_mid: attempt 1
+22:24:27 rob_occl40_mid: finished
+22:24:40 rob_light30: attempt 1
+22:27:10 rob_light30: finished
+22:27:15 rob_light150: attempt 1
+22:29:50 rob_light150: finished
+22:29:50 starting the CLI VLM shim on the host
+22:29:57 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'gpt-6.2-astra'}
+22:31:52 det_astra62: attempt 1
+22:35:10 det_astra62: finished
+22:35:14 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True}
+22:37:18 hard_dino: attempt 1
+22:41:27 hard_dino: finished
+22:41:31 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True, 'detector_model': 'IDEA-Research/grounding-dino-base'}
+22:43:29 hard_dino_base: attempt 1
+22:47:12 hard_dino_base: finished
+22:47:12 starting llama-server with qwen4-35b-a3b
+22:48:02 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'qwen4-35b-a3b', 'vlm_think': False}
+22:49:38 hard_qwen4_35b: attempt 1
+22:54:50 hard_qwen4_35b: finished
+22:54:52 stopped the llama-server on the host
+22:54:53 starting llama-server with gemma-4-e4b
+22:55:23 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'gemma-4-e4b', 'vlm_think': True}
+22:57:54 hard_gemma4_e4b_gguf: attempt 1
+23:08:12 hard_gemma4_e4b_gguf: finished
+23:08:14 stopped the llama-server on the host
+23:08:14 unloaded gemma4:e4b from the host Ollama
+23:08:21 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'claude-opus-5-5'}
+23:11:02 hard_opus55: attempt 1
+23:18:11 hard_opus55: finished
+23:18:18 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'gpt-6.2-astra'}
+23:21:06 hard_astra62: attempt 1
+23:28:27 hard_astra62: finished
+23:28:27 offline detector benchmark
+23:30:24 starting llama-server with qwen4-35b-a3b
+23:32:54 stopped the llama-server on the host
+23:32:54 starting llama-server with gemma-4-e4b
+23:35:17 executing the notebook
+23:35:44 stopped the llama-server on the host
+23:36:00 campaign final_v2_quick ended, failed: ['notebook']
+23:47:40 campaign final_v2_quick: 1 blocks, free RAM 38.6 GB
+23:47:42 starting sim (vs-lab), attempt 1
+23:48:10 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True}
+23:49:44 ext_plain_dino: attempt 1
+23:54:29 ext_plain_dino: finished
+23:54:53 campaign final_v2_quick ended, failed: none
+23:55:22 campaign final_v2_quick: 5 blocks, free RAM 37.8 GB
+23:55:33 starting sim (vs-lab), attempt 1
+23:56:10 starting stack {'detector': 'grounding_dino', 'tracker': 'sam2', 'detect_on_loss': True}
+23:58:05 ext_hard_dino: attempt 1
+00:02:16 ext_hard_dino: finished
+00:02:25 starting llama-server with qwen4-35b-a3b
+00:04:19 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'qwen4-35b-a3b', 'vlm_think': False}
+00:06:00 ext_plain_qwen4_35b: attempt 1
+00:07:41 ext_plain_qwen4_35b: run_eval exit 1, restarting the sim
+00:07:41 starting sim (vs-lab), attempt 1
+00:08:17 ext_plain_qwen4_35b: attempt 2
+00:10:14 ext_plain_qwen4_35b: finished
+00:10:20 ext_hard_qwen4_35b: attempt 1
+00:14:58 ext_hard_qwen4_35b: finished
+00:14:59 stopped the llama-server on the host
+00:14:59 starting the CLI VLM shim on the host
+00:15:06 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'claude-opus-5-5'}
+00:16:53 ext_plain_opus55: attempt 1
+00:20:21 ext_plain_opus55: finished
+00:20:29 ext_hard_opus55: attempt 1
+00:25:37 ext_hard_opus55: finished
+00:25:55 campaign final_v2_quick ended, failed: none
+00:26:11 campaign final_v2_quick: 2 blocks, free RAM 35.6 GB
+00:26:11 WARNING: GPU already 22 % busy before the campaign, latencies will be inflated: 
+00:26:11 starting llama-server with qwen4-35b-a3b
+00:26:29 starting sim (vs-lab), attempt 1
+00:27:06 starting stack {'detector': 'vlm', 'tracker': 'sam2', 'detect_on_loss': True, 'vlm_model': 'qwen4-35b-a3b', 'vlm_think': False}
+00:28:39 ext_plain_qwen4_35b: attempt 1
+00:30:34 ext_plain_qwen4_35b: finished
+00:30:40 ext_hard_qwen4_35b: attempt 1
+00:36:02 ext_hard_qwen4_35b: finished
+00:36:03 stopped the llama-server on the host
+00:36:22 campaign final_v2_quick ended, failed: none
+19:53:37 campaign final_v2_quick: 2 blocks, free RAM 31.6 GB
+19:53:37 unloaded gemma4:e4b from the host Ollama
+19:53:41 starting sim (vs-lab), attempt 1
+19:54:22 starting stack {'detector': 'locate_anything', 'tracker': 'sam2', 'detect_on_loss': True}
+19:56:57 det_locate_anything: attempt 1
+19:59:20 det_locate_anything: finished
+19:59:27 hard_locate_anything: attempt 1
+20:05:34 hard_locate_anything: finished
+20:05:54 campaign final_v2_quick ended, failed: none

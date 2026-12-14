@@ -1,0 +1,122 @@
+Starting >>> vs_interfaces
+Finished <<< vs_interfaces [20.7s]
+Starting >>> vs_control
+Starting >>> vs_perception
+Starting >>> vs_evaluation
+Finished <<< vs_control [27.7s]
+Finished <<< vs_evaluation [27.8s]
+Finished <<< vs_perception [28.8s]
+Starting >>> vs_bringup
+Finished <<< vs_bringup [5.16s]
+
+Summary: 5 packages finished [56.4s]
+[INFO] [launch]: All log files can be found below /root/.ros/log/2026-12-10-21-49-21-656085-N1TE078-1
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python-1]: process started with pid [238]
+[INFO] [ibvs_node-2]: process started with pid [239]
+[INFO] [command_node-3]: process started with pid [240]
+[command_node-3] [INFO] [1796939368.712421100] [command_node]: ready, model qwen4-35b-a3b
+[ibvs_node-2] [INFO] [1796939368.730741767] [ibvs_node]: kinematic model ready, 6 joints, 20 collision pairs checked
+[python-1] [INFO] [1796939373.256296247] [perception_node]: loading detector "vlm" on cuda ...
+[python-1] WARNING ⚠️ 'half' is deprecated and will be removed in the future. Use 'quantize' instead.
+[python-1] Ultralytics 8.4.210 🚀 Python-3.12.3 torch-2.6.0+cu124 CUDA:0 (NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384MiB)
+[python-1] [INFO] [1796939376.541473348] [perception_node]: models ready after 3.2 s
+[python-1] [INFO] [1796939379.280632045] [perception_node]: model call: qwen4-35b-a3b "red can" -> target at (45,0)-(202,122) px (2.47 s)
+[python-1]   answer: ```json [ {"bbox_2d": [71, 0, 315, 254], "label": "red can"} ] ```
+[ibvs_node-2] [INFO] [1796939391.011420288] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939398.180425005] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796939399.649898844] [perception_node]: model call: qwen4-35b-a3b "red can" -> target at (259,178)-(380,300) px (1.46 s)
+[python-1]   answer: ```json [{"bbox_2d": [404, 370, 594, 625], "label": "red can"}] ```
+[ibvs_node-2] [INFO] [1796939400.956911226] [ibvs_node]: reference u=319.4 v=239.8 area=11554 angle=-0.02 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939401.232684160] [perception_node]: model call: qwen4-35b-a3b "red can" -> target at (259,178)-(380,302) px (1.36 s)
+[python-1]   answer: ```json [{"bbox_2d": [404, 371, 594, 629], "label": "red can"}] ```
+[python-1] [INFO] [1796939408.045436851] [perception_node]: prompt "the object with the colour of a ripe tomato", new detection
+[python-1] [INFO] [1796939409.989075384] [perception_node]: model call: qwen4-35b-a3b "the object with the colour of a ripe tomato" -> target at (198,232)-(302,333) px (1.97 s)
+[python-1]   answer: ```json [ {"bbox_2d": [310, 484, 472, 693], "label": "the object with the colour of a ripe tomato"} ] ```
+[python-1] [INFO] [1796939412.195527329] [perception_node]: model call: qwen4-35b-a3b "the object with the colour of a ripe tomato" -> target at (198,232)-(301,331) px (1.84 s)
+[python-1]   answer: ```json [ {"bbox_2d": [310, 484, 470, 690], "label": "the object with the colour of a ripe tomato"} ] ```
+[ibvs_node-2] [INFO] [1796939412.340240679] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796939418.504498280] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939418.546647805] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939425.442250966] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796939427.183368468] [perception_node]: model call: qwen4-35b-a3b "blue box" -> target at (245,183)-(394,296) px (1.73 s)
+[python-1]   answer: ```json [ {"bbox_2d": [383, 382, 615, 617], "label": "blue box"} ] ```
+[ibvs_node-2] [INFO] [1796939428.695115546] [ibvs_node]: reference u=319.4 v=239.6 area=16263 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796939435.938874942] [perception_node]: prompt "the flat rectangular object", new detection
+[python-1] [INFO] [1796939437.659060064] [perception_node]: model call: qwen4-35b-a3b "the flat rectangular object" -> target at (189,240)-(307,327) px (1.72 s)
+[python-1]   answer: ```json [ {"bbox_2d": [295, 500, 479, 682], "label": "the flat rectangular object"} ] ```
+[ibvs_node-2] [INFO] [1796939439.468974562] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796939445.851082812] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939445.909581491] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939452.826140230] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796939454.512949687] [perception_node]: model call: qwen4-35b-a3b "green cup" -> target at (245,167)-(394,313) px (1.69 s)
+[python-1]   answer: ```json [ {"bbox_2d": [383, 347, 616, 653], "label": "green cup"} ] ```
+[ibvs_node-2] [INFO] [1796939455.903120753] [ibvs_node]: reference u=319.4 v=239.9 area=17033 angle=0.30 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939456.180237321] [perception_node]: model call: qwen4-35b-a3b "green cup" -> target at (245,167)-(394,313) px (1.43 s)
+[python-1]   answer: ```json [ {"bbox_2d": [383, 347, 616, 653], "label": "green cup"} ] ```
+[python-1] [INFO] [1796939462.854550517] [perception_node]: prompt "the drinking vessel", new detection
+[python-1] [INFO] [1796939464.366717367] [perception_node]: model call: qwen4-35b-a3b "the drinking vessel" -> target at (235,42)-(341,174) px (1.51 s)
+[python-1]   answer: ```json [ {"bbox_2d": [367, 88, 533, 362], "label": "the drinking vessel"} ] ```
+[ibvs_node-2] [INFO] [1796939465.999191453] [ibvs_node]: servoing started
+[ibvs_node-2] [INFO] [1796939471.702780266] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939471.742613954] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939478.877463335] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796939485.903490917] [perception_node]: model call: qwen4-35b-a3b "yellow ball" -> target at (261,180)-(378,298) px (7.03 s)
+[python-1]   answer: ```json [ {"bbox_2d": [408, 375, 590, 621], "label": "yellow ball"} ] ```
+[ibvs_node-2] [INFO] [1796939487.363087730] [ibvs_node]: reference u=319.5 v=239.8 area=10539 angle=0.69 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939494.355364268] [perception_node]: prompt "the round object that can roll", new detection
+[python-1] [INFO] [1796939501.113510540] [perception_node]: model call: qwen4-35b-a3b "the round object that can roll" -> target at (204,232)-(300,326) px (6.75 s)
+[python-1]   answer: ```json [ {"bbox_2d": [319, 484, 469, 680], "label": "the round object that can roll"} ] ```
+[ibvs_node-2] [INFO] [1796939502.845445485] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939507.770048827] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939509.802542664] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939509.870197147] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939516.905538979] [perception_node]: prompt "blue box", new detection
+[python-1] [INFO] [1796939522.960596700] [perception_node]: model call: qwen4-35b-a3b "blue box" -> target at (245,183)-(394,297) px (6.04 s)
+[python-1]   answer: ```json [ {"bbox_2d": [383, 382, 615, 618], "label": "blue box"} ] ```
+[ibvs_node-2] [INFO] [1796939525.142809446] [ibvs_node]: reference u=319.4 v=239.6 area=16264 angle=0.00 (yaw servoed)
+[python-1] [INFO] [1796939533.487931633] [perception_node]: prompt "blue can", new detection
+[python-1] [INFO] [1796939540.141417523] [perception_node]: model call: qwen4-35b-a3b "blue can" -> target at (189,240)-(307,328) px (6.67 s)
+[python-1]   answer: ```json [{"bbox_2d": [295, 500, 479, 683], "label": "blue can"}] ```
+[ibvs_node-2] [INFO] [1796939542.201697357] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939548.380531448] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939550.688475942] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939550.745640741] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939559.430331759] [perception_node]: prompt "red can", new detection
+[python-1] [INFO] [1796939567.034436937] [perception_node]: model call: qwen4-35b-a3b "red can" -> target at (259,178)-(380,300) px (7.61 s)
+[python-1]   answer: ```json [{"bbox_2d": [404, 371, 594, 625], "label": "red can"}] ```
+[ibvs_node-2] [INFO] [1796939569.067627472] [ibvs_node]: reference u=319.4 v=239.8 area=11554 angle=-0.02 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939574.849089842] [perception_node]: model call: qwen4-35b-a3b "red can" -> target at (259,178)-(380,300) px (7.17 s)
+[python-1]   answer: ```json [{"bbox_2d": [404, 371, 594, 625], "label": "red can"}] ```
+[python-1] [INFO] [1796939576.892867260] [perception_node]: prompt "red box", new detection
+[python-1] [INFO] [1796939583.383932336] [perception_node]: model call: qwen4-35b-a3b "red box" -> target at (200,234)-(301,332) px (6.46 s)
+[python-1]   answer: ```json [{"bbox_2d": [312, 488, 470, 692], "label": "red box"}] ```
+[ibvs_node-2] [INFO] [1796939586.101145700] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939587.336800498] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [WARN] [1796939590.940617821] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939593.925360687] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939593.987485547] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939601.966258646] [perception_node]: prompt "green cup", new detection
+[python-1] [INFO] [1796939608.698027654] [perception_node]: model call: qwen4-35b-a3b "green cup" -> target at (245,167)-(394,313) px (6.73 s)
+[python-1]   answer: ```json [ {"bbox_2d": [383, 347, 616, 652], "label": "green cup"} ] ```
+[ibvs_node-2] [INFO] [1796939610.599660897] [ibvs_node]: reference u=319.4 v=239.9 area=17032 angle=0.27 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939620.318141836] [perception_node]: prompt "green ball", new detection
+[python-1] [INFO] [1796939628.809319863] [perception_node]: model call: qwen4-35b-a3b "green ball" -> target at (189,226)-(307,341) px (8.50 s)
+[python-1]   answer: ```json [ {"bbox_2d": [295, 471, 480, 710], "label": "green ball"} ] ```
+[ibvs_node-2] [INFO] [1796939631.386935072] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939634.332424761] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939636.824714801] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939636.887371073] [ibvs_node]: servoing stopped
+[python-1] [INFO] [1796939642.372093802] [perception_node]: model call: qwen4-35b-a3b "green ball" -> target at (189,226)-(307,342) px (12.73 s)
+[python-1]   answer: ```json [ {"bbox_2d": [295, 471, 480, 712], "label": "green ball"} ] ```
+[python-1] [INFO] [1796939645.800752827] [perception_node]: prompt "yellow ball", new detection
+[python-1] [INFO] [1796939655.134907013] [perception_node]: model call: qwen4-35b-a3b "yellow ball" -> target at (261,181)-(378,298) px (9.35 s)
+[python-1]   answer: ```json [ {"bbox_2d": [408, 377, 590, 621], "label": "yellow ball"} ] ```
+[ibvs_node-2] [INFO] [1796939657.335843734] [ibvs_node]: reference u=319.5 v=239.8 area=10537 angle=0.62 (no defined axis, yaw not servoed)
+[python-1] [INFO] [1796939665.108732737] [perception_node]: prompt "yellow cup", new detection
+[python-1] [INFO] [1796939672.317762202] [perception_node]: model call: qwen4-35b-a3b "yellow cup" -> target at (205,232)-(300,327) px (7.19 s)
+[python-1]   answer: ```json [ {"bbox_2d": [321, 484, 469, 681], "label": "yellow cup"} ] ```
+[ibvs_node-2] [INFO] [1796939674.351660896] [ibvs_node]: servoing started
+[ibvs_node-2] [WARN] [1796939681.510749216] [ibvs_node]: holding: features stale, holding
+[ibvs_node-2] [INFO] [1796939682.643524915] [ibvs_node]: servoing stopped
+[ibvs_node-2] [INFO] [1796939682.705883330] [ibvs_node]: servoing stopped

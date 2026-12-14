@@ -1,0 +1,21 @@
+[WARN] [1796938331.686952633] [vs_robot_mover]: No Gazebo pose for 'red_can', using targets.yaml
+[INFO] [1796938331.701466032] [vs_robot_mover]: Moving to 'red_can' / 'reference'
+[WARN] [1796938349.227920837] [vs_robot_mover]: No Gazebo pose for 'red_can', using targets.yaml
+[INFO] [1796938349.251445373] [vs_robot_mover]: Moving to 'red_can' / 'S1_translation'
+red_can S1: converged success=1 pos=0.00295 rot=0.003 t=5.45 stop=
+[WARN] [1796938375.389595071] [vs_robot_mover]: No Gazebo pose for 'blue_box', using targets.yaml
+[INFO] [1796938375.406166720] [vs_robot_mover]: Moving to 'blue_box' / 'reference'
+[WARN] [1796938394.551309955] [vs_robot_mover]: No Gazebo pose for 'blue_box', using targets.yaml
+[INFO] [1796938394.570232111] [vs_robot_mover]: Moving to 'blue_box' / 'S1_translation'
+blue_box S1: converged success=1 pos=0.00418 rot=0.073 t=4.69 stop=
+[WARN] [1796938418.827163758] [vs_robot_mover]: No Gazebo pose for 'green_cup', using targets.yaml
+[INFO] [1796938418.843591229] [vs_robot_mover]: Moving to 'green_cup' / 'reference'
+[WARN] [1796938436.968435888] [vs_robot_mover]: No Gazebo pose for 'green_cup', using targets.yaml
+[INFO] [1796938437.003489924] [vs_robot_mover]: Moving to 'green_cup' / 'S1_translation'
+green_cup S1: converged success=1 pos=0.00437 rot=0.004 t=4.79 stop=
+[WARN] [1796938461.158691656] [vs_robot_mover]: No Gazebo pose for 'yellow_ball', using targets.yaml
+[INFO] [1796938461.176218269] [vs_robot_mover]: Moving to 'yellow_ball' / 'reference'
+[WARN] [1796938479.637946986] [vs_robot_mover]: No Gazebo pose for 'yellow_ball', using targets.yaml
+[INFO] [1796938479.661100813] [vs_robot_mover]: Moving to 'yellow_ball' / 'S1_translation'
+yellow_ball S1: converged success=0 pos=0.00557 rot=0.004 t=7.6 stop=
+results in /root/vs_data/eval/final_v2_quick/det_astra62

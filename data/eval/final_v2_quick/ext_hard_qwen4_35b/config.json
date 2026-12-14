@@ -1,0 +1,35 @@
+{
+  "targets": [
+    "water_bottle",
+    "metal_can"
+  ],
+  "scene": "extended",
+  "starts": [
+    1
+  ],
+  "timeout": 60.0,
+  "pos_tol": 0.005,
+  "rot_tol": 2.0,
+  "occlusion_after": null,
+  "occlusion": 0.0,
+  "light": 1.0,
+  "detector_period": null,
+  "detector_delay": null,
+  "feature_timeout": null,
+  "lose_target_after": null,
+  "gain": null,
+  "ibvs_param": [],
+  "prompt_set": "hard",
+  "label": "run",
+  "resume": "/root/vs_data/eval/final_v2_quick/ext_hard_qwen4_35b",
+  "out": "/root/vs_data/eval",
+  "perception": {
+    "detector": "vlm",
+    "tracker": "sam2",
+    "detector_period": 1.0,
+    "detector_delay": 0.0,
+    "detector_model": ""
+  },
+  "ibvs_gain": 0.6,
+  "ibvs_params": {}
+}
