@@ -25,6 +25,11 @@ whatever your model needs. Then go through steps 3 to 5.
 All commands run in WSL (or Linux) from the repository root, with the images built as in the
 README (`docker compose build`).
 
+**Before you start:** `data/` is not in git. Unzip `final_v2_quick.zip` (shared together with the
+walkthrough video) into `data/eval/`, so that `data/eval/final_v2_quick/` exists. It holds the
+results of every other model, which the notebook (step 5) compares yours against, and the
+campaign of step 4 adds your blocks to it.
+
 ## 1. Write the adapter (one file)
 
 Create `student_ws/src/vs_perception/vs_perception/detectors/<name>.py`. The whole contract is
