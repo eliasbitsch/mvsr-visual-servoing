@@ -99,28 +99,29 @@ def container_running(name):
     return out.stdout.strip() == 'true'
 
 
+ENSURE_CONTROLLERS = ('source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash && '
+                      'python3 /ws/student/src/vs_bringup/scripts/ensure_controllers.py')
+
+
 def start_sim(attempts=3):
     # A controller spawner can give up while the controller manager is still busy (seen on the
-    # first start of a fresh installation, which builds Gazebo's caches): start the sim again
+    # first start of a fresh installation, which builds Gazebo's caches). ensure_controllers.py
+    # repairs that in place (scripts/test_spawner_recovery.sh); a restart is the last resort
     for attempt in range(1, attempts + 1):
         log(f'starting sim (vs-lab), attempt {attempt}')
         sh(['docker', 'rm', '-f', 'vs-lab'])
         sh(['docker', 'compose', 'run', '-d', '--name', 'vs-lab', 'sim', 'bash', '-lc',
             'ros2 launch vs_sim vs_sim.launch.py target:=red_can gazebo_gui:=false '
             'image_view:=false camera_rate:=15 > /tmp/launch.log 2>&1'], check=True)
-
-        def controllers():
-            launch_log = sh(['docker', 'exec', 'vs-lab', 'cat', '/tmp/launch.log']).stdout
-            if 'Configured and activated joint_state_broadcaster' in launch_log:
-                return 'ok'
-            return 'died' if 'process has died' in launch_log else None
         try:
-            if wait_for(controllers, 180, 'sim controllers') == 'ok':
-                time.sleep(5)
-                return
-            log('a controller spawner died')
-        except RuntimeError as exc:
-            log(str(exc))
+            out = sh(['docker', 'exec', 'vs-lab', 'bash', '-c', ENSURE_CONTROLLERS], timeout=420)
+        except subprocess.TimeoutExpired:
+            log('ensure_controllers did not finish')
+            continue
+        log(out.stdout.strip().splitlines()[-1] if out.stdout.strip() else 'ensure_controllers: no output')
+        if out.returncode == 0:
+            time.sleep(5)
+            return
     raise RuntimeError(f'sim controllers did not come up in {attempts} attempts')
 
 

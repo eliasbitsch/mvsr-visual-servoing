@@ -31,7 +31,11 @@ docker rm -f vs-marimo vs-fm vs-lab >/dev/null 2>&1 || true
 echo "starting the simulation ..."
 docker compose run -d --name vs-lab sim bash -lc \
   "ros2 launch vs_sim vs_sim.launch.py target:=red_can gazebo_gui:=false image_view:=false camera_rate:=$camera_rate > /tmp/launch.log 2>&1" >/dev/null
-until docker exec vs-lab grep -q 'Configured and activated joint_state_broadcaster' /tmp/launch.log 2>/dev/null; do sleep 2; done
+# Waits for the controllers and repairs a spawner that gave up on a slow first start
+# (scripts/test_spawner_recovery.sh); before, a dead spawner left this loop waiting forever
+until docker exec vs-lab test -f /tmp/launch.log 2>/dev/null; do sleep 1; done
+docker exec vs-lab bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash && python3 /ws/student/src/vs_bringup/scripts/ensure_controllers.py" \
+  || { echo "controllers did not come up, see: docker exec vs-lab cat /tmp/launch.log"; exit 1; }
 # Demo only, at runtime (the world file stays as given): 2 ms physics steps bring the real-time
 # factor from ~0.5 to 1.0 on a laptop, and the sun's shadow maps are not needed for the task
 docker exec -i vs-lab bash <<'EOF'

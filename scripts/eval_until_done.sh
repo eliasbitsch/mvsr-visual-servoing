@@ -17,9 +17,8 @@ for attempt in 1 2 3 4 5 6; do
   fi
   echo "attempt $attempt stopped, restarting the sim"
   docker restart vs-lab >/dev/null
-  until docker exec vs-lab grep -q 'Configured and activated joint_state_broadcaster' /tmp/launch.log 2>/dev/null; do
-    sleep 2
-  done
+  # Waits for the controllers and repairs a spawner that gave up (scripts/test_spawner_recovery.sh)
+  docker exec vs-lab bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash && python3 /ws/student/src/vs_bringup/scripts/ensure_controllers.py"
   sleep 5
 done
 echo "giving up after 6 attempts: $out"
