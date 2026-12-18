@@ -12,6 +12,7 @@ recorded for the metrics and the image set; the controller never sees it.
   ros2 run vs_evaluation run_eval --detector-period 5 --detector-delay 1.0 --label slow_fm
   (fm launched with tracker:=none) ros2 run vs_evaluation run_eval --feature-timeout 1.5 --label no_tracker
   ros2 run vs_evaluation run_eval --lose-target-after 3 --starts 1 --label lost
+  ros2 run vs_evaluation run_eval --occlusion 1 --occlusion-after 3 --occlude-for 5 --label redetect
 
 Output in /root/vs_data/eval/<time>_<label>/: summary.csv (one row per run), runs/<target>_S<n>.csv
 (time series at 20 Hz), images/ (camera frames with ground truth), config.json.
@@ -37,7 +38,7 @@ from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import Bool, Float64MultiArray, String
 from std_srvs.srv import Trigger
-from vs_evaluation import extra_objects
+from vs_evaluation import clutter, extra_objects
 from vs_interfaces.msg import ObjectFeatures
 from vs_sim.motion import RobotMover
 
@@ -86,6 +87,8 @@ ALL_HARD_PROMPTS = HARD_PROMPTS + extra_objects.EXTRA_HARD_PROMPTS
 # A run that converged this far from the reference pose servoed onto another object: the
 # nearest neighbours in the scene stand 11 cm apart
 WRONG_OBJECT_DIST = 0.05
+# run_eval --occlude-for: how often the runner restarts servoing after a lost target
+MAX_RESTARTS = 3
 
 # The two lights of vs_world.sdf. light_config replaces the whole light, so every field is restated;
 # without intensity Gazebo uses 0, which switches the light off.
@@ -116,7 +119,8 @@ SUMMARY_FIELDS = ['target', 'start', 'detector', 'tracker', 'detector_period', '
                   'final_pos_err_m', 'final_rot_err_deg', 'final_rot_err_raw_deg',
                   'final_feature_err', 'detector_calls', 'lost_stop_time_s', 'drift_after_loss_m',
                   'conv_time_sim_s', 'real_time_factor', 'stop_reason', 'detector_model',
-                  'prompt', 'level', 'valid', 'model_answers']
+                  'prompt', 'level', 'valid', 'model_answers',
+                  'occlude_for', 'lost_after_s', 'redetect_time_s', 'restarts', 'redetect_gate', 'area_step']
 
 
 def _rotvec_to_matrix(r):
@@ -163,12 +167,13 @@ def stop_reason_label(status):
 
 
 
-def gz_service(service, reqtype, req, attempts=3):
+def gz_service(service, reqtype, req, attempts=3, timeout_ms=5000):
     """Call a service of the running Gazebo world (GZ_IP / GZ_PARTITION come from the env)."""
     for _ in range(attempts):  # light_config occasionally times out on the first call
         res = subprocess.run(['gz', 'service', '-s', f'/world/vs_world/{service}',
                               '--reqtype', reqtype, '--reptype', 'gz.msgs.Boolean',
-                              '--timeout', '5000', '--req', req], capture_output=True, text=True)
+                              '--timeout', str(int(timeout_ms)), '--req', req],
+                             capture_output=True, text=True)
         if 'data: true' in res.stdout:
             return
     raise RuntimeError(f'gz service {service} failed: {res.stdout or res.stderr}')
@@ -186,6 +191,8 @@ def spawn_occluder(target_cfg, fraction):
     # Sized to the target: a large board also hid the neighbouring objects
     depth, width = 0.08, fy + 0.04
     cx = x + fx / 2 - fraction * fx + depth / 2
+    if fraction >= 1.0:  # full cover (re-detection test): centred, 2 cm margin on every side
+        depth, cx = fx + 0.04, x
     sdf = (f'<sdf version="1.9"><model name="{OCCLUDER}"><static>true</static><link name="l">'
            f'<visual name="v"><geometry><box><size>{depth} {width} 0.004</size></box></geometry>'
            f'<material><diffuse>0.35 0.35 0.38 1</diffuse><ambient>0.35 0.35 0.38 1</ambient>'
@@ -265,6 +272,7 @@ class Recorder(Node):
     def __init__(self):
         super().__init__('vs_eval_recorder')
         self.feat = self.gt = self.cam = self.twist = self.err = self.image = self.K = None
+        self.feat_time = 0.0
         self.target_pose = None
         self.err_fresh = False
         self.err_time = 0.0
@@ -306,7 +314,7 @@ class Recorder(Node):
         self.ibvs_get_cli = self.create_client(GetParameters, '/ibvs_node/get_parameters')
 
     def on_feat(self, m):
-        self.feat = m
+        self.feat, self.feat_time = m, time.monotonic()
         if m.source == 'detector':
             self.detections += 1
 
@@ -355,6 +363,20 @@ class Recorder(Node):
         self.spin_for(1.0)
         if time.monotonic() - self.clock_seen > 1.0:
             raise RuntimeError('no /clock from the simulation: restart the sim container')
+
+    def wait_sim_running(self, timeout, steady=3.0):
+        """Wait until /clock has advanced for `steady` s without a gap; returns the wait in s."""
+        t0 = time.monotonic()
+        since = None
+        while time.monotonic() - t0 < timeout:
+            self.spin_for(0.5)
+            if time.monotonic() - self.clock_seen < 0.5:
+                since = since or time.monotonic()
+                if time.monotonic() - since >= steady:
+                    return time.monotonic() - t0
+            else:
+                since = None
+        raise RuntimeError(f'simulation did not run again within {timeout:.0f} s')
 
     def call(self, name, timeout=10.0):
         cli = self.cli[name]
@@ -561,10 +583,17 @@ def run_one(rec, symmetry, args, target_cfg):
                       drift_after_loss_m=drift,
                       success=int(stop_t != '' and stop_t < 1.0 and drift < 0.005))
         return result, rows
+    result.update(final_result(rec, rows, g_final, conv_time, conv_sim, outcome, sim0, symmetry,
+                               args))
+    return result, rows
+
+
+def final_result(rec, rows, g_final, conv_time, conv_sim, outcome, sim0, symmetry, args):
+    """Summary values of a servoing run from its last ground truth and time series."""
     g = g_final or [math.nan] * 8
     wall = time.monotonic() - rec.t0
     rtf = (rec.sim_now - sim0) / wall if wall > 0 and not math.isnan(sim0) else math.nan
-    result.update(conv_time_sim_s=round(conv_sim, 2) if conv_sim is not None else '',
+    result = dict(conv_time_sim_s=round(conv_sim, 2) if conv_sim is not None else '',
                   real_time_factor=round(rtf, 3), stop_reason=rec.status)
     last = rows[-1] if rows else None
     feat_err = (math.sqrt(sum(x * x for x in last[9:13] if not math.isnan(x))) if last else math.nan)
@@ -575,14 +604,108 @@ def run_one(rec, symmetry, args, target_cfg):
                   final_rot_err_raw_deg=round(math.degrees(g[7]), 3),
                   final_feature_err=round(feat_err, 5), detector_calls=rec.detections)
     result['success'] = int(conv_time is not None and g[6] < args.pos_tol and rot < args.rot_tol)
+    return result
+
+
+def run_occlude_return(rec, symmetry, args, target_cfg):
+    """Occlusion with re-detection: cover the target during the run, uncover it, finish.
+
+    At --occlusion-after the plate goes over the target, --occlude-for seconds later it is
+    removed. The controller ends a run when the track is lost (ibvs_node, by design: a later
+    detection may be another object), so after the plate is gone the runner waits until
+    perception has the target again (detect_on_loss re-detects it) and calls start once more,
+    like an operator would. Measured: time from covering to the controller's stop, drift of the
+    camera while covered, time from uncovering to valid features, and the usual final errors.
+    A track that never breaks (the mask moved onto the plate) shows as lost_after_s empty.
+    """
+    rec.spin_for(0.3)
+    rec.err, rec.err_fresh, rec.status = None, False, ''
+    rec.rows, rec.t0, rec.converged, rec.detections = [], time.monotonic(), False, 0
+    rec.err_time = rec.t0
+    sim0 = rec.sim_now
+    rec.call('start')
+    t_cover = args.occlusion_after
+    t_uncover = t_cover + args.occlude_for
+    cover = uncover = None
+    lost_t = redetect_t = restart_t = conv_time = conv_sim = None
+    outcome, restarts = 'timeout', 0
+    waiting, lost_since = False, 0.0  # controller ended the run for a lost target
+    while time.monotonic() - rec.t0 < args.timeout + t_uncover:
+        rclpy.spin_once(rec, timeout_sec=0.02)
+        now = time.monotonic()
+        elapsed = now - rec.t0
+        if cover is None and elapsed >= t_cover:
+            cover = threading.Thread(target=spawn_occluder, args=(target_cfg, args.occlusion),
+                                     daemon=True)
+            cover.start()
+        if cover is not None and not waiting and 'lost' in rec.status:
+            lost_t = elapsed if lost_t is None else lost_t
+            waiting, lost_since = True, now
+        if uncover is None and elapsed >= t_uncover:
+            def lift():
+                cover.join()  # the plate must exist before it can be removed
+                remove_occluder()
+            uncover = threading.Thread(target=lift, daemon=True)
+            uncover.start()
+            uncovered_at = now
+        if rec.converged and not waiting and elapsed > t_uncover:
+            start = restart_t if restart_t is not None else 0.0
+            conv_time, outcome = max(0.0, elapsed - start - rec.hold_time), 'converged'
+            conv_sim = None  # two servoing phases; the wall time after the restart counts
+            break
+        if waiting:
+            # Restart once perception has a target again, found after the plate was lifted and
+            # after this loss (seen 18.12.: a track on the plate itself broke when the plate
+            # went, and the box was re-detected 2 s later), at most MAX_RESTARTS times
+            f = rec.feat
+            fresh_after = max(uncovered_at, lost_since) if uncover is not None else None
+            if (fresh_after is not None and restarts < MAX_RESTARTS and f is not None
+                    and f.valid and rec.feat_time > fresh_after + 0.5):
+                if redetect_t is None:
+                    redetect_t = elapsed - (uncovered_at - rec.t0)
+                rec.status, rec.converged = '', False
+                rec.call('start')
+                restarts += 1
+                restart_t, rec.err_time, waiting = elapsed, now, False
+            continue
+        # Controller halted for another reason: before the cover, or after a restart. 3 s
+        # instead of run_one's 2 s: 'stale' turns into 'lost' after the controller's 2 s
+        if elapsed > 2.0 and now - rec.err_time > 3.0 and (
+                restart_t is not None or elapsed < t_cover):
+            outcome = stop_reason_label(rec.status)
+            break
+    else:
+        if waiting:
+            outcome = 'not re-detected'
+    rec.spin_for(0.5)
+    g_final = rec.gt
+    rec.call('stop')
+    if uncover is not None:
+        uncover.join()
+    elif cover is not None:
+        cover.join()
+        remove_occluder()
+    rows, rec.rows = rec.rows, None
+    result = final_result(rec, rows, g_final, conv_time, conv_sim, outcome, sim0, symmetry, args)
+    covered = [r for r in rows if t_cover <= r[0] <= t_uncover and not math.isnan(r[27])]
+    drift = (float(np.linalg.norm(np.array(covered[-1][27:30]) - np.array(covered[0][27:30])))
+             if len(covered) >= 2 else math.nan)
+    result.update(occlude_for=args.occlude_for, restarts=restarts,
+                  lost_after_s=round(lost_t - t_cover, 2) if lost_t is not None else '',
+                  drift_after_loss_m=round(drift, 5),
+                  redetect_time_s=round(redetect_t, 2) if redetect_t is not None else '')
     return result, rows
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--targets', nargs='+', default=list(TARGETS), choices=list(ALL_TARGETS))
-    ap.add_argument('--scene', choices=['lab', 'extended'], default='lab',
-                    help='extended: add the extra objects (water bottle, metal can) at runtime')
+    ap.add_argument('--scene', choices=['lab', 'extended', 'clutter'], default='lab',
+                    help='extended: add the extra objects (water bottle, metal can) at runtime; '
+                         'clutter: add Gazebo Fuel distractors around the lab targets '
+                         '(vs_evaluation.clutter, not part of the graded evaluation)')
+    ap.add_argument('--clutter-hammer', action='store_true',
+                    help='--scene clutter: also place the hammer (negative-prompt counter test)')
     ap.add_argument('--starts', nargs='+', type=int, default=list(range(1, 9)))
     ap.add_argument('--timeout', type=float, default=60.0, help='seconds per run')
     ap.add_argument('--pos-tol', type=float, default=0.005, help='success tolerance [m]')
@@ -591,7 +714,18 @@ def main():
                     help='spawn the occluder this many seconds into each run instead of before it '
                          '(tests the tracker, not the detection under occlusion)')
     ap.add_argument('--occlusion', type=float, default=0.0,
-                    help='fraction of the target footprint covered by a plate (nominal, 0-1)')
+                    help='fraction of the target footprint covered by a plate (nominal, 0-1; '
+                         '1 = the whole target with a margin)')
+    ap.add_argument('--redetect-gate', type=float,
+                    help='perception redetect_gate_px: after a lost track accept only boxes '
+                         'within this many px of where it was lost (0 = off)')
+    ap.add_argument('--area-step', type=float,
+                    help='perception sam2_max_area_step: track lost when the mask area jumps by '
+                         'more than this factor between frames (0 = off)')
+    ap.add_argument('--occlude-for', type=float,
+                    help='with --occlusion-after: remove the plate after this many seconds, then '
+                         'restart servoing once perception has re-detected the target '
+                         '(occlusion + re-detection test)')
     ap.add_argument('--light', type=float, default=1.0, help='intensity factor for both lights')
     ap.add_argument('--detector-period', type=float, help='seconds between FM calls')
     ap.add_argument('--detector-delay', type=float,
@@ -613,6 +747,10 @@ def main():
     ap.add_argument('--resume', help='output folder of an interrupted run: append, skip done runs')
     ap.add_argument('--out', default='/root/vs_data/eval')
     args = ap.parse_args()
+    if args.occlude_for and (args.occlusion_after is None or args.occlusion <= 0
+                             or args.lose_target_after is not None):
+        ap.error('--occlude-for needs --occlusion and --occlusion-after, '
+                 'and not --lose-target-after')
     if args.scene == 'lab' and set(args.targets) - set(TARGETS):
         ap.error(f'{sorted(set(args.targets) - set(TARGETS))} need --scene extended')
 
@@ -657,6 +795,15 @@ def main():
             ext_gt.mute_lab()  # go_to's set_target re-activates the lab node for lab targets
             return result
         mover.go_to = go_to_muted
+    if args.scene == 'clutter':
+        clutter.remove_all(gz_service)  # left over from an interrupted block
+        print('spawning the clutter scene (Fuel download on the first start) ...', flush=True)
+        clutter.spawn_all(gz_service, with_hammer=args.clutter_hammer)
+        # Gazebo loads meshes and textures after the create call returns and the simulation
+        # stands still meanwhile: the first move right after the spawn found no /joint_states
+        # for 5 s, a fixed 5 s wait no /clock (18.12.)
+        waited = rec.wait_sim_running(timeout=180.0)
+        print(f'clutter scene loaded, simulation running again after {waited:.0f} s', flush=True)
     rec.hold_time = rec.ibvs_param('converged_hold_time', 1.0)
 
     def configure_perception(prompt=None):
@@ -667,6 +814,10 @@ def main():
             rec.set_param('detector_period', args.detector_period)
         if args.detector_delay is not None:
             rec.set_param('detector_delay', args.detector_delay)
+        if args.redetect_gate is not None:
+            rec.set_param('redetect_gate_px', args.redetect_gate)
+        if args.area_step is not None:
+            rec.set_param('sam2_max_area_step', args.area_step)
 
     configure_perception()
     if args.feature_timeout is not None:
@@ -695,6 +846,9 @@ def main():
              'detector_period': params['detector_period'],
              'detector_delay': params['detector_delay'],
              'occlusion': args.occlusion, 'occlusion_after': args.occlusion_after,
+             'occlude_for': args.occlude_for or '',
+             'redetect_gate': args.redetect_gate if args.redetect_gate is not None else '',
+             'area_step': args.area_step if args.area_step is not None else '',
              'light': args.light}
 
     try:
@@ -789,7 +943,8 @@ def main():
                                    if level == 'trap' else 'detected, track did not hold')
                         rows = []
                     else:
-                        result, rows = run_one(rec, symmetry, args, target_cfg)
+                        runner = run_occlude_return if args.occlude_for else run_one
+                        result, rows = runner(rec, symmetry, args, target_cfg)
                         row.update(result)
                         if level == 'trap':
                             # Something was detected for an object that does not exist, and the
@@ -807,7 +962,11 @@ def main():
                     print(f'{tag} S{start}: {row.get("outcome")} success={row["success"]} '
                           f'pos={row.get("final_pos_err_m", "")} '
                           f'rot={row.get("final_rot_err_deg", "")} t={row.get("conv_time_s", "")} '
-                          f'stop={row.get("lost_stop_time_s", "")}', flush=True)
+                          f'stop={row.get("lost_stop_time_s", "")}'
+                          + (f' lost_after={row.get("lost_after_s", "")} '
+                             f'redetect={row.get("redetect_time_s", "")} '
+                             f'drift={row.get("drift_after_loss_m", "")}'
+                             if args.occlude_for else ''), flush=True)
                 restore(args)
     finally:
         rec.call('stop')
@@ -815,6 +974,8 @@ def main():
         if extended:
             extra_objects.remove_all(gz_service)
             ext_gt.stop()
+        if args.scene == 'clutter':
+            clutter.remove_all(gz_service)
         for name, value in before.items():
             rec.set_param(name, value, node='ibvs')
     print(f'results in {out}', flush=True)
