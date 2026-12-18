@@ -23,7 +23,7 @@ import numpy as np
 from std_msgs.msg import Bool, Float64MultiArray, String
 from vs_interfaces.msg import ObjectFeatures
 
-from vs_perception import features
+from vs_perception import features, redetect
 from vs_perception.detectors import DETECTORS
 from vs_perception.image_utils import from_rgb, to_rgb
 from vs_perception.refiners import REFINERS
@@ -45,6 +45,14 @@ class PerceptionNode(Node):
             'image_topic': '/camera/image_raw', 'max_missed_detections': 3,
             'frame_buffer_size': 150, 'publish_debug_image': True,
             'detect_on_loss': False,
+            # tracker:=sam2 only: refresh its memory with the tracked mask instead of its box
+            'sam2_refresh_with_mask': False,
+            # tracker:=sam2 only: track lost when the mask area jumps by more than this factor
+            # between two frames (a plate over the target took the mask over); 0 = off
+            'sam2_max_area_step': 0.0,
+            # After a lost track, accept only detections within this many px of where it was
+            # lost, for redetect_gate_s seconds (redetect.py); 0 = off, any box counts
+            'redetect_gate_px': 0.0, 'redetect_gate_s': 30.0,
             # Colour of the target mask in the debug image while IBVS servos: red above this
             # feature error norm, yellow below, green once the controller reports convergence
             'servo_near_error': 0.1,
@@ -74,6 +82,8 @@ class PerceptionNode(Node):
         self.device = resolve_device(p['device']) # auto detect device
         self.max_rate = p['max_rate']
         self.last_processed = 0.0
+        self.gate_px, self.gate_s = p['redetect_gate_px'], p['redetect_gate_s']
+        self.lost_box, self.lost_at = None, 0.0  # last box of a lost track (re-detection gate)
 
         self.get_logger().info(f'loading detector "{p["detector"]}" on {self.device} ...')
         t0 = time.monotonic()
@@ -88,7 +98,10 @@ class PerceptionNode(Node):
         self.reload_verifier = threading.Event()
         self.verifier = self.create_verifier()
         self.tracker_name = p['tracker']
-        self.tracker = TRACKERS.create(self.tracker_name, device=self.device)
+        self.tracker_args = {'device': self.device,
+                             'refresh_with_mask': p['sam2_refresh_with_mask'],
+                             'max_area_step': p['sam2_max_area_step']}
+        self.tracker = TRACKERS.create(self.tracker_name, **self.tracker_args)
         self.tracker.load()
         self.tracking = not isinstance(self.tracker, NoTracker)
         self.get_logger().info(f'models ready after {time.monotonic() - t0:.1f} s')
@@ -197,6 +210,7 @@ class PerceptionNode(Node):
                 # view (the evaluation sets it after every move, so no track carries over)
                 self.prompt = c.value
                 self.track_box = None
+                self.lost_box = None  # a new search, not a re-detection
                 self.seed_pending = False
                 self.get_logger().info(f'prompt "{self.prompt}", new detection')
             elif c.name == 'detector_period':
@@ -205,6 +219,14 @@ class PerceptionNode(Node):
                 self.delay = c.value
             elif c.name == 'max_rate':
                 self.max_rate = c.value
+            elif c.name == 'redetect_gate_px':
+                self.gate_px = c.value
+            elif c.name == 'redetect_gate_s':
+                self.gate_s = c.value
+            elif c.name == 'sam2_max_area_step' and hasattr(self, 'tracker'):
+                # Every detection starts a new tracker with these arguments
+                self.tracker_args['max_area_step'] = c.value
+                self.tracker.max_area_step = c.value
             elif c.name == 'verifier' and hasattr(self, 'reload_verifier'):
                 self.verifier_name = c.value
                 self.reload_verifier.set()
@@ -277,6 +299,16 @@ class PerceptionNode(Node):
             if self.delay > 0:
                 time.sleep(self.delay)
             latency = time.monotonic() - t0
+            lost_box, lost_at = self.lost_box, self.lost_at
+            if lost_box is not None and dets:
+                kept = redetect.gate(dets, lost_box, self.gate_px, time.monotonic() - lost_at,
+                                     self.gate_s)
+                if len(kept) < len(dets):
+                    self.get_logger().info(
+                        f're-detection gate: {len(dets) - len(kept)} of {len(dets)} boxes farther '
+                        f'than {self.gate_px:.0f} px from where the track was lost',
+                        throttle_duration_sec=2.0)
+                dets = kept
             best = max(dets, key=lambda d: d.score) if dets else None
             self.publish_trace(img, prompt, dets, best, latency, n_raw, error)
             replay = self.replay_tracker(seq, best.box) if best else None
@@ -343,7 +375,7 @@ class PerceptionNode(Node):
     def replay_tracker(self, det_seq, box):
         """Fresh tracker started on the detection frame and run up to the newest frame.
         Returns (tracker, box or None if lost, seq of the last frame it saw)."""
-        tracker = TRACKERS.create(self.tracker_name, device=self.device)
+        tracker = TRACKERS.create(self.tracker_name, **self.tracker_args)
         buffered = self.buffered_since(det_seq)
         if not buffered or buffered[0][0] != det_seq:
             # Detection frame already dropped from the buffer: accept the small error
@@ -381,6 +413,9 @@ class PerceptionNode(Node):
             self.score = best.score
             self.det_stamp = stamp
             self.det_mask = best.mask
+            # lost_box is not cleared on a re-detection: a track that breaks again inside the
+            # replay leaves no new anchor, and a cleared gate let a box 170 px away through
+            # (18.12., green cup). It moves with every later loss and ends with the prompt.
             self.tracker, self.track_box, self.track_seq = replay
             fresh = True
         return fresh, arrived
@@ -403,9 +438,11 @@ class PerceptionNode(Node):
         if self.track_box is not None and tracking and self.track_seq < self.seq:
             pending = self.buffered_since(self.track_seq + 1)
             for seq, _, frame in (pending[-1:] if self.tracker.slow else pending):
+                before = self.track_box
                 self.track_box = self.tracker.update(frame)
                 self.track_seq = seq
                 if self.track_box is None:
+                    self.lost_box, self.lost_at = before, time.monotonic()
                     break
 
         out = ObjectFeatures(header=msg.header, prompt=self.prompt,

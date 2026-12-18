@@ -63,3 +63,12 @@ def test_sam2_tracker_construct_does_not_touch_gpu_and_update_before_init_is_non
     assert isinstance(t, Sam2Tracker)
     assert t.slow and t.mask is None
     assert t.update(np.zeros((48, 64, 3), np.uint8)) is None
+
+
+def test_area_jump_catches_a_mask_that_moved_onto_the_plate():
+    assert su.area_jumped(34538, 12535, 2.0)      # 18.12.: plate over the blue box
+    assert su.area_jumped(4000, 10000, 2.0)
+    assert not su.area_jumped(6000, 10000, 2.0)   # 40 % partial occlusion keeps the track
+    assert not su.area_jumped(10500, 10000, 2.0)  # approach
+    assert not su.area_jumped(34538, 12535, 0.0)  # off
+    assert not su.area_jumped(100, 0.0, 2.0)

@@ -27,6 +27,19 @@ def mask_is_valid(mask, score, ref_area, min_score=0.05, min_area_ratio=0.2,
     return min_area_ratio <= area / ref_area <= max_area_ratio
 
 
+def area_jumped(area, prev_area, max_step):
+    """True when the mask area changed by more than the factor max_step since the last frame.
+
+    An approach changes the area by a few percent per frame and a partial occlusion of up to
+    40 % shrinks it to 0.6; a plate over the whole target made SAM 2 move the mask onto the plate
+    (area x2.75 in one frame, 18.12.), which the init-relative check of mask_is_valid let pass.
+    max_step <= 0 switches the check off."""
+    if max_step <= 0 or prev_area <= 0 or area <= 0:
+        return False
+    ratio = area / prev_area
+    return ratio > max_step or ratio < 1.0 / max_step
+
+
 def refresh_due(updates_since_refresh, interval, score, min_score):
     """Memory refresh from a predicted mask: periodic, and only while SAM 2 is confident."""
     return interval > 0 and updates_since_refresh >= interval and score >= min_score

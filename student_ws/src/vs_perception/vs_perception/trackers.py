@@ -77,6 +77,26 @@ class NoTracker(Tracker):
         return None
 
 
+def _mask_prompt_fixed_predictor():
+    """SAM2DynamicInteractivePredictor with working mask prompts.
+
+    Ultralytics (seen in 8.4.203 and 8.4.210) prepares mask prompts as (N, 1, H, W) and then
+    indexes them in update_memory as `masks[[i]][None]`, a 5-D tensor: track_step fails with
+    "Input and output must have the same number of spatial dimensions". Dropping the channel
+    axis first gives the (1, 1, H, W) prompt it expects. Reproduced and checked by
+    scripts/repro_sam2_mask_prompt.py; box prompts are unaffected.
+    """
+    from ultralytics.models.sam.predict import SAM2DynamicInteractivePredictor
+
+    class Predictor(SAM2DynamicInteractivePredictor):
+        def update_memory(self, obj_ids=None, points=None, labels=None, masks=None):
+            if masks is not None and masks.ndim == 4:
+                masks = masks[:, 0]
+            return super().update_memory(obj_ids, points, labels, masks)
+
+    return Predictor
+
+
 @TRACKERS.register('sam2')
 class Sam2Tracker(Tracker):
     """SAM 2.1 tiny with a memory bank (Ultralytics, Apache 2.0 weights).
@@ -91,7 +111,8 @@ class Sam2Tracker(Tracker):
     _predictor = None
 
     def __init__(self, device='auto', weights='sam2.1_t.pt', min_score=0.05,
-                 refresh_interval=15, max_memory=4, imgsz=640, half=True, **_):
+                 refresh_interval=15, max_memory=4, imgsz=640, half=True,
+                 refresh_with_mask=False, max_area_step=0.0, **_):
         self.device = resolve_device(device)
         self.weights = weights
         # 640 px + FP16 instead of 1024 px FP32: 83 instead of 693 ms per frame on the laptop
@@ -100,8 +121,15 @@ class Sam2Tracker(Tracker):
         self.min_score = min_score
         self.refresh_interval = refresh_interval
         self.max_memory = max_memory
+        # Memory refresh prompt: the box of the tracked mask (default, used in all campaigns) or
+        # the mask itself (needs the update_memory fix below; same IoU on scripts/
+        # repro_sam2_mask_prompt.py)
+        self.refresh_with_mask = refresh_with_mask
+        # Lost when the mask area changes by more than this factor from one frame to the next
+        # (sam2_utils.area_jumped); 0 = off, as in all campaigns
+        self.max_area_step = max_area_step
         self._bank = []
-        self._ref_area = 0.0
+        self._ref_area = self._prev_area = 0.0
         self._since_refresh = 0
         self.score = 0.0
 
@@ -116,8 +144,7 @@ class Sam2Tracker(Tracker):
     def _get_predictor(self):
         cls = Sam2Tracker
         if cls._predictor is None:
-            from ultralytics.models.sam.predict import SAM2DynamicInteractivePredictor
-            cls._predictor = SAM2DynamicInteractivePredictor(
+            cls._predictor = _mask_prompt_fixed_predictor()(
                 overrides=dict(task='segment', mode='predict', imgsz=self.imgsz,
                                half=self.half and self.device.startswith('cuda'), save=False,
                                verbose=False, conf=0.0, device=self.device,
@@ -146,6 +173,7 @@ class Sam2Tracker(Tracker):
                                          obj_ids=[0], update_memory=True)
         self.mask = mask
         self._ref_area = float(np.count_nonzero(mask)) if mask is not None else 0.0
+        self._prev_area = self._ref_area
         self._since_refresh = 0
 
     def update(self, image_rgb):
@@ -157,12 +185,20 @@ class Sam2Tracker(Tracker):
             if not sam2_utils.mask_is_valid(mask, self.score, self._ref_area, self.min_score):
                 self.mask = None
                 return None
+            area = float(np.count_nonzero(mask))
+            if sam2_utils.area_jumped(area, self._prev_area, self.max_area_step):
+                self.mask = None
+                return None
+            self._prev_area = area
             self._since_refresh += 1
             if sam2_utils.refresh_due(self._since_refresh, self.refresh_interval, self.score,
                                       3 * self.min_score):
-                # Mask prompts break inside Ultralytics' update_memory, so prompt with the box
-                box = sam2_utils.mask_to_box(mask)
-                self._run(image_rgb, bboxes=[list(box)], obj_ids=[0], update_memory=True)
+                if self.refresh_with_mask:
+                    self._run(image_rgb, masks=[mask.astype(np.float32)], obj_ids=[0],
+                              update_memory=True)
+                else:
+                    box = sam2_utils.mask_to_box(mask)
+                    self._run(image_rgb, bboxes=[list(box)], obj_ids=[0], update_memory=True)
                 sam2_utils.prune_memory(self._bank, self.max_memory)
                 self._since_refresh = 0
         self.mask = mask
