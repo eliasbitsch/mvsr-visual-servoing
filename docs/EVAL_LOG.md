@@ -453,3 +453,101 @@ reference are invalid and not counted.)
   A model result, not a pipeline fault.
 - **Yellow ball** converged at 5.9 mm, just outside the success threshold; blue box 3.4 mm.
 - **Hard prompts:** 4 of 7 valid runs, the best local result next to Opus (5 / 8).
+
+## 12. Full occlusion and re-detection, spawner timeouts, SAM 2 mask prompts (18.12.)
+
+Three open points from November, each with its own script (README section 5). Branch
+`feature/robustness-redetect`; nothing here changes the defaults the campaigns ran with.
+
+### Full occlusion with re-detection
+
+Entry 2 covered 20 % / 40 % of the object; the tracker never lost it. New:
+`scripts/test_occlusion_redetect.sh` covers the whole object (`run_eval --occlusion 1
+--occlusion-after 3 --occlude-for 5`): 3 s into the run a plate goes over the target, 5 s later
+it is removed. The controller ends a run when the track is lost (by design, see `ibvs_node`);
+the runner then waits until perception has the target again (`detect_on_loss` re-detects) and
+calls `start` again, like an operator, at most 3 times. Grounding DINO tiny + SAM 2, start S1.
+
+| target | defaults (guards off) | guards on (`redetect_gate_px` 80, `sam2_max_area_step` 2) |
+|---|---|---|
+| red can | wrong object, 122 mm | converged, 4.3 mm |
+| blue box | converged, 2.7 mm, but drifted 49 mm while covered | converged, 2.9 mm (2 restarts) |
+| green cup | wrong object, 145 mm | converged, 4.6 mm |
+| yellow ball | wrong object, 148 mm | converged, 6.1 mm |
+
+With the guards: lost 0.9-1.2 s after the plate came, camera drift while covered 9-10 mm,
+target back 0.6-4.8 s after the plate went, converged 2.3-4.6 s after the restart. The defaults
+row is the same in two runs (22:18 and 23:17).
+
+**Why the defaults fail.** (1) *Re-detection while still covered.* As soon as the track is lost,
+`detect_on_loss` runs DINO again, the object is under the plate, and the best box for "red can"
+is a neighbour 165 px away. SAM 2 tracks it, and after the restart IBVS servos onto it. (2) *Mask
+on the plate.* For the blue box the track did not break at all: SAM 2 moved the mask onto the grey
+plate (area 12 500 -> 34 500 px in one frame), which the init-relative check (0.2x-4x) let pass,
+and the arm followed the plate for 5 s.
+
+**Two guards, both parameters of `perception_node`, off by default:**
+- `redetect_gate_px` (`vs_perception/redetect.py`): after a lost track only boxes whose centre is
+  within this distance of where the track was lost count, for `redetect_gate_s` (30 s). The
+  camera stands still after the loss, so the object reappears where it vanished. A first version
+  cleared the anchor on every re-detection; a re-detection on the plate followed by a loss inside
+  the tracker replay then left the gate open, and the cup run went wrong again. The anchor now
+  only moves with a later loss and ends with the prompt.
+- `sam2_max_area_step` (`sam2_utils.area_jumped`): the track counts as lost when the mask area
+  changes by more than this factor from one frame to the next. An approach changes it by a few
+  percent, 40 % partial occlusion to 0.6, so 2 leaves entry 2's cases as they were.
+
+**Left open.** The ball ended at 6.1 mm, the can at 5.5 mm in one of three guarded runs: after
+the restart the mask comes from a fresh DINO box, not from the reference mask (same mechanism as
+entry 9). Whether to switch the guards on by default is a team decision; the campaigns ran
+without them.
+
+### Controller spawner timeout after a cold start
+
+On a slow first start the lab's three spawners time out (10 s per service call, 3 attempts,
+20 s file lock) and leave a controller unloaded or unconfigured. `run_campaign.py` restarted the
+whole simulation, `demo.sh` waited forever. `scripts/test_spawner_recovery.sh 0.1` reproduces it
+by limiting the sim container to 0.1 CPU while it starts: 2 of 3 and in a second run 1 of 3
+spawners died ("Could not successfully call service /controller_manager/load_controller after 3
+attempts"). `vs_bringup/scripts/ensure_controllers.py` runs inside the sim container, waits until
+no spawner process is left, then loads, configures and activates what is missing through the
+controller manager services; afterwards the arm followed `go_to_start`. Both runs: PASS.
+`test_spawner_recovery.sh none` checks a normal start with the script running next to the
+spawners: none died, nothing to repair. A first version acted after a fixed 20 s and itself made
+a spawner fail on a normal start ("Failed loading controller"), hence the wait for the spawner
+processes. `demo.sh`, `eval_until_done.sh` and `run_campaign.py` use it now.
+
+### Ultralytics SAM 2 mask prompt
+
+`scripts/repro_sam2_mask_prompt.py` (fm container, no simulation): Ultralytics 8.4.210 still
+crashes on a mask prompt in `SAM2DynamicInteractivePredictor.update_memory` ("Input and output
+must have the same number of spatial dimensions ... [1, 640, 640]"). Cause: `_prepare_prompts`
+returns the masks as (N, 1, H, W), `update_memory` adds another axis with `masks[[i]][None]`.
+`trackers.py` now uses a subclass that drops the channel axis first. On a synthetic sequence
+(red disc moving over a textured floor, 30 frames, refresh every 5) box and mask refresh track
+equally well (IoU 0.990 vs 0.986); our tracker with the parameter `sam2_refresh_with_mask` set reaches 0.986.
+The default stays the box refresh the campaigns used.
+
+### Clutter scene with Gazebo Fuel objects (optional extra)
+
+`vs_evaluation/clutter.py`, `run_eval --scene clutter`, `scripts/test_clutter_scene.sh`: six
+static Fuel objects between the lab targets, spawned at runtime (the lab world file stays as
+given): three mugs (Google Scanned Objects), the OpenRobotics cordless drill (red), a red ceramic
+pot and a screwdriver. The planned Black and Decker drill was dropped: it includes a part from the
+retired fuel.ignitionrobotics.org and its spawn hung for 120 s. Static, because six dynamic mesh
+bodies brought the real-time factor to 0.39. Gazebo stands still for about 20 s while it loads the
+meshes; the runner waits until /clock runs again (a fixed 5 s wait failed twice).
+
+First result, Grounding DINO tiny + SAM 2, start S1, two runs (23:33, 23:39), identical:
+
+| target | outcome |
+|---|---|
+| red can | wrong object at the reference: DINO's box 262 px from the image centre, another object |
+| blue box | converged, 2.4 / 2.6 mm |
+| green cup | wrong object at the reference: 250 px off centre (by the distance most likely the teal mug, not checked) |
+| yellow ball | converged, 6.4 / 5.1 mm |
+
+The lab world alone gives 4 / 4 with this pipeline (entry 2, baseline). So two realistic cups and
+a red tool are enough to make DINO tiny name the wrong instance for "green cup" and "red can":
+the case the hard prompts only approximated. Not yet done: the other models, more start poses,
+whether the mugs' orientation (one lies on its side) is how the scans are meant to stand.

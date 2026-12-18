@@ -185,9 +185,11 @@ took 0.9-1.4 s per call instead of the 0.31 s of an idle GPU; camera 4-7 Hz wall
 so both columns are limited by the camera in wall-clock terms. SAM 2 does not raise the feature
 rate over CSRT: it is launch-bound (about 150 ms per frame at 512 as well as 1024 px, bf16 does
 not help), so the node feeds it only the newest frame. Its gain is robustness (detector runs
-twice instead of 24 times) and the mask (centroid, area, angle). Not tested yet: occlusion and
-the clutter world. The mask prompt path of Ultralytics 8.4.203 `update_memory` is broken, so
-the memory refresh prompts with the mask's box.
+twice instead of 24 times) and the mask (centroid, area, angle). The memory refresh prompts with
+the mask's box: the mask prompt path of Ultralytics `update_memory` is broken (8.4.203 and
+8.4.210, one superfluous axis); since 18.12. `trackers.py` carries the fix and
+the parameter `sam2_refresh_with_mask` uses it (`scripts/repro_sam2_mask_prompt.py`). Full occlusion with
+re-detection and the clutter scene: docs/EVAL_LOG.md entry 12.
 
 ## Work split beyond the FMs
 

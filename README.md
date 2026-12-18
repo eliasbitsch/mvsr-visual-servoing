@@ -228,6 +228,20 @@ models use the Claude Code CLI, `gpt-*` models the Codex CLI at medium reasoning
 `run_campaign.py` starts it on demand. Each call takes 7-10 s and counts against the
 subscription (Opus: about 2.7 ct per call as API equivalent), so they are a comparison only.
 
+### Robustness tests with their own scripts (WSL/Linux, start and stop the containers)
+
+| Script | What it shows |
+|---|---|
+| `scripts/test_occlusion_redetect.sh [targets] [starts] [s] [gate_px] [area_step]` | a plate covers the whole target during servoing (`run_eval --occlusion 1 --occlusion-after 3 --occlude-for 5`), is removed again; the runner restarts servoing once perception has the target back. Columns `lost_after_s`, `drift_after_loss_m`, `redetect_time_s`. `gate_px` / `area_step` switch on the two guards of the perception node (`redetect_gate_px`, `sam2_max_area_step`, both off by default) |
+| `scripts/test_spawner_recovery.sh [cpus\|none]` | CPU-limits the sim at start until the lab's controller spawners give up, then `ensure_controllers.py` repairs the controllers in place and the arm must move; `none` = normal start, no spawner may die |
+| `scripts/test_clutter_scene.sh [targets] [starts] [detector]` | `run_eval --scene clutter`: six static Gazebo Fuel objects (three mugs, a drill, a red pot, a screwdriver) between the lab targets, spawned at runtime (`vs_evaluation/clutter.py`); optional extra, the graded evaluation stays in the lab world |
+| `docker compose run --rm --no-deps -v "$PWD/scripts:/ws/scripts:ro" fm bash -lc '$VS_PYTHON /ws/scripts/repro_sam2_mask_prompt.py'` | Ultralytics SAM 2 mask-prompt bug (`update_memory`) and our fix in `trackers.py`, without the simulation |
+
+`student_ws/src/vs_bringup/scripts/ensure_controllers.py` runs inside the sim container (no build
+needed) and is what `demo.sh`, `eval_until_done.sh` and `run_campaign.py` now wait on instead of
+grepping the launch log: it waits for the lab's spawners and repairs a controller one of them left
+unloaded, unconfigured or inactive.
+
 **Detector weights variant**: `detector_model:=IDEA-Research/grounding-dino-base` (launch argument
 and runtime parameter); the perception node can also swap detectors at runtime by setting
 `detector` / `detector_model`, which the demo's model dropdown uses.
@@ -255,5 +269,10 @@ and runtime parameter); the perception node can also swap detectors at runtime b
 - GPT-6-Astra (OpenAI) through the Codex CLI, as a comparison only.
 - Opus 5.5 (Anthropic) through the agent CLI, as a comparison only.
 - Lichtblick (web GUI, MPL-2.0), foxglove_bridge (MIT).
+- Clutter scene (optional, `vs_evaluation/clutter.py`), from Gazebo Fuel: OpenRobotics
+  "Cordless Drill" (CC0); Google Scanned Objects by Google Research (CC BY 4.0):
+  Cole_Hardware_Mug_Classic_Blue, Room_Essentials_Mug_White_Yellow,
+  ACE_Coffee_Mug_Kristen_16_oz_cup, Down_To_Earth_Orchid_Pot_Ceramic_Red,
+  Craftsman_Grip_Screwdriver_Phillips_Cushion, Cole_Hardware_Hammer_Black.
 - IBVS features: O. Tahri, F. Chaumette, "Point-based and region-based image moments for visual
   servoing of planar objects", IEEE T-RO 2005.
