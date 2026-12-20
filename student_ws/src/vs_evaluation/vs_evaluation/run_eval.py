@@ -299,6 +299,7 @@ class Recorder(Node):
         # raw answer, to show what a model saw when it chose the wrong object
         self.calls_dir = None
         self.call_images = {}  # trace id -> jpeg of the model input, until its trace arrives
+        self.call_stems = {}  # trace id -> file stem of a saved trace, until its image arrives
         self.create_subscription(ObjectFeatures, '/vs/features', self.on_feat, 10)
         self.create_subscription(String, '/vs/detector_trace', self.on_trace, 20)
         latched = QoSProfile(depth=20, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -346,15 +347,20 @@ class Recorder(Node):
             stem = os.path.join(self.calls_dir, f"{t.get('time', 0):.3f}_{t.get('id', 0)}")
             with open(stem + '.json', 'w') as fh:
                 json.dump(t, fh, indent=1)
-            jpg = self.call_images.pop(t.get('id'), None)
-            if jpg is not None:
-                with open(stem + '.jpg', 'wb') as fh:
-                    fh.write(jpg)
+            self.call_stems[t.get('id')] = stem
+            self.save_call_image(t.get('id'))
 
     def on_trace_image(self, m):
+        # Image and trace come on two topics, in either order: whichever is second saves
         trace_id = m.header.frame_id.removeprefix('trace:')
         if trace_id.isdigit():
             self.call_images[int(trace_id)] = bytes(m.data)
+            self.save_call_image(int(trace_id))
+
+    def save_call_image(self, trace_id):
+        if trace_id in self.call_images and trace_id in self.call_stems:
+            with open(self.call_stems.pop(trace_id) + '.jpg', 'wb') as fh:
+                fh.write(self.call_images.pop(trace_id))
 
     def on_clock(self, m):
         self.clock_seen = time.monotonic()
