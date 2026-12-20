@@ -20,9 +20,9 @@ from std_msgs.msg import String
 from vs_sim.motion import RobotMover
 
 from vs_evaluation.error_metrics import REDUCTION, series_success
-from vs_evaluation.run_eval import (SERIES_FIELDS, TARGETS, Recorder, move_model,
+from vs_evaluation.run_eval import (ALL_TARGETS, SERIES_FIELDS, Recorder, move_model,
                                     remove_occluder, set_light, spawn_occluder, stop_metrics,
-                                    symmetric_rot_err)
+                                    symmetric_rot_err, vanish_time)
 
 # Perception frames per second (SAM 2 only as often as needed): the controller runs at 30 Hz on
 # the newest features, 5 Hz were enough to converge; standing still needs even less
@@ -364,7 +364,7 @@ class Demo(Recorder):
         g = self.gt
         if not g or self.target is None:
             return None
-        rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], TARGETS[self.target][1]))
+        rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], ALL_TARGETS[self.target][1]))
         print(f'pose error: position {g[6] * 1000:.1f} mm, rotation {rot:.2f} deg '
               f'(symmetry-aware), raw {math.degrees(g[7]):.1f} deg')
         return g[6], rot
@@ -426,7 +426,7 @@ class Demo(Recorder):
         prompt: own formulation instead of the default one (e.g. "red soda tin").
         """
         self.target = target
-        prompt = self.text = prompt or TARGETS[target][0]
+        prompt = self.text = prompt or ALL_TARGETS[target][0]
         self.call('stop')
         self.mover.go_to(target, start=None)
         t0 = time.monotonic()
@@ -511,7 +511,8 @@ class Demo(Recorder):
             mover.join()
             x, y, z, yaw = pose
             move_model(self.mover.cfg['targets'][self.target]['model'], x, y, z, yaw)
-            stop_t, drift = stop_metrics(self.last.values.tolist(), lost_t or el)
+            rows = self.last.values.tolist()
+            stop_t, drift = stop_metrics(rows, vanish_time(rows, lose_after))
             print(f'target removed at {lost_t:.1f} s: arm still after {stop_t} s, '
                   f'drift {drift * 1000:.1f} mm (target put back)')
             return
@@ -547,7 +548,7 @@ class Demo(Recorder):
 
     def _summary(self, outcome, conv):
         df, g = self.last, getattr(self, 'gt_final', None) or self.gt or [math.nan] * 8
-        rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], TARGETS[self.target][1]))
+        rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], ALL_TARGETS[self.target][1]))
         last = df.iloc[-1]
         feat_err = math.sqrt(sum(last[c] ** 2 for c in ['e_x', 'e_y', 'e_area', 'e_angle']
                                  if not math.isnan(last[c])))

@@ -77,3 +77,23 @@ def test_symmetry_matches_the_targets():
     run_eval = pytest.importorskip('vs_evaluation.run_eval')  # needs ROS
     for target, (_, symmetry) in run_eval.ALL_TARGETS.items():
         assert em.SYMMETRY.get(target, 'round') == symmetry, target
+
+
+def test_run_tag_matches_run_eval_file_names():
+    assert em.run_tag(pd.Series({'target': 'red_can', 'level': 'attribute'})) == 'red_can'
+    assert em.run_tag(pd.Series({'target': 'red_can'})) == 'red_can'  # older campaigns
+    row = pd.Series({'target': 'red_can', 'level': 'description', 'prompt': 'the soda can'})
+    assert em.run_tag(row) == 'red_can_the-soda-can'
+
+
+def test_safe_stop_is_measured_from_the_first_frame_without_target():
+    run_eval = pytest.importorskip('vs_evaluation.run_eval')  # needs ROS
+    i_valid = run_eval.SERIES_FIELDS.index('feat_valid')
+
+    def row(t, valid):
+        r = [math.nan] * len(run_eval.SERIES_FIELDS)
+        r[0], r[i_valid] = t, valid
+        return r
+    rows = [row(2.9, 1), row(3.0, 1), row(4.1, 1), row(4.2, 0), row(4.3, 0)]
+    assert run_eval.vanish_time(rows, 3.0) == 4.2   # the model moved 1.2 s after the command
+    assert run_eval.vanish_time(rows[:3], 3.0) == 3.0  # never gone: the command time

@@ -122,6 +122,14 @@ def series_metrics(series, converged):
     return out
 
 
+def run_tag(r):
+    """File name stem of a summary row: run_eval tags runs with a harder prompt by it."""
+    level = r.get('level', 'attribute')
+    if level == 'attribute' or not isinstance(level, str):
+        return r['target']
+    return f"{r['target']}_{str(r['prompt']).replace(' ', '-')}"
+
+
 def collect(campaign):
     rows = []
     for block_dir in sorted(p for p in Path(campaign).iterdir() if p.is_dir()):
@@ -131,7 +139,7 @@ def collect(campaign):
         for _, r in pd.read_csv(summary_path).iterrows():
             if r['outcome'] in SKIP_OUTCOMES:
                 continue
-            run_csv = block_dir / 'runs' / f'{r["target"]}_S{r["start"]}.csv'
+            run_csv = block_dir / 'runs' / f'{run_tag(r)}_S{r["start"]}.csv'
             if not run_csv.exists():
                 continue
             series = pd.read_csv(run_csv)

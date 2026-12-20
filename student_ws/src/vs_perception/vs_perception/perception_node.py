@@ -27,7 +27,7 @@ from vs_perception import features, redetect
 from vs_perception.detectors import DETECTORS
 from vs_perception.image_utils import from_rgb, to_rgb
 from vs_perception.refiners import REFINERS
-from vs_perception.trackers import TRACKERS, NoTracker
+from vs_perception.trackers import TRACKERS, NoTracker, warm_up_image
 from vs_perception.verifiers import VERIFIERS
 from vs_perception.device import resolve_device
 
@@ -82,6 +82,9 @@ class PerceptionNode(Node):
             self.declare_parameter(name, default)
         p = {name: self.get_parameter(name).value for name in params}
         self.prompt = p['prompt']
+        # Raised whenever the prompt is set: a detection started before belongs to another view
+        # (same text, earlier start pose) and is dropped, not seeded into the new track
+        self.prompt_gen = 0
         self.period = p['detector_period']
         # Extra latency per FM call for the inference-time study (emulates slower hardware)
         self.delay = p['detector_delay']
@@ -172,6 +175,11 @@ class PerceptionNode(Node):
         det = DETECTORS.create(name, device=self.device, score_threshold=self.score_threshold,
                                **opts)
         det.load()
+        if name != 'vlm':  # local models only: a VLM call would cost a cloud request
+            # Warm-up: the first calls after loading took 11-22 s instead of 0.6 s, long enough
+            # to lose the first target of a block (CUDA kernels, allocator); not on a VLM server
+            for _ in range(3):
+                det.detect(warm_up_image(), self.prompt)
         return det
 
     def create_verifier(self):
@@ -237,6 +245,7 @@ class PerceptionNode(Node):
                 # Also for the same prompt: setting it starts a fresh detection in the current
                 # view (the evaluation sets it after every move, so no track carries over)
                 self.prompt = c.value
+                self.prompt_gen += 1
                 self.track_box = None
                 self.lost_box = None  # a new search, not a re-detection
                 self.seed_pending = False
@@ -314,7 +323,7 @@ class PerceptionNode(Node):
                 continue
             next_run = time.monotonic() + self.period
             seq, stamp, img = frame
-            prompt = self.prompt
+            prompt, gen = self.prompt, self.prompt_gen
             t0 = time.monotonic()
             self.detector.last_trace = None
             n_raw = 0
@@ -352,10 +361,11 @@ class PerceptionNode(Node):
                         throttle_duration_sec=2.0)
                 dets = kept
             best = max(dets, key=lambda d: d.score) if dets else None
-            self.publish_trace(img, prompt, dets, best, latency, n_raw, error)
+            if gen == self.prompt_gen:  # an outdated answer must not count as the new one
+                self.publish_trace(img, prompt, dets, best, latency, n_raw, error)
             replay = self.replay_tracker(seq, best.box) if best else None
             self.seed_pending = best is not None
-            self.results.put((stamp, prompt, best, latency, replay))
+            self.results.put((stamp, prompt, gen, best, latency, replay))
 
     def publish_trace(self, img, prompt, dets, best, latency, n_raw, error=''):
         """One message per model call for the demo's model trace; never breaks detection."""
@@ -440,9 +450,9 @@ class PerceptionNode(Node):
         """Returns (fresh detection applied, any detector result for this prompt arrived)."""
         fresh = arrived = False
         while not self.results.empty():
-            stamp, prompt, best, latency, replay = self.results.get_nowait()
+            stamp, prompt, gen, best, latency, replay = self.results.get_nowait()
             self.seed_pending = False  # set before the put, so this result is the pending one
-            if prompt != self.prompt:
+            if prompt != self.prompt or gen != self.prompt_gen:
                 continue
             arrived = True
             self.latency = latency

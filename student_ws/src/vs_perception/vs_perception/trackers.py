@@ -13,6 +13,16 @@ from vs_perception.registry import Registry, weights_path
 TRACKERS = Registry('tracker')
 
 
+def warm_up_image():
+    """A table-like 640x480 scene with a few coloured blocks: warm-up input for the models
+    (a black frame skips most of the work a real one causes)."""
+    img = np.full((480, 640, 3), (150, 140, 120), np.uint8)
+    for (x, y), colour in zip([(120, 140), (300, 220), (460, 120)],
+                              [(200, 30, 30), (30, 60, 200), (40, 170, 60)]):
+        cv2.rectangle(img, (x, y), (x + 70, y + 90), colour, -1)
+    return img
+
+
 class Tracker(ABC):
     # Per-frame target mask if the tracker produces one (used for features instead of the box)
     mask = None
@@ -136,10 +146,14 @@ class Sam2Tracker(Tracker):
     def load(self):
         with self._lock:
             self._get_predictor()
-        # Warm-up: the first calls load the weights and initialise CUDA
-        blank = np.zeros((480, 640, 3), np.uint8)
-        self.init(blank, (200, 150, 300, 250))
-        self.update(blank)
+        # Warm-up: the first calls load the weights and initialise CUDA; a dozen updates on a
+        # scene with content, so the memory bank path runs too, then the state is reset
+        img = warm_up_image()
+        self.init(img, (120, 140, 190, 230))
+        for _ in range(12):
+            self.update(img)
+        self._bank, self.mask = [], None
+        self._ref_area = self._prev_area = 0.0
 
     def _get_predictor(self):
         cls = Sam2Tracker

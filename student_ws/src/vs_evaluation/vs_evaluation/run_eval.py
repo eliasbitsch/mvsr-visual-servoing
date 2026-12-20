@@ -23,6 +23,7 @@ import csv
 import json
 import math
 import os
+import re
 import subprocess
 import threading
 import time
@@ -368,10 +369,13 @@ class Recorder(Node):
             rclpy.spin_once(self, timeout_sec=0.02)
 
     def check_sim_clock(self):
-        # A stalled /clock freezes the trajectory controller: goals are accepted, never executed
+        # A stalled /clock freezes the trajectory controller: goals are accepted, never executed.
+        # Gazebo pauses for a moment now and then (once after a reference capture): wait for it
+        # to run again before giving up, the campaign runner then restarts the sim
         self.spin_for(1.0)
         if time.monotonic() - self.clock_seen > 1.0:
-            raise RuntimeError('no /clock from the simulation: restart the sim container')
+            print('simulation clock stalled, waiting for it', flush=True)
+            self.wait_sim_running(timeout=60.0, steady=1.0)
 
     def wait_sim_running(self, timeout, steady=3.0):
         """Wait until /clock has advanced for `steady` s without a gap; returns the wait in s."""
@@ -387,41 +391,46 @@ class Recorder(Node):
                 since = None
         raise RuntimeError(f'simulation did not run again within {timeout:.0f} s')
 
-    def call(self, name, timeout=10.0):
-        cli = self.cli[name]
-        if not cli.wait_for_service(timeout_sec=timeout):
-            raise RuntimeError(f'/ibvs_node/{name} not available')
-        fut = cli.call_async(Trigger.Request())
-        rclpy.spin_until_future_complete(self, fut, timeout_sec=timeout)
-        return fut.result()
+    def request(self, cli, req, what, timeout=20.0, attempts=1):
+        """Service call that fails loudly: a lost or late answer used to pass unnoticed (the
+        parameter was then missing) or crash later on None. Retries only idempotent calls."""
+        if not cli.wait_for_service(timeout_sec=60.0):  # perception may be respawning
+            raise RuntimeError(f'{what}: service not available')
+        for _ in range(attempts):
+            fut = cli.call_async(req)
+            rclpy.spin_until_future_complete(self, fut, timeout_sec=timeout)
+            if fut.result() is not None:
+                return fut.result()
+            print(f'{what}: no answer within {timeout:.0f} s', flush=True)
+        raise RuntimeError(f'{what}: no answer')
+
+    def call(self, name, timeout=20.0):
+        return self.request(self.cli[name], Trigger.Request(), f'/ibvs_node/{name}', timeout)
 
     def set_param(self, name, value, node='perception'):
         cli = {'perception': self.set_cli, 'ibvs': self.ibvs_set_cli}.get(node)
         if cli is None:  # any other node
             cli = self.create_client(SetParameters, f'/{node}/set_parameters')
-        if not cli.wait_for_service(timeout_sec=60.0):  # perception may be respawning
-            raise RuntimeError(f'{node} set_parameters not available')
         pv = (ParameterValue(type=ParameterType.PARAMETER_STRING, string_value=value)
               if isinstance(value, str) else
               ParameterValue(type=ParameterType.PARAMETER_DOUBLE, double_value=float(value)))
-        fut = cli.call_async(SetParameters.Request(parameters=[Parameter(name=name, value=pv)]))
-        rclpy.spin_until_future_complete(self, fut, timeout_sec=10.0)
+        req = SetParameters.Request(parameters=[Parameter(name=name, value=pv)])
+        res = self.request(cli, req, f'{node} {name}', attempts=3)
+        if not res.results or not res.results[0].successful:
+            reason = res.results[0].reason if res.results else ''
+            raise RuntimeError(f'{node} rejected {name}={value!r}: {reason}')
 
     def ibvs_param(self, name, default):
-        if not self.ibvs_get_cli.wait_for_service(timeout_sec=10.0):
-            return default
-        fut = self.ibvs_get_cli.call_async(GetParameters.Request(names=[name]))
-        rclpy.spin_until_future_complete(self, fut, timeout_sec=10.0)
-        values = fut.result().values if fut.result() else []
-        return values[0].double_value if values and values[0].type == 3 else default
+        res = self.request(self.ibvs_get_cli, GetParameters.Request(names=[name]),
+                           f'ibvs {name}', attempts=3)
+        return res.values[0].double_value if res.values and res.values[0].type == 3 else default
 
-    def perception_params(self):
-        names = ['detector', 'tracker', 'detector_period', 'detector_delay', 'detector_model']
-        self.get_cli.wait_for_service(timeout_sec=10.0)
-        fut = self.get_cli.call_async(GetParameters.Request(names=names))
-        rclpy.spin_until_future_complete(self, fut, timeout_sec=10.0)
+    def perception_params(self, names=('detector', 'tracker', 'detector_period',
+                                       'detector_delay', 'detector_model')):
+        res = self.request(self.get_cli, GetParameters.Request(names=names), 'perception params',
+                           attempts=3)
         out = {}
-        for n, v in zip(names, fut.result().values):
+        for n, v in zip(names, res.values):
             out[n] = v.string_value if v.type == ParameterType.PARAMETER_STRING else v.double_value
         return out
 
@@ -483,17 +492,6 @@ class Recorder(Node):
             decision = timeout_decision(answers)
         return decision, classify_answers(answers)[1]
 
-    def latest_feature(self, prompt, timeout=1.0):
-        """The next valid feature message for this prompt, or None."""
-        self.feat = None
-        end = time.monotonic() + timeout
-        while time.monotonic() < end:
-            rclpy.spin_once(self, timeout_sec=0.05)
-            f, self.feat = self.feat, None
-            if f and f.valid and f.prompt == prompt:
-                return f
-        return None
-
     def _answers_since(self, start, prompt):
         return [(found, err) for t, p, found, err in self.answers if t >= start and p == prompt]
 
@@ -512,6 +510,15 @@ class Recorder(Node):
         with open(os.path.join(folder, name + '.json'), 'w') as fh:
             json.dump({'target': target, 'K': self.K, 'camera_pose_world': pose(self.cam),
                        'target_pose_world': pose(self.target_pose)}, fh, indent=1)
+
+
+def vanish_time(rows, lost_t):
+    """When the target left the image: the first row after the move command without a valid
+    feature. The command itself is no measure: the gz service starts a process and moves the
+    model up to ~1.5 s later (the arm stood within 50 ms of the loss, yet every run measured
+    from the command took over 1 s). Falls back to the command time."""
+    i_valid = SERIES_FIELDS.index('feat_valid')
+    return next((r[0] for r in rows if r[0] >= lost_t and r[i_valid] == 0), lost_t)
 
 
 def stop_metrics(rows, lost_t):
@@ -537,7 +544,6 @@ def run_one(rec, symmetry, args, target_cfg):
     rec.call('start')
     conv_time = conv_sim = lost_t = mover = occluder = None
     outcome = 'timeout'
-    moved = threading.Event()
     while time.monotonic() - rec.t0 < args.timeout:
         rclpy.spin_once(rec, timeout_sec=0.02)
         elapsed = time.monotonic() - rec.t0
@@ -549,15 +555,10 @@ def run_one(rec, symmetry, args, target_cfg):
         if args.lose_target_after is not None:
             # The gz service call takes seconds; in a thread the recorder keeps sampling
             if mover is None and elapsed >= args.lose_target_after:
-                def lose():
-                    move_model(target_cfg['model'], 3.0, 3.0, 0.0)   # far out of view
-                    moved.set()
-                mover = threading.Thread(target=lose, daemon=True)
+                mover = threading.Thread(target=move_model,  # far out of view
+                                         args=(target_cfg['model'], 3.0, 3.0, 0.0), daemon=True)
                 mover.start()
-                # Loss time = when the move is issued: the earliest the target can vanish, so
-                # stop time and drift are never understated (the end of the service call came
-                # later; the lab's ground truth does not see the moved model at all)
-                lost_t = elapsed
+                lost_t = elapsed  # move issued; the target vanishes up to ~1.5 s later
             if lost_t is not None and elapsed > lost_t + 5.0:
                 break
             continue
@@ -588,7 +589,7 @@ def run_one(rec, symmetry, args, target_cfg):
         lost_t = lost_t if lost_t is not None else elapsed
         x, y, z, yaw = target_cfg['pose']
         move_model(target_cfg['model'], x, y, z, yaw)
-        stop_t, drift = stop_metrics(rows, lost_t)
+        stop_t, drift = stop_metrics(rows, vanish_time(rows, lost_t))
         result.update(outcome='lost test', converged=0, conv_time_s='', lost_stop_time_s=stop_t,
                       drift_after_loss_m=drift,
                       success=int(stop_t != '' and stop_t < 1.0 and drift < 0.005))
@@ -814,30 +815,30 @@ def main():
 
     shape = {'value': 'moments'}  # feature_shape of the current target
 
+    # The campaign runner keeps the stack between blocks with the same launch config, so no
+    # parameter set here may leak into the next block: remember the values and restore them
+    perception_set = {name: value for name, value in [
+        ('detector_period', args.detector_period), ('detector_delay', args.detector_delay),
+        ('redetect_gate_px', args.redetect_gate), ('sam2_max_area_step', args.area_step)]
+        if value is not None}
+    perception_before = rec.perception_params(tuple(perception_set)) if perception_set else {}
+
     def configure_perception(prompt=None):
         # Re-applied before every run: a respawned perception node starts with its defaults.
         # The shape goes first: the prompt starts the detection whose features are published
         rec.set_param('feature_shape', shape['value'])
         if prompt is not None:
             rec.set_param('prompt', prompt)
-        if args.detector_period is not None:
-            rec.set_param('detector_period', args.detector_period)
-        if args.detector_delay is not None:
-            rec.set_param('detector_delay', args.detector_delay)
-        if args.redetect_gate is not None:
-            rec.set_param('redetect_gate_px', args.redetect_gate)
-        if args.area_step is not None:
-            rec.set_param('sam2_max_area_step', args.area_step)
+        for name, value in perception_set.items():
+            rec.set_param(name, value)
 
     configure_perception()
-    if args.feature_timeout is not None:
-        rec.set_param('feature_timeout', args.feature_timeout, node='ibvs')
-    # The campaign runner keeps the stack between blocks with the same launch config, so a gain
-    # set here must not leak into the next block: remember the node's value and restore it
     overrides = dict(kv.split('=', 1) for kv in args.ibvs_param)
     overrides = {k: float(v) for k, v in overrides.items()}
     if args.gain is not None:
         overrides['gain'] = args.gain
+    if args.feature_timeout is not None:
+        overrides['feature_timeout'] = args.feature_timeout
     before = {}
     for name, value in overrides.items():
         before[name] = rec.ibvs_param(name, None)
@@ -892,26 +893,29 @@ def main():
                 configure_perception(prompt)
                 rec.save_view(os.path.join(out, 'images'), f'{target}_reference', target)
                 decision, answers = rec.wait_decision(prompt, since=prompt_set_at)
-                if decision != 'found' or not rec.call('capture_reference').success:
-                    # The harder prompt was never tried: such rows are kept (success 0) but
-                    # marked invalid, so they do not count against the harder prompt
+                captured = rec.call('capture_reference') if decision == 'found' else None
+                if captured is None or not captured.success:
+                    # Standard prompt: the model failed on it, the rows count (valid). Harder
+                    # prompt: it was never tried, the rows are kept (success 0) but marked
+                    # invalid. No answer at all (server down) is never the model's fault.
                     why = {'no target': 'model: no target',
                            'unstable': 'track did not hold'}.get(decision, 'no answer')
+                    valid = int(run_prompt == prompt and why != 'no answer')
                     print(f'{target}: no reference ({why}, answers {answers})', flush=True)
                     for start in todo:
                         summary.writerow({'target': target, 'start': start, **fixed_t,
                                           'success': 0, 'converged': 0,
                                           'outcome': f'no reference ({why})',
-                                          'prompt': run_prompt, 'level': level, 'valid': 0,
+                                          'prompt': run_prompt, 'level': level, 'valid': valid,
                                           'model_answers': f'reference {answers}'})
                     fh.flush()
                     continue
-                # Up to 5 s: right after a stack (re)start SAM 2's first frames take longer
-                ref = rec.latest_feature(prompt, timeout=5.0)
-                if ref is None:  # no feature within 5 s: the check cannot run, say so
-                    print(f'{target}: reference not checked (no feature after capture)',
-                          flush=True)
-                offset = reference_offset(ref.u, ref.v, rec.K) if ref else 0.0
+                # Checked on the captured reference itself ("reference u=.. v=.." from
+                # ibvs_node): waiting for the next feature skipped the check after a stack start
+                uv = re.search(r'u=([-\d.]+) v=([-\d.]+)', captured.message)
+                offset = reference_offset(float(uv[1]), float(uv[2]), rec.K) if uv else 0.0
+                if uv is None:
+                    print(f'{target}: reference not checked ({captured.message})', flush=True)
                 if offset > REF_OFFSET_PX:
                     # Reference on another object. Tested prompt = standard prompt: the model
                     # failed (valid). Harder prompt: it was never tried (not valid)
@@ -987,15 +991,17 @@ def main():
                              if args.occlude_for else ''), flush=True)
                 restore(args)
     finally:
+        # Parameters first: they are cheap, and a failing scene restore must not skip them
         rec.call('stop')
+        for name, value in before.items():
+            rec.set_param(name, value, node='ibvs')
+        for name, value in perception_before.items():
+            rec.set_param(name, value)
+        if args.features != 'moments':
+            rec.set_param('feature_shape', 'moments')
         restore(args)
         if args.scene == 'clutter':
             clutter.remove_all(gz_service)
-        for name, value in before.items():
-            rec.set_param(name, value, node='ibvs')
-        if args.features != 'moments':
-            # The campaign runner keeps the stack for the next block: hand it back as it was
-            rec.set_param('feature_shape', 'moments')
     print(f'results in {out}', flush=True)
     rclpy.shutdown()
 
