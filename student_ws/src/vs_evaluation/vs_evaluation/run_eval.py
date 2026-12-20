@@ -35,9 +35,9 @@ from geometry_msgs.msg import PoseStamped, TwistStamped
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import GetParameters, SetParameters
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from sensor_msgs.msg import CameraInfo, Image
+from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 from std_msgs.msg import Bool, Float64MultiArray, String
 from std_srvs.srv import Trigger
 from vs_evaluation import clutter, extra_objects
@@ -295,8 +295,15 @@ class Recorder(Node):
         self.t0 = 0.0
         self.detections = 0
         self.answers = []  # (monotonic time, prompt, target found, error) per model call
+        # Every model call is kept in <out>/model_calls: the image the model got, its boxes and
+        # raw answer, to show what a model saw when it chose the wrong object
+        self.calls_dir = None
+        self.call_images = {}  # trace id -> jpeg of the model input, until its trace arrives
         self.create_subscription(ObjectFeatures, '/vs/features', self.on_feat, 10)
         self.create_subscription(String, '/vs/detector_trace', self.on_trace, 20)
+        latched = QoSProfile(depth=20, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(CompressedImage, '/vs/detector_input/compressed',
+                                 self.on_trace_image, latched)
         self.create_subscription(Float64MultiArray, '/ground_truth/pose_error',
                                  lambda m: setattr(self, 'gt', list(m.data)), 10)
         self.create_subscription(PoseStamped, '/ground_truth/camera_pose',
@@ -335,6 +342,19 @@ class Recorder(Node):
             return
         self.answers.append((time.monotonic(), t.get('prompt', ''), t.get('chosen') is not None,
                              t.get('error', '')))
+        if self.calls_dir:
+            stem = os.path.join(self.calls_dir, f"{t.get('time', 0):.3f}_{t.get('id', 0)}")
+            with open(stem + '.json', 'w') as fh:
+                json.dump(t, fh, indent=1)
+            jpg = self.call_images.pop(t.get('id'), None)
+            if jpg is not None:
+                with open(stem + '.jpg', 'wb') as fh:
+                    fh.write(jpg)
+
+    def on_trace_image(self, m):
+        trace_id = m.header.frame_id.removeprefix('trace:')
+        if trace_id.isdigit():
+            self.call_images[int(trace_id)] = bytes(m.data)
 
     def on_clock(self, m):
         self.clock_seen = time.monotonic()
@@ -776,7 +796,7 @@ def main():
                  'and not --lose-target-after')
 
     out = args.resume or os.path.join(args.out, time.strftime('%Y%m%d_%H%M%S') + '_' + args.label)
-    for sub in ('runs', 'images'):
+    for sub in ('runs', 'images', 'model_calls'):
         os.makedirs(os.path.join(out, sub), exist_ok=True)
     summary_path = os.path.join(out, 'summary.csv')
     done = set()
@@ -801,6 +821,7 @@ def main():
     rclpy.init()
     mover = RobotMover()
     rec = Recorder()
+    rec.calls_dir = os.path.join(out, 'model_calls')
     mover.ready()
     if args.scene == 'clutter':
         clutter.remove_all(gz_service)  # left over from an interrupted block
