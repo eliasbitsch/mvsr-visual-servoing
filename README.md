@@ -189,7 +189,7 @@ shows the detectors alone (Grounding DINO, OWLv2, YOLO-World, ...). Ways to atta
 | Qwen3-VL, Gemma 4 (local, NVIDIA GPU) | `docker compose --profile vlm up -d ollama`, then `docker compose exec ollama ollama pull qwen3-vl:8b-instruct` |
 | Any local GGUF model | llama.cpp `llama-server --port 11435 -m <model.gguf> --mmproj <mmproj.gguf>` |
 | Claude Opus 5.5 | needs a Claude subscription and the logged-in Claude CLI on the host: `python scripts/cli_vlm_server.py` serves it on port 11436, then `VS_VLM_URL=http://localhost:11436/v1` |
-| GPT-6.2 (Sol, Astra) | needs a ChatGPT subscription and the logged-in Codex CLI, same server and port as Claude |
+| GPT-6.3 Astra | needs a ChatGPT subscription and the logged-in Codex CLI, same server and port as Claude |
 
 Then start with `VS_DETECTOR=vlm VS_VLM_URL=... ./start.sh`, or in the demo app pick the model
 from the list.
@@ -210,7 +210,7 @@ and a session table; prompts come from presets or free text. A switch opens Gaze
 a client of the running server.
 
 The model dropdown switches between the models of the final comparison at runtime: Grounding DINO
-tiny / base, Qwen 4 35B-A3B and Gemma 4 E4B (local, llama.cpp), Claude Opus 5.5 and GPT-6.2 Astra
+tiny / base, Qwen 4 35B-A3B and Gemma 4 E4B (local, llama.cpp), Claude Opus 5.5 and GPT-6.3 Astra
 (cloud, through their CLIs). All VLMs go through `scripts/vlm_gateway.py` on the Windows host
 (port 8010), which `demo.sh` starts: it launches llama-server with the requested model (one at a
 time, the first load takes up to 2 min) or the CLI shim, and turns thinking on for Gemma 4.

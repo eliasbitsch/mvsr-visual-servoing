@@ -9,18 +9,45 @@ come from the evaluation notebook (notebooks/figures), so run the notebook first
 
     uv run scripts/make_final_slides.py
 """
-from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-from pptx.util import Inches
+import math
 
 import make_model_slides as base
-from make_model_slides import (BLUE, INK, INK2, ORANGE, SLATE, TEAL, badge, card,
-                               new_slide, point_card, table, text)
+from make_model_slides import (
+    BLUE,
+    INK,
+    INK2,
+    ORANGE,
+    SLATE,
+    TEAL,
+    badge,
+    card,
+    new_slide,
+    point_card,
+    table,
+    text,
+)
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.util import Inches
 
 REPO = base.REPO
 OUT = REPO / 'docs/slides/final_presentation.pptx'
 FIG = REPO / 'notebooks/figures'
 DOCS = REPO / 'docs'
 TEAM = 'Elias Bitsch  ·  Philip Stix  ·  Jiayi Zhou'
+# Model comparison, four lab objects from start pose 1 (data/eval/final_v3_quick):
+# model, parameters, median time per call, plain, description, trap rejected
+MODELS = [
+    ('Grounding DINO tiny', '172 million', '0.3 s', '4 / 4', '3 / 4', '0 / 4'),
+    ('Grounding DINO base', '232 million', '0.4 s', '3 / 4', '2 / 4', '0 / 4'),
+    ('OWLv2', '155 million', '0.3 s', '1 / 4', '0 / 4', '1 / 4'),
+    ('YOLO-World v2 S', '~13 M + CLIP text', '0.04 s', '1 / 4', '0 / 4', '1 / 4'),
+    ('Florence-2 base', '230 million', '0.6 s', '3 / 4', '0 / 4', '0 / 4'),
+    ('LocateAnything-3B', '3.8 billion', '2.4 s', '3 / 4', '4 / 4', '2 / 4'),
+    ('Gemma 4 E4B', '4.7 billion', '3.8 s', '3 / 4', '2 / 4', '0 / 4'),
+    ('Qwen 4 35B-A3B', '36 B (3.9 active)', '6.0 s', '3 / 4', '4 / 4', '0 / 4'),
+    ('Claude Opus 5.5', '~3.5 trillion*', '7.9 s', '4 / 4', '4 / 4', '4 / 4'),
+    ('GPT-6.3 Astra', '~3.5 trillion*', '?', '4 / 4', '4 / 4', '4 / 4'),
+]
 
 
 def picture(slide, path, x, y, w=None, h=None):
@@ -144,12 +171,13 @@ def slide_control(prs):
     text(s, 0.6, 5.4, 6.2, 1.2, ['Stops on stale features (0.5 s) and on a lost target; zero '
                                  'command on shutdown.',
                                  'Safe-stop test: target removed during the run, arm still within '
-                                 '1 s.'], size=14, color=ORANGE, italic=True)
-    flow(s, 7.3, 1.45, 5.43, [(SLATE, 'Camera image', 'wrist camera'),
-                               (BLUE, 'Features s', 'a_n, x_n, y_n, α'),
-                               (TEAL, 'IBVS law', '≤ 0.1 m/s, 0.5 rad/s'),
-                               (TEAL, 'Hand-eye + DLS', 'q̇ = Jᵀ(JJᵀ + d²I)⁻¹ v'),
-                               (ORANGE, 'Safety guard', 'look-ahead 0.2 s')])
+                                 '0.15 s.'], size=14, color=ORANGE, italic=True)
+    steps = [(SLATE, 'Camera image', 'wrist camera'),
+             (BLUE, 'Features s', 'a_n, x_n, y_n, α'),
+             (TEAL, 'IBVS law', '≤ 0.1 m/s, 0.5 rad/s'),
+             (TEAL, 'Hand-eye + DLS', 'q̇ = Jᵀ(JJᵀ + d²I)⁻¹ v'),
+             (ORANGE, 'Safety guard', 'look-ahead 0.2 s')]
+    flow(s, 7.3, 1.45, 5.43, steps)
 
 
 def slide_decisions(prs):
@@ -210,6 +238,117 @@ def slide_method(prs):
          size=14, italic=True, color=SLATE)
 
 
+def wilson(k, n, z=1.96):
+    """95 % Wilson score interval in percent."""
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return f'{100 * max(0, centre - half):.0f}-{100 * min(1, centre + half):.0f} %'
+
+
+def slide_main_result(prs):
+    s = new_slide(prs, '31 of 32 runs converge, 5.4 mm from the goal', (
+        'Main configuration: Grounding DINO tiny finds the target once, SAM 2 tracks it. Four '
+        'objects, eight start poses each, 32 runs. 31 converge; the median end error is 5.4 mm '
+        'after 10.8 s. Under the success criterion of ViT-VS, error reduced by more than 90 '
+        'percent, 22 of 32 count as successful. The other converged runs end 5 to 7 mm from '
+        'the goal after a small start offset: the controller stops at about 5 mm, which is '
+        'more than a tenth of a small start error. The same runs with the CSRT box tracker: '
+        '23 converge, 12 succeed, because the upright box cannot follow the rotated blue box.'))
+    stats = [('31 / 32', f'converged  ·  95 % CI {wilson(31, 32)}', TEAL),
+             ('22 / 32', f'error reduced > 90 % (ViT-VS)  ·  CI {wilson(22, 32)}', BLUE),
+             ('5.4 mm', 'median end error, median time 10.8 s', INK2)]
+    for i, (big, small, colour) in enumerate(stats):
+        base.stat_card(s, 0.6, 1.45 + i * 1.72, 4.1, 1.5, big, small, colour)
+    picture(s, FIG / 'all_runs_over_time.png', 5.0, 1.45, w=7.73)
+    text(s, 5.0, 5.15, 7.73, 1.4, [
+        'Not counted as success: converged runs that end 5-7 mm short after a small start '
+        'offset; the controller stops at ~5 mm.',
+        'CSRT box tracker instead of SAM 2: 23/32 converged, 12/32 success.'], size=14)
+
+
+def slide_models(prs):
+    s = new_slide(prs, 'Ten models, three prompt levels', (
+        'Every model on the same four objects from the same start pose. Plain: name and colour. '
+        'Description: neither name nor colour, for example "the object with the colour of a ripe '
+        'tomato". Trap: an object that is not there, such as "red box"; correct is to say no '
+        'target. Detectors always return their best match and drive to it. Only the cloud VLMs '
+        'reject all four traps; Qwen and LocateAnything solve every description. Parameters and '
+        'time per call measured on our RTX 3080 Ti laptop GPU; cloud models do not publish '
+        'their size.'))
+    rows = [['Model', 'Parameters', 'Time per call', 'Plain', 'Description', 'Trap: says no']]
+    rows += [[m, p, t, pl, de, (tr, TEAL if tr == '4 / 4' else None)]
+             for m, p, t, pl, de, tr in MODELS]
+    table(s, 0.6, 1.4, [2.6, 2.35, 1.5, 1.0, 1.35, 1.45], rows, size=13, row_h=0.4)
+    text(s, 11.0, 1.4, 1.75, 4.8, ['Plain, description: target reached.',
+                                   'Trap: model answers "no target" instead of driving to a '
+                                   'similar object.',
+                                   '* cloud size not published, estimate.'], size=12)
+
+
+def slide_robustness(prs):
+    s = new_slide(prs, 'Light, occlusion and a lost target', (
+        'Light from 30 to 150 percent changes nothing. Occlusion is the hard case: a box '
+        'covering 20 percent of the object makes the mask smaller, which the area feature reads '
+        'as farther away, so the arm stops 18 mm short although the image error is zero. With '
+        'the circle feature, fitted to the visible contour, 20 percent occlusion costs nothing. '
+        'At 40 percent the circle helps for the centred occluder only. When the target is '
+        'removed during the run, the arm stands within 0.15 seconds in all 12 runs.'))
+    rows = [['Condition', 'Converged', 'Median end error'],
+            ['Light 30 %  /  150 %', '4/4  ·  4/4', '3.8 mm  ·  5.0 mm'],
+            ['Occlusion 20 %, area feature', '8/8', ('17.6 mm', ORANGE)],
+            ['Occlusion 20 %, circle feature', '8/8', ('5.3  ·  4.8 mm', TEAL)],
+            ['Occlusion 40 %, area feature', '8/8', ('59-85 mm', ORANGE)],
+            ['Occlusion 40 %, circle feature', '8/8', '57 mm side  ·  4.2 mm centre'],
+            ['Target removed during the run', '12/12 stop', ('≤ 0.15 s, drift ≤ 1.6 mm', TEAL)]]
+    table(s, 0.6, 1.45, [3.4, 1.55, 3.15], rows, size=14, row_h=0.55)
+    base.stat_card(s, 9.2, 1.45, 3.53, 1.75, '0.15 s',
+                   'arm stands after the target vanishes, 12 of 12 runs', TEAL)
+    base.stat_card(s, 9.2, 3.4, 3.53, 1.75, '18 mm',
+                   'short at 20 % occlusion: smaller mask reads as farther away', ORANGE)
+    text(s, 0.6, 5.6, 12.1, 0.9, 'A covered object looks smaller, so it looks farther away: '
+         'the image error reaches zero while the camera is still too high.', size=14,
+         italic=True, color=SLATE)
+
+
+def slide_model_errors(prs):
+    s = new_slide(prs, 'New objects: where the models fail, and why', (
+        'Two objects added to the lab world: a transparent water bottle and a shiny metal can. '
+        'These are hard for every model. The pictures show exactly what each model received and '
+        'which box it returned. From above, the bottle is mostly its white cap on a transparent '
+        'body; the metal can reflects the environment and looks like a grey disc. Grounding '
+        'DINO, Qwen and Gemma pick another object. The cloud VLMs find the bottle but take '
+        'another can for the metal can, and the trap "red bottle" leads them to the water '
+        'bottle. Errors of the model, not of the pipeline: every call is saved with its image.'))
+    picture(s, FIG / 'model_errors.png', 0.6, 1.4, h=4.4)
+    rows = [['Model', 'Water bottle', 'Metal can'],
+            ['Grounding DINO tiny', ('wrong object', ORANGE), ('wrong object', ORANGE)],
+            ['Qwen 4 35B-A3B', ('wrong object', ORANGE), ('wrong object', ORANGE)],
+            ['Gemma 4 E4B', ('wrong object', ORANGE), ('"no target"', ORANGE)],
+            ['Claude Opus 5.5', ('found', TEAL), ('other can', ORANGE)],
+            ['GPT-6.3 Astra', ('found', TEAL), ('other can', ORANGE)]]
+    table(s, 0.6, 5.0, [3.0, 2.2, 2.2], rows, size=12, row_h=0.3)
+    text(s, 8.3, 5.0, 4.43, 1.6, ['Transparent: from above mostly the white cap.',
+                                  'Shiny: reflections, looks like a grey disc.',
+                                  'Every model call is saved with its image and box.'],
+         size=13)
+
+
+def slide_demo(prs):
+    s = new_slide(prs, 'Demo', (
+        'The demo app: choose a model, a target and a prompt level, then run. Lichtblick shows '
+        'the camera image with the mask, the features and the robot. In the video: Grounding '
+        'DINO with the plain prompt, then Qwen 4 with a description and with a trap.'))
+    video = REPO / 'data/demo_video.mp4'
+    poster = REPO / 'data/demo_poster.png'
+    if video.exists() and poster.exists():
+        s.shapes.add_movie(str(video), Inches(0.6), Inches(1.4), Inches(12.13),
+                           Inches(12.13 * 9 / 16), poster_frame_image=str(poster),
+                           mime_type='video/mp4')
+    else:
+        text(s, 0.6, 1.4, 8, 0.5, 'demo video: data/demo_video.mp4', size=16, color=ORANGE)
+
+
 def slide_difficulties(prs):
     s = new_slide(prs, 'What was hard, and what we would do next', (
         'Difficulties: occlusion makes the mask smaller, which reads as farther away, so the arm '
@@ -246,6 +385,11 @@ def main():
     slide_control(prs)
     slide_decisions(prs)
     slide_method(prs)
+    slide_main_result(prs)
+    slide_models(prs)
+    slide_robustness(prs)
+    slide_model_errors(prs)
+    slide_demo(prs)
     slide_difficulties(prs)
     prs.save(str(OUT))
     print(f'wrote {OUT}')
