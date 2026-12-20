@@ -1,5 +1,6 @@
 """Model recommendation by GPU memory (demo section "Models for this computer")."""
-from vs_evaluation.model_advisor import default_choice, parse_nvidia_smi, recommend
+from vs_evaluation.model_advisor import (CATALOG, default_choice, menu, parse_nvidia_smi,
+                                         recommend)
 
 
 def keys(options):
@@ -52,3 +53,13 @@ def test_plan_with_4_gb_gpu_and_attached_cloud_model():
     assert w['gemma4_e2b'][0] == 'GPU'
     assert w['qwen3vl_8b'] == ('no', 'Qwen3-VL 4B (4-bit)')
     assert w['opus55'][0] == 'cloud'
+
+
+def test_every_model_list_shows_parameters_and_the_measured_time():
+    labels = menu(['dino_tiny', 'owlv2', 'qwen3vl_2b', 'opus55'], served={'claude-opus-5-5'})
+    assert labels['Grounding DINO tiny · 172 M · 0.29 s per call'] == ('grounding_dino', '')
+    assert labels['OWLv2 base · 155 M · 0.29 s per call'] == ('owlv2', '')
+    assert 'Claude Opus 5.5 · ~3.5 T (estimate) · 7.9 s (cloud) per call' in labels
+    assert not any(k.startswith('Qwen3-VL 2B') for k in labels)  # VLM not served: not offered
+    # every local detector has a time measured on the 3080 Ti
+    assert all(m.rtx for m in CATALOG if m.source in ('hf', 'ultralytics'))

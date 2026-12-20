@@ -84,65 +84,25 @@
       },
       "lichtblickPanelTitle": "Robot (UR5e)"
     },
-    "Image!debug": {
-      "cameraState": {
-        "distance": 20,
-        "perspective": true,
-        "phi": 60,
-        "target": [
-          0,
-          0,
-          0
-        ],
-        "targetOffset": [
-          0,
-          0,
-          0
-        ],
-        "targetOrientation": [
-          0,
-          0,
-          0,
-          1
-        ],
-        "thetaOffset": 45,
-        "fovy": 45,
-        "near": 0.5,
-        "far": 5000
-      },
-      "followMode": "follow-pose",
-      "scene": {
-        "transforms": {
-          "enablePreloading": true
-        }
-      },
-      "transforms": {},
-      "topics": {},
-      "layers": {},
-      "imageMode": {
-        "imageTopic": "/vs/debug_image/compressed"
-      },
-      "lichtblickPanelTitle": "Camera with detection"
-    },
     "Plot!feature": {
       "paths": [
         {
           "value": "/ibvs_node/error.data[0]",
           "enabled": true,
           "timestampMethod": "receiveTime",
-          "label": "e_x"
+          "label": "Feature error x (image centre)"
         },
         {
           "value": "/ibvs_node/error.data[1]",
           "enabled": true,
           "timestampMethod": "receiveTime",
-          "label": "e_y"
+          "label": "Feature error y (image centre)"
         },
         {
           "value": "/ibvs_node/error.data[2]",
           "enabled": true,
           "timestampMethod": "receiveTime",
-          "label": "e_area"
+          "label": "Feature error area (distance)"
         }
       ],
       "showXAxisLabels": true,
@@ -162,13 +122,13 @@
           "value": "/vs/pose_error_viz.data[6]",
           "enabled": true,
           "timestampMethod": "receiveTime",
-          "label": "|e_t| [m]"
+          "label": "Translation error [m]"
         },
         {
           "value": "/vs/pose_error_viz.data[7]",
           "enabled": true,
           "timestampMethod": "receiveTime",
-          "label": "|e_r| [rad]"
+          "label": "Rotation error [rad]"
         }
       ],
       "showXAxisLabels": true,
@@ -183,11 +143,12 @@
       "lichtblickPanelTitle": "Pose error vs. reference (ground truth, evaluation only)"
     },
     "VS model trace.Model trace!trace": {
-      "lichtblickPanelTitle": "Foundation model: what it got, thought, answered"
+      "lichtblickPanelTitle": "Foundation model: camera, chat, prompt"
     },
     "VS model trace.Tracking status!status": {
-      "lichtblickPanelTitle": "Tracking status (mask: red far, yellow near, green on target)"
-    }
+      "lichtblickPanelTitle": "Tracking status (mask colour in the camera: red far, yellow near, green on target)"
+    },
+    "VS model trace.Robot remote!remote": {}
   },
   "globalVariables": {},
   "userNodes": {},
@@ -196,15 +157,15 @@
   },
   "layout": {
     "first": {
-      "first": "3D!robot",
-      "second": {
-        "first": "VS model trace.Tracking status!status",
-        "second": "Image!debug",
-        "direction": "column",
-        "splitPercentage": 24
+      "first": {
+        "first": "3D!robot",
+        "second": "VS model trace.Robot remote!remote",
+        "direction": "row",
+        "splitPercentage": 58
       },
+      "second": "VS model trace.Tracking status!status",
       "direction": "column",
-      "splitPercentage": 58
+      "splitPercentage": 80
     },
     "second": {
       "first": {

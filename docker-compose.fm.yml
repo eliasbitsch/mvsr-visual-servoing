@@ -61,6 +61,8 @@ services:
     ipc: host
     environment:
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      # viz_relay offers a VLM in the Lichtblick model list only if this endpoint serves it
+      - VS_VLM_URL=${VS_VLM_URL:-http://localhost:11435/v1}
     volumes:
       - ./student_ws:/ws/student
     command:
@@ -93,7 +95,7 @@ services:
       - ./docker/lichtblick-layout.json:/lichtblick/default-layout.json:ro
       - ./docker/lichtblick-preload.js:/src/vs-preload.js:ro
       - ./docker/lichtblick-layout.json:/src/vs-layout.json:ro
-      - ./docker/lichtblick-model-trace/vs.model-trace-1.1.0.foxe:/src/vs-model-trace.foxe:ro
+      - ./docker/lichtblick-model-trace/vs.model-trace-1.2.0.foxe:/src/vs-model-trace.foxe:ro
       - ./docker/lichtblick-model-trace/model-trace.meta.json:/src/vs-model-trace.meta.json:ro
 
   # VLM server for detector:=vlm. Port 11435 so it does not clash with an Ollama on the host.

@@ -9,8 +9,12 @@ import signal
 import numpy as np
 import pinocchio as pin
 import rclpy
+from builtin_interfaces.msg import Duration
+from control_msgs.action import FollowJointTrajectory
 from controller_manager_msgs.srv import SwitchController
 from geometry_msgs.msg import TwistStamped
+from rclpy.action import ActionClient
+from trajectory_msgs.msg import JointTrajectoryPoint
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue, SetParametersResult
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
@@ -52,7 +56,13 @@ PARAMS = {
     'height_frames': ['tool0', 'camera_link'],
     # tool0 position limits in base_link: x_min, y_min, z_min, x_max, y_max, z_max
     'workspace': [0.1, -0.8, 0.0, 0.9, 0.8, 1.2],
+    # Jog (remote control panel in Lichtblick): tool0 linear velocity in base_link on /vs/jog,
+    # sent while a button is held; the arm stops when no message came for jog_timeout
+    'jog_timeout': 0.3,
+    # Home: the lab's initial joint configuration (vs_sim/urdf/ur_vs.urdf.xacro)
+    'home_joints': [-0.301, -1.629, 2.069, -2.011, -1.571, -0.301],
 }
+JOG_RELEASE_S = 1.0  # after this long without a jog message the trajectory controller holds again
 
 
 class IbvsNode(Node):
@@ -76,6 +86,9 @@ class IbvsNode(Node):
         self.desired_angle_valid = False
         self.last_joint_stamp = 0.0
         self.last_twist = np.zeros(6)  # last commanded camera twist, for the latency compensation
+        self.jogging = False
+        self.jog = np.zeros(3)
+        self.jog_time = None
 
         self.tf = Buffer()
         TransformListener(self.tf, self)
@@ -86,6 +99,7 @@ class IbvsNode(Node):
                                  qos_profile_sensor_data)
         self.create_subscription(JointState, '/joint_states', self.on_joints, 10)
         self.create_subscription(ObjectFeatures, '/vs/features', self.on_features, 10)
+        self.create_subscription(TwistStamped, '/vs/jog', self.on_jog, 10)
 
         self.cmd_pub = self.create_publisher(Float64MultiArray, self.p['command_topic'], 10)
         self.twist_pub = self.create_publisher(TwistStamped, '~/camera_twist', 10)
@@ -100,6 +114,9 @@ class IbvsNode(Node):
         self.create_service(Trigger, '~/start', self.srv_start)
         self.create_service(Trigger, '~/stop', self.srv_stop)
         self.create_service(Trigger, '~/capture_reference', self.srv_capture)
+        self.create_service(Trigger, '~/home', self.srv_home)
+        self.trajectory = ActionClient(self, FollowJointTrajectory,
+                                       f"/{self.p['position_controller']}/follow_joint_trajectory")
 
         self.create_timer(1.0 / self.p['rate'], self.step)
 
@@ -172,6 +189,7 @@ class IbvsNode(Node):
         self.position_params.call_async(req)
 
     def start(self):
+        self.jogging = False  # servoing takes over from the remote control
         self.hold_on_activation()
 
         def done(ok):
@@ -236,6 +254,8 @@ class IbvsNode(Node):
 
     def step(self):
         ready = self.model is not None and self.K is not None and self.q is not None
+        if not self.active and self.jogging:
+            return self.jog_step()
         if not self.active:
             if self.p['auto_start'] and ready and self.target_ok():
                 self.p['auto_start'] = False
@@ -285,7 +305,17 @@ class IbvsNode(Node):
         pin.forwardKinematics(self.model, self.data, self.q)
         pin.updateFramePlacements(self.model, self.data)
         R_be = self.data.oMf[self.ee_id].rotation
-        v_base = np.concatenate([R_be @ v_ee[:3], R_be @ v_ee[3:]])
+        qd = self.joint_velocities(np.concatenate([R_be @ v_ee[:3], R_be @ v_ee[3:]]))
+        if qd is None:
+            return
+        self.publish_joint_velocities(qd)
+        self.last_twist = v_cam
+        self.publish_diagnostics(f.header, v_cam, e)
+
+    def joint_velocities(self, v_base):
+        """Differential inverse kinematics: tool0 twist in base axes -> joint velocities, within
+        the joint limits; None (and the arm held) when the safety guard objects."""
+        p = self.p
         J = pin.computeFrameJacobian(self.model, self.data, self.q, self.ee_id,
                                      pin.ReferenceFrame.LOCAL_WORLD_ALIGNED)
         qd = damped_pinv_solve(J, v_base, p['dls_damping'])
@@ -295,10 +325,63 @@ class IbvsNode(Node):
                                     p['joint_limit_margin'])
         reason = self.safety.check(self.q, qd)
         if reason:
-            return self.halt(reason)
-        self.publish_joint_velocities(qd)
-        self.last_twist = v_cam
-        self.publish_diagnostics(f.header, v_cam, e)
+            self.halt(reason)
+            return None
+        return qd
+
+    # --- remote control (Lichtblick panel "Robot remote") ---------------------------------------
+
+    def on_jog(self, msg):
+        if self.active:
+            self.status_pub.publish(String(data='jog ignored while servoing'))
+            return
+        v = msg.twist.linear
+        self.jog = clamp_norm(np.array([v.x, v.y, v.z]), self.p['max_linear_speed'])
+        self.jog_time = self.get_clock().now()
+        if not self.jogging:
+            self.jogging = True
+            self.hold_on_activation()
+            self.switch_controllers(self.p['velocity_controller'], self.p['position_controller'],
+                                    lambda ok: None)
+
+    def jog_step(self):
+        """Move tool0 with the held button's velocity, orientation kept (zero angular velocity);
+        stop as soon as the panel goes quiet, hand back to the trajectory controller later."""
+        age = (self.get_clock().now() - self.jog_time).nanoseconds * 1e-9
+        if age > JOG_RELEASE_S:
+            self.jogging = False
+            self.publish_joint_velocities(np.zeros(len(self.p['arm_joints'])))
+            self.switch_controllers(self.p['position_controller'], self.p['velocity_controller'],
+                                    lambda ok: None)
+            return
+        if age > self.p['jog_timeout'] or self.model is None or self.q is None:
+            self.publish_joint_velocities(np.zeros(len(self.p['arm_joints'])))
+            return
+        pin.forwardKinematics(self.model, self.data, self.q)
+        pin.updateFramePlacements(self.model, self.data)
+        qd = self.joint_velocities(np.concatenate([self.jog, np.zeros(3)]))
+        if qd is not None:
+            self.publish_joint_velocities(qd)
+
+    def srv_home(self, _, response):
+        """Stop servoing or jogging and drive to the lab's initial configuration."""
+        self.active, self.jogging = False, False
+        self.publish_joint_velocities(np.zeros(len(self.p['arm_joints'])))
+        if self.q is None or not self.trajectory.server_is_ready():
+            response.success, response.message = False, 'trajectory controller not ready'
+            return response
+        home = np.array(self.p['home_joints'])
+        # At most 0.6 rad/s on the joint that moves furthest, at least 2 s
+        secs = max(2.0, float(np.max(np.abs(home - self.q))) / 0.6)
+        goal = FollowJointTrajectory.Goal()
+        goal.trajectory.joint_names = list(self.p['arm_joints'])
+        goal.trajectory.points = [JointTrajectoryPoint(
+            positions=[float(x) for x in home],
+            time_from_start=Duration(sec=int(secs), nanosec=int(secs % 1 * 1e9)))]
+        self.switch_controllers(self.p['position_controller'], self.p['velocity_controller'],
+                                lambda ok: self.trajectory.send_goal_async(goal))
+        response.success, response.message = True, f'driving home ({secs:.1f} s)'
+        return response
 
     def publish_diagnostics(self, header, v_cam, e):
         tw = TwistStamped()

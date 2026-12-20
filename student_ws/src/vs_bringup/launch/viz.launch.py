@@ -19,10 +19,12 @@ def generate_launch_description():
                               '^/vs/robot_description_viz$', '^/vs/scene_urdf$',
                               '^/vs/debug_image/compressed$', '^/vs/features$',
                               '^/ibvs_node/.*', '^/vs/pose_error_viz$',
-                              # model trace panel: one small message and 320 px JPEG per call
-                              '^/vs/detector_trace$', '^/vs/detector_input/compressed$',
-                              # tracking status panel above the camera image (text, ~10 Hz)
-                              '^/vs/track_status$']}],
+                              # model chat panel: one small message per model call
+                              '^/vs/detector_trace$',
+                              # tracking status panel (text, ~10 Hz)
+                              '^/vs/track_status$',
+                              # chat panel: model list of the prompt bar
+                              '^/vs/model_menu$']}],
              remappings=[('/clock', '/vs/clock_viz')]),
         Node(package='vs_bringup', executable='viz_relay.py', output='screen'),
     ])

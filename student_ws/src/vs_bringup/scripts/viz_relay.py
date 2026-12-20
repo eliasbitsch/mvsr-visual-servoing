@@ -8,12 +8,15 @@
   browser as a time update, and Lichtblick redraws on each one.
 - /tf (~500 Hz, the controller rate) -> /vs/tf_viz at 15 Hz, the newest transform per frame:
   the browser needs no more, and Lichtblick warns about topics above 60 Hz.
-- /ground_truth/pose_error -> /vs/pose_error_viz at 15 Hz, for the pose plot.
+- /ground_truth/pose_error -> /vs/pose_error_viz at 15 Hz, rounded to 3 decimals, for the pose
+  plot (its legend shows the raw value).
   The timers count wall time, Lichtblick counts sim time: at a real-time factor of ~0.4 a
   15 Hz relay shows as ~40 Hz there, a 30 Hz one already crossed the 60 Hz warning.
 - /vs/scene_urdf: the objects of the lab world as a URDF, shapes and colours from the model
   SDFs and poses from the world file (static objects; no ground truth involved).
+- /vs/model_menu: the model list of the Lichtblick prompt bar (model_advisor.menu).
 """
+import json
 import math
 import os
 import xml.etree.ElementTree as ET
@@ -25,10 +28,14 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
 from std_msgs.msg import Float64MultiArray, String
 from tf2_msgs.msg import TFMessage
+from vs_evaluation.model_advisor import menu, served_models
 
 CLOCK_RATE = 15.0
 TF_RATE = 15.0
 POSE_RATE = 15.0
+MENU_PERIOD_S = 30.0  # a VLM server started later shows up in the list after this long
+MENU_KEYS = ['dino_tiny', 'dino_base', 'owlv2', 'florence2', 'yolo_world', 'locate_anything',
+             'gemma4_e4b', 'qwen4_35b', 'opus55', 'sol62', 'astra62']
 
 
 def _floats(text):
@@ -109,12 +116,29 @@ def main():
     node.create_subscription(TFMessage, '/tf', on_tf, 100)
     node.create_timer(1.0 / TF_RATE, flush_tf)
 
+    # Model list of the Lichtblick prompt bar: the same catalog and labels as the demo app
+    # (name, parameters, time per call on our RTX 3080 Ti); VLMs only while their server runs
+    menu_pub = node.create_publisher(String, '/vs/model_menu', latched)
+    menu_state = {'last': None}
+
+    def publish_menu():
+        items = [{'label': label, 'detector': det, 'model': model}
+                 for label, (det, model) in menu(MENU_KEYS, served_models(timeout=1.0)).items()]
+        text = json.dumps(items)
+        if text != menu_state['last']:
+            menu_pub.publish(String(data=text))
+            menu_state['last'] = text
+
+    publish_menu()
+    node.create_timer(MENU_PERIOD_S, publish_menu)
+
     pose_pub = node.create_publisher(Float64MultiArray, '/vs/pose_error_viz', 10)
     pose = {}
     node.create_subscription(Float64MultiArray, '/ground_truth/pose_error',
                              lambda m: pose.update(msg=m), 10)
     node.create_timer(1.0 / POSE_RATE,
-                      lambda: 'msg' in pose and pose_pub.publish(pose.pop('msg')))
+                      lambda: 'msg' in pose and pose_pub.publish(
+                          Float64MultiArray(data=[round(v, 3) for v in pose.pop('msg').data])))
     rclpy.spin(node)
 
 

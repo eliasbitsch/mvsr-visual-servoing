@@ -40,21 +40,18 @@ def _(Demo, mo):
 def _():
     # VLMs (local or cloud) are offered only if the VLM endpoint serves them; without one the demo
     # runs with the detectors alone (README, "Attaching a VLM")
-    from vs_evaluation.model_advisor import available, served_models
+    # Every model list: name, parameters, measured time per call on our RTX 3080 Ti
+    from vs_evaluation.model_advisor import by_key, menu, menu_label, served_models
     served = served_models()
-    return available, served
+    return by_key, menu, menu_label, served
 
 
 @app.cell
-def _(available, mo, served):
+def _(by_key, menu, menu_label, mo, served):
     # The live demo in three choices; everything else is under "Advanced" further down
-    simple_model = mo.ui.radio(options=available({
-        'Grounding DINO: open-vocabulary detector, fast': ('grounding_dino', ''),
-        'Gemma 4 E4B: small VLM on this laptop, thinks out loud': ('vlm', 'gemma-4-e4b'),
-        'Qwen 4 35B-A3B: larger VLM on this laptop, slower': ('vlm', 'qwen4-35b-a3b'),
-        'Claude Opus 5.5: large VLM in the cloud': ('vlm', 'claude-opus-5-5'),
-        'GPT-6.2 Sol: mid-size VLM in the cloud': ('vlm', 'gpt-6.2-sol'),
-    }, served), value='Grounding DINO: open-vocabulary detector, fast', label='**1. Model**')
+    simple_model = mo.ui.radio(
+        options=menu(['dino_tiny', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'sol62'], served),
+        value=menu_label(by_key('dino_tiny')), label='**1. Model**')
     simple_target = mo.ui.dropdown(options={'blue box': 'blue_box', 'red can': 'red_can',
                                             'green cup': 'green_cup', 'yellow ball': 'yellow_ball'},
                                    value='blue box', label='target')
@@ -182,16 +179,17 @@ def _(mo):
 
 @app.cell
 def _(demo, mo):
-    # The chat comes from a small web server in this kernel (Demo.serve_trace), so it keeps
+    # The model trace comes from a small web server in this kernel (Demo.serve_trace), so it keeps
     # updating while the Run cell is busy, in step with Lichtblick. No UI element in here:
     # a cell that references one re-runs on every tick and would reload the frame
     _port = demo.serve_trace(css=(mo.notebook_dir() / 'demo.css').read_text())
     mo.vstack([
         mo.md('## What the model sees, thinks and answers'),
-        mo.md('Every model call as a chat, newest at the bottom: the camera image and prompt the pipeline '
-              'sends, the model\'s reasoning (Gemma 4 thinks out loud; Grounding DINO shows its '
-              'scored candidates), the raw answer, and what the pipeline does with it.'),
-        mo.Html(f'<iframe src="http://localhost:{_port}/" title="model chat" '
+        mo.md('The latest model call in full: the camera image and prompt the pipeline sends, the '
+              'model\'s reasoning (Gemma 4 thinks out loud; Grounding DINO shows its scored '
+              'candidates), the raw answer, and what the pipeline does with it. Below, the history '
+              'newest first: calls in a row with the same answer are counted, not repeated.'),
+        mo.Html(f'<iframe src="http://localhost:{_port}/" title="model trace" '
                 'style="width: 100%; height: 720px; border: 0;"></iframe>'),
     ])
     return
@@ -255,7 +253,7 @@ def _(prompt_custom, prompt_preset):
 
 
 @app.cell
-def _(available, mo, served):
+def _(by_key, menu, menu_label, mo, served):
     btn_reference = mo.ui.run_button(label='1 reference pose + detect')
     btn_capture = mo.ui.run_button(label='2 capture reference')
     btn_start = mo.ui.run_button(label='3 go to start')
@@ -270,17 +268,11 @@ def _(available, mo, served):
     # label -> (detector, model): the models of the final comparison. VLMs go through
     # scripts/vlm_gateway.py on the host, which starts llama-server (Qwen, Gemma with thinking)
     # or the CLI shim (Opus, Sol, Astra) on demand; the first load of a local VLM takes up to 2 min
-    model_choice = mo.ui.dropdown(options=available({
-        'Grounding DINO tiny': ('grounding_dino', ''),
-        'Grounding DINO base': ('grounding_dino', 'IDEA-Research/grounding-dino-base'),
-        'Qwen 4 35B-A3B (local)': ('vlm', 'qwen4-35b-a3b'),
-        'Gemma 4 E4B, thinking (local)': ('vlm', 'gemma-4-e4b'),
-        'Claude Opus 5.5 (cloud)': ('vlm', 'claude-opus-5-5'),
-        'GPT-6.2 Sol (cloud)': ('vlm', 'gpt-6.2-sol'),
-        'GPT-6.2 Astra (cloud, usage limit)': ('vlm', 'gpt-6.2-astra'),
-        'OWLv2': ('owlv2', ''),
-        'NVIDIA LocateAnything-3B (~1-2 s per call)': ('locate_anything', ''),
-    }, served), value='Grounding DINO tiny', label='foundation model')
+    model_choice = mo.ui.dropdown(
+        options=menu(['dino_tiny', 'dino_base', 'owlv2', 'florence2', 'yolo_world',
+                      'locate_anything', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'sol62', 'astra62'],
+                     served),
+        value=menu_label(by_key('dino_tiny')), label='foundation model')
     btn_model = mo.ui.run_button(label='load model')
     # Stops llama-server: frees VRAM and RAM for Unity & co., the next VLM request reloads it
     btn_unload = mo.ui.run_button(label='unload local VLM', kind='warn')
@@ -324,7 +316,7 @@ def _(demo, gz_gui):
 def _(btn_capture, btn_clear, btn_light, btn_lost, btn_model, btn_occlude, btn_reference,
       btn_servo, btn_start, btn_unload, gz_gui, light, mo, model_choice, occlusion,
       prompt_custom, prompt_preset, servo_prompt, start, target, verifier_switch):
-    mo.accordion({'Advanced: step by step, all seven models, disturbances, safe stop': mo.vstack([
+    mo.accordion({'Advanced: step by step, all models, disturbances, safe stop': mo.vstack([
         gz_gui,
         mo.hstack([model_choice, btn_model, btn_unload, verifier_switch], justify='start'),
         mo.hstack([target, start, prompt_preset], justify='start'),
@@ -345,7 +337,8 @@ def _(mo, served):
     from vs_evaluation import model_advisor as advisor
     hw = advisor.detect_hardware()
     rows = advisor.plan(hw, served)
-    runnable = {r['model']: r['key'] for r in rows if r['runs here'] != 'no'}
+    runnable = {advisor.menu_label(advisor.by_key(r['key'])): r['key'] for r in rows
+                if r['runs here'] != 'no'}
     pick = mo.ui.multiselect(options=runnable, label='download')
     btn_download = mo.ui.run_button(label='download selected')
     use_model = mo.ui.dropdown(options=runnable, label='load one of them')

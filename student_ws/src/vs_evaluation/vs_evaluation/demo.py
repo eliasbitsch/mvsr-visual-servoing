@@ -29,22 +29,20 @@ POS_TOL, ROT_TOL = 0.005, 2.0
 IDLE_RATE, SERVO_RATE = 2.0, 5.0
 
 
-# Page for Demo.serve_trace: fetches the chat every second, redraws only when it changed
+# Page for Demo.serve_trace: fetches the model trace every second, redraws only when it changed
 TRACE_PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; }
 /*CSS*/
 .vs-trace-list { max-height: none; }
 img { max-width: 100%; }
-</style></head><body><div id="chat"></div><script>
+</style></head><body><div id="trace"></div><script>
 let last = '';
 async function tick() {
   try {
     const text = await (await fetch('/fragment', {cache: 'no-store'})).text();
     if (text !== last) {
       last = text;
-      document.getElementById('chat').innerHTML = text;
-      window.scrollTo(0, document.body.scrollHeight);  // newest call is at the bottom
-      setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 100);
+      document.getElementById('trace').innerHTML = text;
     }
   } catch (e) {}
   setTimeout(tick, 1000);
@@ -117,6 +115,32 @@ def _stamp(msg):
     return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9, time.monotonic()
 
 
+SAME_BOX_PX = 25  # model trace: boxes closer than this count as the same answer
+
+
+def _found(t):
+    return t['chosen'] is not None and bool(t['boxes'])
+
+
+def _same_answer(a, b):
+    """Two model calls with the same answer: model, prompt, outcome and a box within SAME_BOX_PX."""
+    if (a['model'], a['prompt'], _found(a), a.get('error')) != \
+            (b['model'], b['prompt'], _found(b), b.get('error')):
+        return False
+    return not _found(a) or all(abs(p - q) <= SAME_BOX_PX
+                                for p, q in zip(a['boxes'][0]['box'], b['boxes'][0]['box']))
+
+
+def _outcome(t, esc):
+    if _found(t):
+        b = t['boxes'][0]['box']
+        return (f'<span class="vs-ok">target found</span> ({b[0]:.0f}, {b[1]:.0f}) to '
+                f'({b[2]:.0f}, {b[3]:.0f}) px')
+    if t.get('error'):
+        return f'<span class="vs-none">{esc(t["error"])}</span>'
+    return '<span class="vs-none">no target</span>'
+
+
 class Demo(Recorder):
 
     def __init__(self):
@@ -172,9 +196,9 @@ class Demo(Recorder):
                 del self.trace_images[old]
 
     def serve_trace(self, port=2719, css=''):
-        """Serve the model chat over HTTP from a thread; returns the port.
+        """Serve the model trace over HTTP from a thread; returns the port.
 
-        A marimo cell cannot redraw while another cell runs, so the chat in the notebook stood
+        A marimo cell cannot redraw while another cell runs, so the trace in the notebook stood
         still during a Run (it lagged Lichtblick by the whole run). The page polls /fragment
         every second instead, independent of the kernel. New calls still arrive through the
         node's subscriptions, which every running cell and the idle refresh spin.
@@ -215,57 +239,70 @@ class Demo(Recorder):
         threading.Thread(target=self._trace_server.serve_forever, daemon=True).start()
         return port
 
-    def model_trace(self, n=6):
-        """The last model calls as a chat: what the model got, how it reasoned, what it answered,
-        and what the pipeline did with it. Oldest on top, newest at the bottom."""
+    def model_trace(self, rows=12):
+        """The latest model call in full (camera image, reasoning or candidates, answer, what the
+        pipeline does with it), then the history newest first, one row per distinct answer:
+        a fast detector called every second repeats the same answer, those calls are counted
+        instead of listed. Same layout as the Lichtblick panel (docker/lichtblick-model-trace)."""
         import base64
         import html
         esc = html.escape
         if not self.traces:
             return ('<div class="vs-trace-empty">No model call yet: the model runs when a target '
                     'is detected (reference pose, or the tracker lost it).</div>')
-        out = []
-        for t in list(self.traces)[-n:]:  # like a chat: newest at the bottom
+
+        def thumb(t, cls):
             img = self.trace_images.get(t['id'])
-            thumb = (f'<img class="vs-trace-img" src="data:image/jpeg;base64,'
-                     f'{base64.b64encode(img).decode()}">' if img else '')
-            when = time.strftime('%H:%M:%S', time.localtime(t['time']))
-            request = (f'<details><summary>full instruction</summary><pre>{esc(t["request"])}'
-                       f'</pre></details>' if t.get('request') else '')
-            if t.get('reasoning'):
-                thinking = (f'<details open><summary>reasoning</summary>'
-                            f'<pre>{esc(t["reasoning"].strip())}</pre></details>')
-            elif t['detector'] != 'vlm' and t['boxes']:
-                # Open-vocabulary detector: no text, but its candidates show how it decided
-                cands = ''.join(f'<li>{esc(b["label"] or "?")}: score {b["score"]:.2f}</li>'
-                                for b in t['boxes'])
-                thinking = (f'<details open><summary>candidates (text-image matching)</summary>'
-                            f'<ul>{cands}</ul></details>')
+            return (f'<img class="{cls}" src="data:image/jpeg;base64,'
+                    f'{base64.b64encode(img).decode()}">' if img else '')
+
+        groups = []  # [first, last, count, min latency, max latency]
+        for t in list(self.traces):
+            g = groups[-1] if groups else None
+            if g and _same_answer(g[1], t):
+                g[1], g[2] = t, g[2] + 1
+                g[3], g[4] = min(g[3], t['latency_s']), max(g[4], t['latency_s'])
             else:
-                thinking = ''
-            answer = (f'<div class="vs-trace-label">answer</div><pre>{esc(t["answer"].strip())}'
-                      f'</pre>' if t.get('answer') else '')
-            if t['chosen'] is not None:
-                b = t['boxes'][0]['box']
-                result = (f'<span class="vs-ok">target found</span> box ({b[0]:.0f}, {b[1]:.0f}) '
-                          f'to ({b[2]:.0f}, {b[3]:.0f}) px &rarr; the tracker follows it, IBVS servos')
-            elif t.get('error'):
-                result = (f'<span class="vs-none">{esc(t["error"])}</span> &rarr; no box, '
-                          'the robot does not move')
-            else:
-                result = ('<span class="vs-none">no target</span> &rarr; nothing to track, '
-                          'the robot does not move')
-            if t.get('verifier_dropped'):
-                result += f' (verifier dropped {t["verifier_dropped"]} box(es))'
-            out.append(
-                f'<div class="vs-trace">'
-                f'<div class="vs-msg vs-user"><div class="vs-trace-head">pipeline &rarr; '
-                f'{esc(t["model"])} <span class="vs-trace-time">{when}</span></div>{thumb}'
-                f'<div>find: <b>"{esc(t["prompt"])}"</b></div>{request}</div>'
-                f'<div class="vs-msg vs-model"><div class="vs-trace-head">{esc(t["model"])} '
-                f'<span class="vs-trace-time">{t["latency_s"]:.2f} s</span></div>'
-                f'{thinking}{answer}<div class="vs-trace-result">{result}</div></div></div>')
-        return '<div class="vs-trace-list">' + ''.join(out) + '</div>'
+                groups.append([t, t, 1, t['latency_s'], t['latency_s']])
+
+        t = groups[-1][1]
+        when = time.strftime('%H:%M:%S', time.localtime(t['time']))
+        if t.get('reasoning'):
+            thinking = (f'<div class="vs-trace-label">reasoning</div>'
+                        f'<pre>{esc(t["reasoning"].strip())}</pre>')
+        elif t['detector'] != 'vlm' and t['boxes']:
+            # Open-vocabulary detector: no text, but its candidates show how it decided
+            cands = ', '.join(f'{esc(b["label"] or "?")} {b["score"]:.2f}' for b in t['boxes'])
+            thinking = (f'<div class="vs-trace-label">candidates (text-image matching)</div>'
+                        f'<div>{cands}</div>')
+        else:
+            thinking = ''
+        answer = (f'<div class="vs-trace-label">answer</div><pre>{esc(t["answer"].strip())}'
+                  f'</pre>' if t.get('answer') else '')
+        request = (f'<details><summary>full instruction</summary><pre>{esc(t["request"])}'
+                   f'</pre></details>' if t.get('request') else '')
+        then = ('the tracker follows it, IBVS servos' if t['chosen'] is not None
+                else 'the robot does not move')
+        dropped = (f' (verifier dropped {t["verifier_dropped"]} box(es))'
+                   if t.get('verifier_dropped') else '')
+        now = (f'<div class="vs-trace-now">{thumb(t, "vs-trace-img")}<div class="vs-trace-text">'
+               f'<div class="vs-trace-head">{esc(t["model"])} &middot; find "{esc(t["prompt"])}"'
+               f'<span class="vs-trace-time">{when}, {t["latency_s"]:.2f} s</span></div>'
+               f'{thinking}{answer}<div class="vs-trace-result">{_outcome(t, esc)} &rarr; {then}'
+               f'{dropped}</div>{request}</div></div>')
+
+        out = []
+        for first, last, count, lo, hi in reversed(groups[-rows:]):
+            when = time.strftime('%H:%M:%S', time.localtime(first['time']))
+            lat = f'{lo:.2f}-{hi:.2f} s' if count > 1 and hi - lo >= 0.01 else f'{last["latency_s"]:.2f} s'
+            times = f'&times;{count}, ' if count > 1 else ''
+            out.append(f'<div class="vs-trace-row">{thumb(first, "vs-trace-thumb")}'
+                       f'<span class="vs-trace-time">{when}</span>'
+                       f'<span>{esc(first["model"])} "{esc(first["prompt"])}" &rarr; '
+                       f'{_outcome(last, esc)}</span>'
+                       f'<span class="vs-trace-count">{times}{lat}</span></div>')
+        return (f'<div class="vs-trace-list">{now}<div class="vs-trace-label">history (identical '
+                f'answers in a row are counted)</div>{"".join(out)}</div>')
 
     def on_feat(self, m):
         super().on_feat(m)

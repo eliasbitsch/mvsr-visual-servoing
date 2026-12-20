@@ -19,6 +19,7 @@ try {
     const stamp = String(h);
     if (localStorage.getItem('vs-layout-hash') !== stamp) {
       indexedDB.deleteDatabase('lichtblick-layouts');
+      localStorage.removeItem('studio.layout');  // the open layout is kept here as well
       localStorage.setItem('vs-layout-hash', stamp);
     }
   }

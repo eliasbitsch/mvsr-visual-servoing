@@ -66,8 +66,11 @@ class PerceptionNode(Node):
             'verifier': 'none', 'verifier_threshold': -1.0,
             # Set by the node itself: the verifier name once it is loaded (runtime switch)
             'verifier_loaded': '',
-            # Set by the node itself: "<detector>|<model>" once that detector is loaded
+            # Set by the node itself: "<detector>|<model>|<device>" once that detector is loaded
             'detector_loaded': '',
+            # "<detector>|<model>": detector and weights in one change, so a switch loads once
+            # (the Lichtblick prompt bar sets one parameter per call)
+            'detector_select': '',
             # How the mask becomes features (features.SHAPES): 'moments' (centroid, area,
             # principal axis) or 'circle' (smallest enclosing circle, for round targets: stays
             # right under partial occlusion). The evaluation sets it per target
@@ -175,7 +178,9 @@ class PerceptionNode(Node):
         return verifier
 
     def mark_loaded(self):
-        self.set_parameters([Parameter('detector_loaded', Parameter.Type.STRING,
+        self.set_parameters([Parameter('detector', Parameter.Type.STRING, self.det_name),
+                             Parameter('detector_model', Parameter.Type.STRING, self.det_model),
+                             Parameter('detector_loaded', Parameter.Type.STRING,
                                        f'{self.det_name}|{self.det_model}|{self.device}'),
                              Parameter('verifier_loaded', Parameter.Type.STRING,
                                        self.verifier_name)])
@@ -261,7 +266,13 @@ class PerceptionNode(Node):
                 self.device = resolve_device(c.value)
                 self.tracker_args['device'] = self.device
                 self.reload_detector.set()
+            elif c.name == 'detector_select' and c.value and hasattr(self, 'reload_detector'):
+                self.det_name, _, self.det_model = c.value.partition('|')
+                self.reload_detector.set()
             elif c.name in ('detector', 'detector_model') and hasattr(self, 'reload_detector'):
+                # mark_loaded writes the loaded names back: the same value is no switch
+                if c.value == (self.det_name if c.name == 'detector' else self.det_model):
+                    continue
                 if c.name == 'detector':
                     self.det_name = c.value
                 else:

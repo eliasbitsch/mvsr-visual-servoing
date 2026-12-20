@@ -1,16 +1,29 @@
-# VS model trace (Lichtblick panel)
+# VS model trace (Lichtblick panels)
 
-Chat view of every foundation-model call of the visual servoing pipeline: the image and prompt the
-pipeline sends, the model's reasoning (Gemma 4 thinking; Grounding DINO's scored candidates), its
-raw answer, and what the pipeline does with it (SAM 2 tracks the box, or the robot stays).
+Three panels for the visual servoing pipeline:
 
-Reads `/vs/detector_trace` (std_msgs/String, JSON) and `/vs/detector_input/compressed`, both
-published by `vs_perception/perception_node.py`.
+- **Model trace** (titled "Foundation model: camera, chat, prompt"): on top the live camera image
+  with the pipeline's mask and box (`/vs/debug_image/compressed`), replaced in place. Below it the
+  chat, text only: the prompts, and per model call the reasoning (VLMs) or the scored candidates
+  (detectors), the raw answer and what the pipeline does with it. Calls in a row with the same
+  answer raise a counter on one bubble, so a detector called every second does not flood the chat.
+  At the bottom a prompt bar: model list (`/vs/model_menu` from `viz_relay.py`: name, parameters,
+  time per call on our RTX 3080 Ti; VLMs only while their server runs) and the prompt; it sets the
+  parameters `detector_select` and `prompt` of `/perception_node`. Reads `/vs/detector_trace`
+  (std_msgs/String, JSON, one per model call) from `vs_perception/perception_node.py`.
+- **Tracking status**: one line above the camera image (`/vs/track_status`).
+- **Robot remote**: hold a triangle and the tool moves forward/back/left/right (base x/y) or up/down
+  (z) at the chosen speed, orientation kept; the house in the middle drives to the start pose.
+  Keyboard with the panel focused: arrows or WASD, PageUp/PageDown or E/Q. Publishes
+  `/vs/jog` (geometry_msgs/TwistStamped, 10 Hz while held) and calls `/ibvs_node/home`;
+  `ibvs_node` turns the velocity into joint velocities with the same differential inverse
+  kinematics it servos with (Jacobian, joint limits, safety guard), ignores it while servoing and
+  stops the arm 0.3 s after the last message.
 
-Install once per browser: drag `vs.model-trace-1.1.0.foxe` into the Lichtblick window. The default
-layout (`docker/lichtblick-layout.json`) already places the panel in the right column. Lichtblick
-names the panel after the extension's `displayName` (`VS model trace.Model trace`), so a renamed
-`displayName` needs the layout changed too.
+Install once per browser: drag `vs.model-trace-1.2.0.foxe` into the Lichtblick window (the
+lichtblick container installs it by itself). The default layout (`docker/lichtblick-layout.json`)
+already places the panels. Lichtblick names a panel after the extension's `displayName`
+(`VS model trace.Model trace`), so a renamed `displayName` needs the layout changed too.
 
 Rebuild after changes:
 

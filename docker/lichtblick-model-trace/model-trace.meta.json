@@ -1,9 +1,9 @@
 {
   "name": "model-trace",
   "displayName": "VS model trace",
-  "description": "Chat view of every foundation-model call of the visual servoing pipeline (topic /vs/detector_trace), newest at the bottom, and a tracking status panel for the camera view (topic /vs/track_status)",
+  "description": "Latest foundation-model call of the visual servoing pipeline with a history of distinct answers (topic /vs/detector_trace), a tracking status panel for the camera view (topic /vs/track_status) and a remote control for the arm (topic /vs/jog, service /ibvs_node/home)",
   "publisher": "vs",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MIT",
   "main": "./dist/extension.js",
   "keywords": [],
@@ -19,7 +19,7 @@
   "id": "vs.model-trace",
   "namespace": "local",
   "qualifiedName": "VS model trace",
-  "readme": "# VS model trace (Lichtblick panel)\n\nChat view of every foundation-model call of the visual servoing pipeline: the image and prompt the\npipeline sends, the model's reasoning (Gemma 4 thinking; Grounding DINO's scored candidates), its\nraw answer, and what the pipeline does with it (SAM 2 tracks the box, or the robot stays).\n\nReads `/vs/detector_trace` (std_msgs/String, JSON) and `/vs/detector_input/compressed`, both\npublished by `vs_perception/perception_node.py`.\n\nInstall once per browser: drag `vs.model-trace-1.1.0.foxe` into the Lichtblick window. The default\nlayout (`docker/lichtblick-layout.json`) already places the panel in the right column. Lichtblick\nnames the panel after the extension's `displayName` (`VS model trace.Model trace`), so a renamed\n`displayName` needs the layout changed too.\n\nRebuild after changes:\n\n```bash\nnpm install\nnpm run package      # writes vs.model-trace-<version>.foxe\n```\n",
+  "readme": "# VS model trace (Lichtblick panels)\n\nThree panels for the visual servoing pipeline:\n\n- **Model trace** (titled \"Foundation model: camera, chat, prompt\"): on top the live camera image\n  with the pipeline's mask and box (`/vs/debug_image/compressed`), replaced in place. Below it the\n  chat, text only: the prompts, and per model call the reasoning (VLMs) or the scored candidates\n  (detectors), the raw answer and what the pipeline does with it. Calls in a row with the same\n  answer raise a counter on one bubble, so a detector called every second does not flood the chat.\n  At the bottom a prompt bar: model list (`/vs/model_menu` from `viz_relay.py`: name, parameters,\n  time per call on our RTX 3080 Ti; VLMs only while their server runs) and the prompt; it sets the\n  parameters `detector_select` and `prompt` of `/perception_node`. Reads `/vs/detector_trace`\n  (std_msgs/String, JSON, one per model call) from `vs_perception/perception_node.py`.\n- **Tracking status**: one line above the camera image (`/vs/track_status`).\n- **Robot remote**: hold a triangle and the tool moves forward/back/left/right (base x/y) or up/down\n  (z) at the chosen speed, orientation kept; the house in the middle drives to the start pose.\n  Keyboard with the panel focused: arrows or WASD, PageUp/PageDown or E/Q. Publishes\n  `/vs/jog` (geometry_msgs/TwistStamped, 10 Hz while held) and calls `/ibvs_node/home`;\n  `ibvs_node` turns the velocity into joint velocities with the same differential inverse\n  kinematics it servos with (Jacobian, joint limits, safety guard), ignores it while servoing and\n  stops the arm 0.3 s after the last message.\n\nInstall once per browser: drag `vs.model-trace-1.2.0.foxe` into the Lichtblick window (the\nlichtblick container installs it by itself). The default layout (`docker/lichtblick-layout.json`)\nalready places the panels. Lichtblick names a panel after the extension's `displayName`\n(`VS model trace.Model trace`), so a renamed `displayName` needs the layout changed too.\n\nRebuild after changes:\n\n```bash\nnpm install\nnpm run package      # writes vs.model-trace-<version>.foxe\n```\n",
   "changelog": "# Changelog\r\n\r\n## 1.1.0\r\n\r\n- Chat in reading order: newest call at the bottom, scrolled into view\r\n- New panel \"Tracking status\": target, model, servo state and timing as text for the camera view\r\n\r\n## 1.0.0\r\n\r\n- Chat view of /vs/detector_trace with the model input image\r\n",
-  "size": 12447
+  "size": 25067
 }

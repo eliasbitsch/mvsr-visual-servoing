@@ -39,7 +39,9 @@ if (-not $keep -and $Mode -ne "stop") {
 
 # 4. start.sh inside WSL, in this repository
 $repo = (& wsl.exe -d $distro -- wslpath -a ($PSScriptRoot -replace '\\', '/')).Trim() -replace '/scripts$', ''
-& wsl.exe -d $distro -- bash -lc "cd '$repo' && bash ./start.sh $Mode"
+# 2>&1 inside WSL: PowerShell 5.1 turns stderr lines of native programs (docker compose progress)
+# into errors when the output is redirected, which would stop this script
+& wsl.exe -d $distro -- bash -lc "cd '$repo' && bash ./start.sh $Mode 2>&1"
 $code = $LASTEXITCODE
 if ($Mode -eq "stop") {
     Get-CimInstance Win32_Process -Filter "Name='wsl.exe'" |

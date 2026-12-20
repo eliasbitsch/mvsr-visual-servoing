@@ -8,6 +8,10 @@ VRAM figures: weights at the precision we run them plus about 1 GB for activatio
 context and (for VLMs) the vision encoder. Measured on the RTX 3080 Ti (16 GB) where marked;
 the 4 GB figures are from the RTX 3050 runs (Philip, 20.11.: Gemma 4 E2B and Qwen3-VL 4B ran
 next to SAM 2 on 4 GB), so they are tight, not padded.
+
+Time per call (rtx): median on our RTX 3080 Ti Laptop GPU (16 GB). Detectors: 10 calls on
+docs/sample_frame.png ("blue box", 640x480) with nothing else on the GPU (20.12.); VLMs: median
+model call in the closed loop (data/eval/pipeline_timing.csv); cloud models: round trip.
 """
 import json
 import os
@@ -56,48 +60,66 @@ class ModelOption:
     # loop), 'no' (too slow or too large for a CPU). Estimates, except where the note says measured
     cpu: str = 'no'
     alt: str = ''        # key of the next smaller option (fewer parameters / fewer bits)
+    rtx: str = ''        # measured time per call on our RTX 3080 Ti ('' = not measured there)
 
 
 CATALOG = [
     ModelOption('dino_tiny', 'Grounding DINO tiny', 'grounding_dino', '', 2.0, '172 M', 'hf',
-                'detector, ~0.5 s per call on the 3080 Ti; 24-28 s on 8 CPU cores next to Gazebo '
-                'in software rendering (measured 20.12.); main pipeline', cpu='ok'),
+                'detector, main pipeline; about 5 s per call on a 20-core CPU (measured 20.12.)',
+                cpu='ok', rtx='0.29 s'),
     ModelOption('dino_base', 'Grounding DINO base', 'grounding_dino',
                 'IDEA-Research/grounding-dino-base', 2.5, '232 M', 'hf', 'detector', cpu='ok',
-                alt='dino_tiny'),
+                alt='dino_tiny', rtx='0.39 s'),
     ModelOption('owlv2', 'OWLv2 base', 'owlv2', '', 2.0, '155 M', 'hf',
-                'detector, also by example image', cpu='ok'),
+                'detector, also by example image', cpu='ok', rtx='0.29 s'),
     ModelOption('florence2', 'Florence-2 base', 'florence2', 'florence-community/Florence-2-base',
-                1.0, '230 M', 'hf', 'detector (phrase grounding)', cpu='ok'),
+                1.0, '230 M', 'hf', 'detector (phrase grounding)', cpu='ok', rtx='0.63 s'),
     ModelOption('yolo_world', 'YOLO-World v2 S', 'yolo_world', '', 1.0,
                 '~13 M + CLIP text encoder (estimate)', 'ultralytics',
-                'fastest open-vocabulary detector, weaker on descriptions', cpu='ok'),
+                'fastest open-vocabulary detector, weaker on descriptions', cpu='ok', rtx='0.04 s'),
     ModelOption('locate_anything', 'NVIDIA LocateAnything-3B', 'locate_anything', '', 9.0, '3.8 B', 'hf',
-                'grounding VLM, 0.4-2 s per call, 8.9 GB measured; non-commercial research licence',
-                alt='dino_base'),
+                'grounding VLM, 8.9 GB measured; non-commercial research licence',
+                alt='dino_base', rtx='2.4 s'),
     ModelOption('qwen3vl_2b', 'Qwen3-VL 2B (4-bit)', 'vlm', 'qwen3-vl:2b', 2.5, '~2 B (name)', 'ollama',
                 'smallest Qwen VLM', cpu='slow', alt='dino_tiny'),
     ModelOption('gemma4_e2b', 'Gemma 4 E2B (4-bit)', 'vlm', 'gemma4:e2b', 3.0, '~2 B (name)', 'ollama',
-                'small VLM, ran on a 4 GB RTX 3050 with thinking off', cpu='slow', alt='dino_tiny'),
+                'small VLM, 1.8 s per call on a 4 GB RTX 3050 with thinking off', cpu='slow',
+                alt='dino_tiny'),
     ModelOption('qwen3vl_4b', 'Qwen3-VL 4B (4-bit)', 'vlm', 'qwen3-vl:4b', 3.5, '~4 B (name)', 'ollama',
-                'small VLM; on 4 GB force all layers onto the GPU '
-                '(scripts/ollama/qwen3-vl-gpu-4b.Modelfile)', cpu='slow', alt='qwen3vl_2b'),
+                'small VLM, 1.15 s per call alone on a 4 GB RTX 3050; there force all layers onto '
+                'the GPU (scripts/ollama/qwen3-vl-gpu-4b.Modelfile)', cpu='slow', alt='qwen3vl_2b'),
     ModelOption('gemma4_e4b_ollama', 'Gemma 4 E4B (4-bit, Ollama)', 'vlm', 'gemma4:e4b', 6.0,
                 '4.7 B', 'ollama', 'VLM, thinks out loud', alt='gemma4_e2b'),
     ModelOption('qwen3vl_8b', 'Qwen3-VL 8B (4-bit)', 'vlm', 'qwen3-vl:8b-instruct', 7.0, '~8 B (name)',
                 'ollama', 'VLM', alt='qwen3vl_4b'),
     ModelOption('gemma4_e4b', 'Gemma 4 E4B (llama.cpp)', 'vlm', 'gemma-4-e4b', 6.0, '4.7 B', 'gguf',
                 'VLM of the final comparison; host llama.cpp (scripts/gguf_vlm_server.py)',
-                alt='gemma4_e2b'),
+                alt='gemma4_e2b', rtx='3.8 s'),
     ModelOption('qwen4_35b', 'Qwen 4 35B-A3B (2-bit)', 'vlm', 'qwen4-35b-a3b', 12.0,
                 '36 B (3.9 B active)', 'gguf',
-                'largest local VLM of the final comparison (measured 3080 Ti 16 GB)', alt='qwen3vl_8b'),
+                'largest local VLM of the final comparison (measured 3080 Ti 16 GB)', alt='qwen3vl_8b',
+                rtx='6.0 s'),
     ModelOption('opus55', 'Claude Opus 5.5', 'vlm', 'claude-opus-5-5', 0.0,
-                '~3.5 T (estimate)', 'cloud', 'needs a Claude subscription and the logged-in CLI; '
-                '~8 s per call'),
+                '~3.5 T (estimate)', 'cloud', 'needs a Claude subscription and the logged-in CLI',
+                rtx='7.9 s (cloud)'),
     ModelOption('sol62', 'GPT-6.2 Sol', 'vlm', 'gpt-6.2-sol', 0.0, 'not published', 'cloud',
                 'needs a ChatGPT subscription and the logged-in Codex CLI; mid-size GPT model'),
+    ModelOption('astra62', 'GPT-6.2 Astra', 'vlm', 'gpt-6.2-astra', 0.0, 'not published', 'cloud',
+                'needs a ChatGPT subscription and the logged-in Codex CLI; hits the usage limit',
+                rtx='10.3 s (cloud)'),
 ]
+
+
+def menu_label(m):
+    """'Grounding DINO tiny · 172 M · 0.29 s per call': the label of every model list."""
+    time = f'{m.rtx} per call' if m.rtx else 'time not measured'
+    return f'{m.label} · {m.params} · {time}'
+
+
+def menu(keys, served=frozenset()):
+    """{label: (detector, model)} for a model list; VLMs only if the endpoint serves them."""
+    return available({menu_label(by_key(k)): (by_key(k).detector, by_key(k).model)
+                      for k in keys}, served)
 # Default Hugging Face repo per detector, when the option names no weights variant
 HF_REPOS = {'grounding_dino': 'IDEA-Research/grounding-dino-tiny',
             'owlv2': 'google/owlv2-base-patch16-ensemble',
@@ -199,6 +221,7 @@ def plan(hw, served=frozenset()):
             alt = 'not attached (README: Attaching a VLM)'
         rows.append({'key': m.key, 'model': m.label, 'parameters': m.params,
                      'GPU memory': f'~{m.vram_gb:g} GB' if m.vram_gb else '-',
+                     'per call (3080 Ti)': m.rtx or 'not measured',
                      'runs here': where or 'no', 'smaller option': alt, 'note': m.note})
     return rows
 
