@@ -247,9 +247,11 @@ Convergence time runs from the start until the error entered the controller's th
 before commit 779e806 included it and read about 1 s longer. Older `summary.csv` files get the
 new columns (empty) when a block is resumed.
 
-Success means converged within the timeout (60 s) and within 5 mm and 2 deg of the reference pose.
-Round objects (can, cup, ball) have no observable yaw, so their rotation error ignores it; the box
-is compared modulo 180 deg. Tolerances: `--pos-tol`, `--rot-tol`.
+Success follows the state of the art (ViT-VS, IROS 2025; DMLVS): converged within the timeout
+(60 s), and position and rotation error reduced by more than 90 % of the error at the start
+(`--reduction`, defined in `vs_evaluation/error_metrics.py`). Round objects (can, cup, ball) have
+no observable yaw, so their rotation error ignores it; the box is compared modulo 180 deg; the
+rotation only counts where the start is turned. The end error itself is reported separately.
 
 ### Whole campaign in one go
 

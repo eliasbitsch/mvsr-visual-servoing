@@ -19,11 +19,11 @@ from sensor_msgs.msg import CameraInfo, CompressedImage
 from std_msgs.msg import String
 from vs_sim.motion import RobotMover
 
+from vs_evaluation.error_metrics import REDUCTION, series_success
 from vs_evaluation.run_eval import (SERIES_FIELDS, TARGETS, Recorder, move_model,
                                     remove_occluder, set_light, spawn_occluder, stop_metrics,
                                     symmetric_rot_err)
 
-POS_TOL, ROT_TOL = 0.005, 2.0
 # Perception frames per second (SAM 2 only as often as needed): the controller runs at 30 Hz on
 # the newest features, 5 Hz were enough to converge; standing still needs even less
 IDLE_RATE, SERVO_RATE = 2.0, 5.0
@@ -534,7 +534,10 @@ class Demo(Recorder):
             axes[1].plot(df.t, df[col], label=col)
         axes[1].set_title('camera velocity [m/s, rad/s]')
         axes[2].semilogy(df.t, df.gt_et * 1000, color='tab:purple')
-        axes[2].axhline(POS_TOL * 1000, color='tab:red', ls='--', lw=1, label='5 mm tolerance')
+        start = df.gt_et.dropna()
+        if len(start):  # success line: 90 % of the start error removed (ViT-VS)
+            axes[2].axhline((1 - REDUCTION) * start.iloc[0] * 1000, color='tab:red', ls='--',
+                            lw=1, label=f'{REDUCTION:.0%} of the start error removed')
         axes[2].set_title('position error, ground truth [mm]')
         for ax in axes:
             ax.set_xlabel('t [s]')
@@ -548,7 +551,7 @@ class Demo(Recorder):
         last = df.iloc[-1]
         feat_err = math.sqrt(sum(last[c] ** 2 for c in ['e_x', 'e_y', 'e_area', 'e_angle']
                                  if not math.isnan(last[c])))
-        ok = conv is not None and g[6] < POS_TOL and rot < ROT_TOL
+        ok = series_success(df, conv is not None, self.target)
         cam = df[['cam_x', 'cam_y', 'cam_z']].dropna().values
         path = float(np.linalg.norm(np.diff(cam, axis=0), axis=1).sum()) if len(cam) > 1 else 0.0
         v_max = float(np.linalg.norm(df[['v_x', 'v_y', 'v_z']].fillna(0).values, axis=1).max())
@@ -563,7 +566,7 @@ class Demo(Recorder):
               f' | final position error {g[6] * 1000:.2f} mm, rotation {rot:.2f} deg | '
               f'feature error {feat_err:.4f} | camera path {path * 1000:.0f} mm | '
               f'peak speed {v_max * 1000:.0f} mm/s | '
-              f'{"SUCCESS" if ok else "not within 5 mm / 2 deg"}')
+              f'{"SUCCESS" if ok else f"less than {REDUCTION:.0%} of the start error removed"}')
         return row
 
     def trajectories(self):

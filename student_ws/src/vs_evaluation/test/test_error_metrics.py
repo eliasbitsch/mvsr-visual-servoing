@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import pytest
 
@@ -39,11 +41,39 @@ def test_collect_skips_runs_without_servoing(tmp_path):
              'converged': int(o == 'converged'), 'final_pos_err_m': 0.004}
             for s, o in [(1, 'converged'), (2, 'not detected'), (3, 'lost test')]]
     pd.DataFrame(rows).to_csv(block / 'summary.csv', index=False)
-    series = pd.DataFrame({'t': [0.0, 1.0, 2.0], 'gt_et': [0.012, 0.006, 0.004]})
+    series = pd.DataFrame({'t': [0.0, 1.0, 2.0], 'gt_et': [0.012, 0.006, 0.004],
+                           'gt_rx': 0.0, 'gt_ry': 0.0, 'gt_rz': 0.0})
     for s in (1, 3):
         series.to_csv(block / 'runs' / f'red_can_S{s}.csv', index=False)
     df = em.collect(tmp_path)
     assert list(df['start']) == [1]
+    # success is recomputed from the series: 12 -> 4 mm removes only 67 % of the start error
+    assert list(df['success']) == [0]
     summary = em.summarise(df)
     assert summary.loc[0, 'reached_5mm'] == 1.0 and summary.loc[0, 'reached_2mm'] == 0.0
     assert np.isclose(summary.loc[0, 't_5mm_median'], 2.0)
+
+
+def test_error_reduced_needs_90_percent_in_position_and_rotation():
+    turned = math.radians(20.0)
+    assert em.error_reduced((0.10, turned), (0.009, math.radians(1.0)))
+    assert not em.error_reduced((0.10, turned), (0.011, math.radians(1.0)))   # 89 % only
+    assert not em.error_reduced((0.10, turned), (0.005, math.radians(3.0)))   # rotation 85 %
+    # A start without rotation (S1) has no rotation to reduce
+    assert em.error_reduced((0.10, math.radians(0.5)), (0.005, math.radians(0.8)))
+    assert not em.error_reduced((math.nan, math.nan), (0.001, 0.0))
+
+
+def test_series_success_ignores_the_yaw_of_round_targets():
+    yaw = math.radians(30.0)  # a yaw that stays: invisible on the can, a 30 deg error on the box
+    s = pd.DataFrame({'gt_et': [0.10, 0.004], 'gt_rx': [0.3, 0.0], 'gt_ry': [0.0, 0.0],
+                      'gt_rz': [yaw, yaw]})
+    assert em.series_success(s, True, 'red_can')
+    assert not em.series_success(s, True, 'blue_box')
+    assert not em.series_success(s, False, 'red_can')
+
+
+def test_symmetry_matches_the_targets():
+    run_eval = pytest.importorskip('vs_evaluation.run_eval')  # needs ROS
+    for target, (_, symmetry) in run_eval.ALL_TARGETS.items():
+        assert em.SYMMETRY.get(target, 'round') == symmetry, target

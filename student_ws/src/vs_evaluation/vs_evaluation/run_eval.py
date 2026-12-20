@@ -40,6 +40,7 @@ from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import Bool, Float64MultiArray, String
 from std_srvs.srv import Trigger
 from vs_evaluation import clutter, extra_objects
+from vs_evaluation.error_metrics import error_reduced, symmetric_rot_err
 from vs_interfaces.msg import ObjectFeatures
 from vs_sim.motion import RobotMover
 
@@ -158,33 +159,6 @@ def feature_shape(mode, symmetry):
     return 'circle' if mode == 'circle' and symmetry == 'round' else 'moments'
 
 
-def _rotvec_to_matrix(r):
-    theta = float(np.linalg.norm(r))
-    if theta < 1e-12:
-        return np.eye(3)
-    k = np.asarray(r) / theta
-    kx = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
-    return np.eye(3) + math.sin(theta) * kx + (1 - math.cos(theta)) * kx @ kx
-
-
-def _angle(R):
-    return math.acos(max(-1.0, min(1.0, (np.trace(R) - 1.0) / 2.0)))
-
-
-def symmetric_rot_err(rx, ry, rz, symmetry):
-    """Rotation error (rad) that ignores what the target's symmetry makes invisible.
-
-    (rx, ry, rz) is the rotation vector of R_d^T R_c in the desired camera frame (lab ground
-    truth). Exact angles: the earlier small-tilt version overstated the error at large yaw.
-    """
-    if any(math.isnan(v) for v in (rx, ry, rz)):
-        return math.nan
-    R = _rotvec_to_matrix((rx, ry, rz))
-    if symmetry == 'round':  # yaw invisible: angle between the optical axes only
-        return math.acos(max(-1.0, min(1.0, R[2, 2])))
-    if symmetry == 'pi':  # the box looks the same after half a turn about the optical axis
-        return min(_angle(R), _angle(np.diag([-1.0, -1.0, 1.0]) @ R))
-    return _angle(R)
 
 
 def stop_reason_label(status):
@@ -642,7 +616,13 @@ def final_result(rec, rows, g_final, conv_time, conv_sim, outcome, sim0, symmetr
                   final_rot_err_deg=round(rot, 3),
                   final_rot_err_raw_deg=round(math.degrees(g[7]), 3),
                   final_feature_err=round(feat_err, 5), detector_calls=rec.detections)
-    result['success'] = int(conv_time is not None and g[6] < args.pos_tol and rot < args.rot_tol)
+    # Success as in ViT-VS / DMLVS: converged and the error reduced by more than 90 %
+    i_et, i_rx = SERIES_FIELDS.index('gt_et'), SERIES_FIELDS.index('gt_rx')
+    first = next((r for r in rows if not math.isnan(r[i_et])), None)
+    start = ((first[i_et], symmetric_rot_err(*first[i_rx:i_rx + 3], symmetry))
+             if first else (math.nan, math.nan))
+    result['success'] = int(conv_time is not None
+                            and error_reduced(start, (g[6], math.radians(rot)), args.reduction))
     return result
 
 
@@ -746,8 +726,8 @@ def main():
                     help='--scene clutter: also place the hammer (negative-prompt counter test)')
     ap.add_argument('--starts', nargs='+', type=int, default=list(range(1, 9)))
     ap.add_argument('--timeout', type=float, default=60.0, help='seconds per run')
-    ap.add_argument('--pos-tol', type=float, default=0.005, help='success tolerance [m]')
-    ap.add_argument('--rot-tol', type=float, default=2.0, help='success tolerance [deg]')
+    ap.add_argument('--reduction', type=float, default=0.9,
+                    help='success: share of the start error the run has to remove (ViT-VS: 0.9)')
     ap.add_argument('--occlusion-after', type=float,
                     help='spawn the occluder this many seconds into each run instead of before it '
                          '(tests the tracker, not the detection under occlusion)')
