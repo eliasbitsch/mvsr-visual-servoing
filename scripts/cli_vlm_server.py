@@ -30,6 +30,13 @@ CLI = os.environ.get('VLM_CLI', 'claude')
 SYSTEM = 'You are an object detector. Answer only with the requested JSON, no prose.'
 
 
+def installed_models():
+    """The models whose CLI is installed here: without the Claude CLI no claude-* model is listed,
+    without Codex no gpt-* model, so the demo app does not offer what cannot answer."""
+    have = {'claude': bool(shutil.which(CLI)), 'gpt': bool(shutil.which('codex'))}
+    return [m for m in MODELS if have[m.split('-')[0]]]
+
+
 def write_images(folder, images):
     """image1.jpg, image2.jpg, ... in request order (an example image comes first)."""
     paths = [Path(folder) / f'image{i}.jpg' for i in range(1, len(images) + 1)]
@@ -91,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
         Handler.last_request = time.time()
         if self.path.rstrip('/').endswith('/models'):
             self._send(200, {'object': 'list', 'data': [{'id': m, 'object': 'model'}
-                                                        for m in MODELS]})
+                                                        for m in installed_models()]})
         else:
             self._send(404, {'error': 'not found'})
 

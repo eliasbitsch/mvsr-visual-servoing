@@ -17,6 +17,29 @@ import urllib.request
 from dataclasses import dataclass
 
 OLLAMA_URL = os.environ.get('VS_OLLAMA_URL', 'http://localhost:11434')
+# OpenAI-compatible endpoint of detector:=vlm (README, "Attaching a VLM")
+VLM_URL = os.environ.get('VS_VLM_URL', 'http://localhost:11435/v1')
+
+
+def served_models(url=VLM_URL, timeout=2.0):
+    """Model names the VLM endpoint serves right now; empty when none is attached.
+
+    Local VLMs and the cloud models (Claude, GPT) are optional: without a server, or without the
+    subscription behind a cloud shim, they are simply not offered and Grounding DINO, OWLv2 and
+    the other detectors keep working.
+    """
+    try:
+        with urllib.request.urlopen(url.rstrip('/') + '/models', timeout=timeout) as resp:
+            data = json.load(resp)
+    except (OSError, ValueError):
+        return set()
+    return {m.get('id', '') for m in data.get('data', [])}
+
+
+def available(options, served):
+    """Keep the (detector, model) options that can run: every non-VLM detector, and VLMs only
+    if the endpoint serves them."""
+    return {label: opt for label, opt in options.items() if opt[0] != 'vlm' or opt[1] in served}
 
 
 @dataclass(frozen=True)
@@ -27,42 +50,59 @@ class ModelOption:
     model: str           # detector_model: HF id, Ollama tag or served VLM name
     vram_gb: float       # 0 = runs on the CPU / in the cloud
     params: str          # readable parameter count
-    source: str          # 'hf', 'ollama', 'gguf' (host llama.cpp), 'cloud'
+    source: str          # 'hf', 'ultralytics', 'ollama', 'gguf' (host llama.cpp), 'cloud'
     note: str = ''
+    # Without a GPU: 'ok' (seconds per call), 'slow' (tens of seconds, the tracker carries the
+    # loop), 'no' (too slow or too large for a CPU). Estimates, except where the note says measured
+    cpu: str = 'no'
+    alt: str = ''        # key of the next smaller option (fewer parameters / fewer bits)
 
 
 CATALOG = [
     ModelOption('dino_tiny', 'Grounding DINO tiny', 'grounding_dino', '', 2.0, '172 M', 'hf',
-                'detector, ~0.5 s per call; main pipeline (measured 3080 Ti)'),
+                'detector, ~0.5 s per call on the 3080 Ti; 24-28 s on 8 CPU cores next to Gazebo '
+                'in software rendering (measured 20.12.); main pipeline', cpu='ok'),
     ModelOption('dino_base', 'Grounding DINO base', 'grounding_dino',
-                'IDEA-Research/grounding-dino-base', 2.5, '232 M', 'hf', 'detector'),
+                'IDEA-Research/grounding-dino-base', 2.5, '232 M', 'hf', 'detector', cpu='ok',
+                alt='dino_tiny'),
     ModelOption('owlv2', 'OWLv2 base', 'owlv2', '', 2.0, '155 M', 'hf',
-                'detector, also by example image'),
-    ModelOption('locate_anything', 'NVIDIA LocateAnything-3B', 'locate_anything', '', 9.0, '3 B', 'hf',
-                'grounding VLM, 0.4-2 s per call, 8.9 GB measured; non-commercial research licence'),
+                'detector, also by example image', cpu='ok'),
+    ModelOption('florence2', 'Florence-2 base', 'florence2', 'florence-community/Florence-2-base',
+                1.0, '230 M', 'hf', 'detector (phrase grounding)', cpu='ok'),
+    ModelOption('yolo_world', 'YOLO-World v2 S', 'yolo_world', '', 1.0,
+                '~13 M + CLIP text encoder (estimate)', 'ultralytics',
+                'fastest open-vocabulary detector, weaker on descriptions', cpu='ok'),
+    ModelOption('locate_anything', 'NVIDIA LocateAnything-3B', 'locate_anything', '', 9.0, '3.8 B', 'hf',
+                'grounding VLM, 0.4-2 s per call, 8.9 GB measured; non-commercial research licence',
+                alt='dino_base'),
+    ModelOption('qwen3vl_2b', 'Qwen3-VL 2B (4-bit)', 'vlm', 'qwen3-vl:2b', 2.5, '~2 B (name)', 'ollama',
+                'smallest Qwen VLM', cpu='slow', alt='dino_tiny'),
     ModelOption('gemma4_e2b', 'Gemma 4 E2B (4-bit)', 'vlm', 'gemma4:e2b', 3.0, '~2 B (name)', 'ollama',
-                'small VLM, ran on a 4 GB RTX 3050 with thinking off'),
+                'small VLM, ran on a 4 GB RTX 3050 with thinking off', cpu='slow', alt='dino_tiny'),
     ModelOption('qwen3vl_4b', 'Qwen3-VL 4B (4-bit)', 'vlm', 'qwen3-vl:4b', 3.5, '~4 B (name)', 'ollama',
                 'small VLM; on 4 GB force all layers onto the GPU '
-                '(scripts/ollama/qwen3-vl-gpu-4b.Modelfile)'),
+                '(scripts/ollama/qwen3-vl-gpu-4b.Modelfile)', cpu='slow', alt='qwen3vl_2b'),
     ModelOption('gemma4_e4b_ollama', 'Gemma 4 E4B (4-bit, Ollama)', 'vlm', 'gemma4:e4b', 6.0,
-                '4.7 B', 'ollama', 'VLM, thinks out loud'),
+                '4.7 B', 'ollama', 'VLM, thinks out loud', alt='gemma4_e2b'),
     ModelOption('qwen3vl_8b', 'Qwen3-VL 8B (4-bit)', 'vlm', 'qwen3-vl:8b-instruct', 7.0, '~8 B (name)',
-                'ollama', 'VLM'),
+                'ollama', 'VLM', alt='qwen3vl_4b'),
     ModelOption('gemma4_e4b', 'Gemma 4 E4B (llama.cpp)', 'vlm', 'gemma-4-e4b', 6.0, '4.7 B', 'gguf',
-                'VLM of the final comparison; host llama.cpp (scripts/gguf_vlm_server.py)'),
+                'VLM of the final comparison; host llama.cpp (scripts/gguf_vlm_server.py)',
+                alt='gemma4_e2b'),
     ModelOption('qwen4_35b', 'Qwen 4 35B-A3B (2-bit)', 'vlm', 'qwen4-35b-a3b', 12.0,
                 '36 B (3.9 B active)', 'gguf',
-                'largest local VLM of the final comparison (measured 3080 Ti 16 GB)'),
+                'largest local VLM of the final comparison (measured 3080 Ti 16 GB)', alt='qwen3vl_8b'),
     ModelOption('opus55', 'Claude Opus 5.5', 'vlm', 'claude-opus-5-5', 0.0,
-                '~3.5 T (estimate)', 'cloud', 'needs the Claude CLI login; ~8 s per call'),
+                '~3.5 T (estimate)', 'cloud', 'needs a Claude subscription and the logged-in CLI; '
+                '~8 s per call'),
     ModelOption('sol62', 'GPT-6.2 Sol', 'vlm', 'gpt-6.2-sol', 0.0, 'not published', 'cloud',
-                'needs the Codex CLI login; mid-size GPT model'),
+                'needs a ChatGPT subscription and the logged-in Codex CLI; mid-size GPT model'),
 ]
 # Default Hugging Face repo per detector, when the option names no weights variant
 HF_REPOS = {'grounding_dino': 'IDEA-Research/grounding-dino-tiny',
             'owlv2': 'google/owlv2-base-patch16-ensemble',
-            'locate_anything': 'nvidia/LocateAnything-3B'}
+            'locate_anything': 'nvidia/LocateAnything-3B',
+            'florence2': 'florence-community/Florence-2-base'}
 # SAM 2.1 tiny (39 M parameters, ~0.5 GB) runs next to every model as the tracker
 TRACKER_VRAM_GB = 0.5
 
@@ -112,6 +152,57 @@ def recommend(vram_gb, headroom_gb=0.0):
     return fits, too_big
 
 
+def detect_hardware():
+    """GPU (or None), RAM and CPU cores of this machine (inside the container: what it may use)."""
+    ram_gb = None
+    try:
+        with open('/proc/meminfo') as fh:
+            ram_gb = round(int(fh.readline().split()[1]) / 1024 ** 2, 1)  # MemTotal in kB
+    except (OSError, ValueError, IndexError):
+        pass
+    return {'gpu': detect_gpu(), 'ram_gb': ram_gb, 'cpu_cores': os.cpu_count()}
+
+
+def by_key(key):
+    return next(m for m in CATALOG if m.key == key)
+
+
+def runs_where(m, hw, served=frozenset()):
+    """'GPU', 'CPU', 'CPU (slow)', 'cloud' or '' (does not run here) for one option."""
+    if m.source == 'cloud':
+        return 'cloud' if m.model in served else ''
+    gpu = hw.get('gpu')
+    if gpu and m.vram_gb + TRACKER_VRAM_GB <= gpu['vram_gb']:
+        return 'GPU'
+    # On the CPU the weights sit in RAM; keep 4 GB for simulation and ROS
+    ram = hw.get('ram_gb')
+    if m.cpu != 'no' and (ram is None or m.vram_gb + 4.0 <= ram):
+        return 'CPU' if m.cpu == 'ok' else 'CPU (slow)'
+    return ''
+
+
+def plan(hw, served=frozenset()):
+    """One row per model: where it runs on this machine and, if it does not, the next smaller
+    option that does (fewer parameters or fewer bits)."""
+    rows = []
+    for m in CATALOG:
+        where = runs_where(m, hw, served)
+        alt, seen = '', set()
+        k = m.alt
+        while not where and k and k not in seen:  # walk the chain of smaller options
+            seen.add(k)
+            if runs_where(by_key(k), hw, served):
+                alt = by_key(k).label
+                break
+            k = by_key(k).alt
+        if not where and m.source == 'cloud':
+            alt = 'not attached (README: Attaching a VLM)'
+        rows.append({'key': m.key, 'model': m.label, 'parameters': m.params,
+                     'GPU memory': f'~{m.vram_gb:g} GB' if m.vram_gb else '-',
+                     'runs here': where or 'no', 'smaller option': alt, 'note': m.note})
+    return rows
+
+
 def default_choice(fits):
     """The largest local VLM that fits (by VRAM), plus Grounding DINO tiny if it fits."""
     local = [m for m in fits if m.source in ('ollama', 'gguf')]
@@ -137,6 +228,8 @@ def is_present(m):
             return any(r.repo_id == repo for r in scan_cache_dir().repos)
         except Exception:
             return None
+    if m.source == 'ultralytics':
+        return os.path.exists(os.path.join(os.environ.get('VS_WEIGHTS_DIR', '.'), 'yolov8s-worldv2.pt'))
     if m.source == 'ollama':
         try:
             tags = json.loads(_get(f'{OLLAMA_URL}/api/tags'))['models']
@@ -153,6 +246,10 @@ def download(m):
         repo = m.model or HF_REPOS[m.detector]
         snapshot_download(repo)
         return f'{m.label}: downloaded ({repo})'
+    if m.source == 'ultralytics':
+        from vs_perception.detectors import DETECTORS
+        DETECTORS.create(m.detector, device='cpu').load()  # Ultralytics fetches its weights itself
+        return f'{m.label}: downloaded'
     if m.source == 'ollama':
         # stream=false: one answer when the pull has finished (several GB: minutes)
         _get(f'{OLLAMA_URL}/api/pull', {'model': m.model, 'stream': False}, timeout=3600)

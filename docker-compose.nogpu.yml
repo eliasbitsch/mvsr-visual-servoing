@@ -1,0 +1,8 @@
+# Linux without a usable GPU (no /dev/dri, e.g. a VM): the lab's sim service passes /dev/dri,
+# which does not exist there. Gazebo renders in software (llvmpipe) instead; the foundation models
+# run on the CPU. start.sh adds this file on its own when /dev/dri is missing.
+services:
+  sim:
+    devices: !override []
+    environment:
+      - LIBGL_ALWAYS_SOFTWARE=1

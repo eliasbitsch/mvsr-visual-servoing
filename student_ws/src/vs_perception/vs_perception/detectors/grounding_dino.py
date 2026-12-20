@@ -20,7 +20,12 @@ class GroundingDino(Detector):
     def detect(self, image_rgb, prompt):
         # The model expects lower-case phrases terminated by a dot
         text = prompt.lower().strip().rstrip('.') + '.'
-        inputs = self._processor(images=image_rgb, text=text, return_tensors='pt').to(self.device)
+        # The processor scales to 800 px on the short side by default. On the CPU the camera's own
+        # 640x480 is used instead: 4.7-5.8 s instead of 11.8-12.2 s per call with the same boxes
+        # and scores (sample frame, 20.12.). The GPU keeps the default the campaigns ran with.
+        size = {'shortest_edge': 480, 'longest_edge': 640} if self.device == 'cpu' else None
+        inputs = self._processor(images=image_rgb, text=text, return_tensors='pt',
+                                 **({'size': size} if size else {})).to(self.device)
         with self._torch.inference_mode():
             outputs = self._model(**inputs)
         h, w = image_rgb.shape[:2]

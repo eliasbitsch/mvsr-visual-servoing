@@ -176,7 +176,7 @@ class PerceptionNode(Node):
 
     def mark_loaded(self):
         self.set_parameters([Parameter('detector_loaded', Parameter.Type.STRING,
-                                       f'{self.det_name}|{self.det_model}'),
+                                       f'{self.det_name}|{self.det_model}|{self.device}'),
                              Parameter('verifier_loaded', Parameter.Type.STRING,
                                        self.verifier_name)])
 
@@ -220,6 +220,10 @@ class PerceptionNode(Node):
             if c.name == 'feature_shape' and c.value not in features.SHAPES:
                 return SetParametersResult(successful=False,
                                            reason=f'one of {sorted(features.SHAPES)}')
+            if c.name == 'device' and c.value not in ('auto', 'cpu', 'cuda'):
+                return SetParametersResult(successful=False, reason='auto, cpu or cuda')
+            if c.name == 'device' and c.value == 'cuda' and resolve_device('auto') != 'cuda':
+                return SetParametersResult(successful=False, reason='no CUDA GPU on this machine')
         for c in changes:
             if c.name == 'prompt':
                 # Also for the same prompt: setting it starts a fresh detection in the current
@@ -251,6 +255,12 @@ class PerceptionNode(Node):
             elif c.name == 'verifier_threshold' and hasattr(self, 'verifier'):
                 self.verifier_threshold = c.value
                 self.verifier.threshold = c.value if c.value >= 0 else type(self.verifier).threshold
+            elif c.name == 'device' and hasattr(self, 'reload_detector'):
+                # Live CPU/GPU switch (demo app): the model is reloaded on the new device, the
+                # next track starts there too
+                self.device = resolve_device(c.value)
+                self.tracker_args['device'] = self.device
+                self.reload_detector.set()
             elif c.name in ('detector', 'detector_model') and hasattr(self, 'reload_detector'):
                 if c.name == 'detector':
                     self.det_name = c.value

@@ -21,5 +21,5 @@
   "qualifiedName": "VS model trace",
   "readme": "# VS model trace (Lichtblick panel)\n\nChat view of every foundation-model call of the visual servoing pipeline: the image and prompt the\npipeline sends, the model's reasoning (Gemma 4 thinking; Grounding DINO's scored candidates), its\nraw answer, and what the pipeline does with it (SAM 2 tracks the box, or the robot stays).\n\nReads `/vs/detector_trace` (std_msgs/String, JSON) and `/vs/detector_input/compressed`, both\npublished by `vs_perception/perception_node.py`.\n\nInstall once per browser: drag `vs.model-trace-1.1.0.foxe` into the Lichtblick window. The default\nlayout (`docker/lichtblick-layout.json`) already places the panel in the right column. Lichtblick\nnames the panel after the extension's `displayName` (`VS model trace.Model trace`), so a renamed\n`displayName` needs the layout changed too.\n\nRebuild after changes:\n\n```bash\nnpm install\nnpm run package      # writes vs.model-trace-<version>.foxe\n```\n",
   "changelog": "# Changelog\r\n\r\n## 1.1.0\r\n\r\n- Chat in reading order: newest call at the bottom, scrolled into view\r\n- New panel \"Tracking status\": target, model, servo state and timing as text for the camera view\r\n\r\n## 1.0.0\r\n\r\n- Chat view of /vs/detector_trace with the model input image\r\n",
-  "size": 12667
+  "size": 12447
 }

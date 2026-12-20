@@ -248,7 +248,7 @@ class Demo(Recorder):
             if t['chosen'] is not None:
                 b = t['boxes'][0]['box']
                 result = (f'<span class="vs-ok">target found</span> box ({b[0]:.0f}, {b[1]:.0f}) '
-                          f'to ({b[2]:.0f}, {b[3]:.0f}) px &rarr; SAM 2 tracks it, IBVS servos')
+                          f'to ({b[2]:.0f}, {b[3]:.0f}) px &rarr; the tracker follows it, IBVS servos')
             elif t.get('error'):
                 result = (f'<span class="vs-none">{esc(t["error"])}</span> &rarr; no box, '
                           'the robot does not move')
@@ -576,38 +576,48 @@ class Demo(Recorder):
             proc.terminate()
             print('Gazebo GUI closed, the simulation keeps running headless')
 
-    def set_detector(self, name, model='', timeout=900.0):
+    def set_detector(self, name, model='', device=None, timeout=900.0):
         """Swap the localisation model at runtime (perception frees the old one first).
 
         model: weights variant (e.g. IDEA-Research/grounding-dino-base) or, for name='vlm',
         the model served by Ollama (e.g. gemma4:e4b). The first load of a model downloads it.
+        device: None keeps the current one, else 'auto', 'cpu' or 'cuda' (CPU/GPU switch).
         """
         from rcl_interfaces.msg import Parameter as RosParam, ParameterType, ParameterValue
         from rcl_interfaces.srv import GetParameters, SetParameters
 
         def string(v):
             return ParameterValue(type=ParameterType.PARAMETER_STRING, string_value=v)
-        want = f'{name}|{model}'
-        req = SetParameters.Request(parameters=[RosParam(name='detector', value=string(name)),
-                                                RosParam(name='detector_model',
-                                                         value=string(model))])
+        params = [RosParam(name='detector', value=string(name)),
+                  RosParam(name='detector_model', value=string(model))]
+        if device:
+            params.append(RosParam(name='device', value=string(device)))
         self.set_cli.wait_for_service(timeout_sec=30.0)
-        fut = self.set_cli.call_async(req)
+        fut = self.set_cli.call_async(SetParameters.Request(parameters=params))
         rclpy.spin_until_future_complete(self, fut, timeout_sec=10.0)
+        refused = [r.reason for r in (fut.result().results if fut.result() else []) if not r.successful]
+        if refused:
+            print(f'switch to {name} {model} refused: {refused[0]}')
+            return False
+
+        def done(state):  # detector_loaded = name|model|device
+            want = f'{name}|{model}|'
+            return state.startswith(want) and (device in (None, 'auto') or state.endswith(device))
         t0, state = time.monotonic(), ''
         while time.monotonic() - t0 < timeout:
             fut = self.get_cli.call_async(GetParameters.Request(names=['detector_loaded']))
             rclpy.spin_until_future_complete(self, fut, timeout_sec=5.0)
             state = fut.result().values[0].string_value if fut.result() else ''
-            if state == want or state.startswith('failed'):
+            if done(state) or state.startswith('failed'):
                 break
             self.spin_for(1.0)
-        if state != want:
+        if not done(state):
             print(f'switch to {name} {model} did not finish: {state or "timeout"}')
             return False
         self.params = self.perception_params()
         self.params['detector'] = model or name  # show the served model for VLMs
-        print(f'model {model or name} ready after {time.monotonic() - t0:.0f} s')
+        self.device = state.rsplit('|', 1)[-1]
+        print(f'model {model or name} ready on {self.device} after {time.monotonic() - t0:.0f} s')
         if self.text:
             self.set_param('prompt', self.text)  # fresh detection with the new model
         return True

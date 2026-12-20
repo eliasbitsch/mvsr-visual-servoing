@@ -61,7 +61,7 @@ function renderTrace(t: Trace, image: string | undefined): string {
   let result: string;
   if (t.chosen !== null && t.boxes.length > 0) {
     const b = t.boxes[0]!.box.map((v) => v.toFixed(0));
-    result = `<span class="vt-ok">target found</span> (${b[0]}, ${b[1]})-(${b[2]}, ${b[3]}) px → SAM 2 tracks, IBVS servos`;
+    result = `<span class="vt-ok">target found</span> (${b[0]}, ${b[1]})-(${b[2]}, ${b[3]}) px → the tracker follows it, IBVS servos`;
   } else if (t.error) {
     result = `<span class="vt-none">${esc(t.error)}</span> → no box, the robot does not move`;
   } else {

@@ -37,15 +37,24 @@ def _(Demo, mo):
 
 
 @app.cell
-def _(mo):
+def _():
+    # VLMs (local or cloud) are offered only if the VLM endpoint serves them; without one the demo
+    # runs with the detectors alone (README, "Attaching a VLM")
+    from vs_evaluation.model_advisor import available, served_models
+    served = served_models()
+    return available, served
+
+
+@app.cell
+def _(available, mo, served):
     # The live demo in three choices; everything else is under "Advanced" further down
-    simple_model = mo.ui.radio(options={
+    simple_model = mo.ui.radio(options=available({
         'Grounding DINO: open-vocabulary detector, fast': ('grounding_dino', ''),
         'Gemma 4 E4B: small VLM on this laptop, thinks out loud': ('vlm', 'gemma-4-e4b'),
         'Qwen 4 35B-A3B: larger VLM on this laptop, slower': ('vlm', 'qwen4-35b-a3b'),
         'Claude Opus 5.5: large VLM in the cloud': ('vlm', 'claude-opus-5-5'),
         'GPT-6.2 Sol: mid-size VLM in the cloud': ('vlm', 'gpt-6.2-sol'),
-    }, value='Grounding DINO: open-vocabulary detector, fast', label='**1. Model**')
+    }, served), value='Grounding DINO: open-vocabulary detector, fast', label='**1. Model**')
     simple_target = mo.ui.dropdown(options={'blue box': 'blue_box', 'red can': 'red_can',
                                             'green cup': 'green_cup', 'yellow ball': 'yellow_ball'},
                                    value='blue box', label='target')
@@ -246,7 +255,7 @@ def _(prompt_custom, prompt_preset):
 
 
 @app.cell
-def _(mo):
+def _(available, mo, served):
     btn_reference = mo.ui.run_button(label='1 reference pose + detect')
     btn_capture = mo.ui.run_button(label='2 capture reference')
     btn_start = mo.ui.run_button(label='3 go to start')
@@ -261,7 +270,7 @@ def _(mo):
     # label -> (detector, model): the models of the final comparison. VLMs go through
     # scripts/vlm_gateway.py on the host, which starts llama-server (Qwen, Gemma with thinking)
     # or the CLI shim (Opus, Sol, Astra) on demand; the first load of a local VLM takes up to 2 min
-    model_choice = mo.ui.dropdown(options={
+    model_choice = mo.ui.dropdown(options=available({
         'Grounding DINO tiny': ('grounding_dino', ''),
         'Grounding DINO base': ('grounding_dino', 'IDEA-Research/grounding-dino-base'),
         'Qwen 4 35B-A3B (local)': ('vlm', 'qwen4-35b-a3b'),
@@ -271,7 +280,7 @@ def _(mo):
         'GPT-6.2 Astra (cloud, usage limit)': ('vlm', 'gpt-6.2-astra'),
         'OWLv2': ('owlv2', ''),
         'NVIDIA LocateAnything-3B (~1-2 s per call)': ('locate_anything', ''),
-    }, value='Grounding DINO tiny', label='foundation model')
+    }, served), value='Grounding DINO tiny', label='foundation model')
     btn_model = mo.ui.run_button(label='load model')
     # Stops llama-server: frees VRAM and RAM for Unity & co., the next VLM request reloads it
     btn_unload = mo.ui.run_button(label='unload local VLM', kind='warn')
@@ -329,41 +338,41 @@ def _(btn_capture, btn_clear, btn_light, btn_lost, btn_model, btn_occlude, btn_r
 
 
 @app.cell
-def _(mo):
-    # Models for this computer: GPU detection, models that fit, download, load. Only a
-    # suggestion; the model choices above stay as they are
+def _(mo, served):
+    # Models for this computer: hardware check (GPU, RAM, CPU cores), where each model runs and,
+    # if it does not, the next smaller option (fewer parameters or fewer bits); download, load,
+    # and the CPU/GPU switch of the perception node
     from vs_evaluation import model_advisor as advisor
-    gpu = advisor.detect_gpu()
-    fits, too_big = advisor.recommend(gpu['vram_gb'] if gpu else None)
-    pick = mo.ui.multiselect(
-        options={f'{_m.label} ({_m.params}, ~{_m.vram_gb:g} GB)' if _m.vram_gb else
-                 f'{_m.label} ({_m.params}, cloud)': _m.key for _m in fits},
-        value=[f'{_m.label} ({_m.params}, ~{_m.vram_gb:g} GB)' if _m.vram_gb else
-               f'{_m.label} ({_m.params}, cloud)' for _m in advisor.default_choice(fits)],
-        label='models for this computer (preselected: the largest local VLM that fits + DINO)')
+    hw = advisor.detect_hardware()
+    rows = advisor.plan(hw, served)
+    runnable = {r['model']: r['key'] for r in rows if r['runs here'] != 'no'}
+    pick = mo.ui.multiselect(options=runnable, label='download')
     btn_download = mo.ui.run_button(label='download selected')
-    use_model = mo.ui.dropdown(options={_m.label: _m.key for _m in fits},
-                               label='load one of them')
+    use_model = mo.ui.dropdown(options=runnable, label='load one of them')
+    devices = {'auto (GPU if there is one)': 'auto', 'CPU': 'cpu'}
+    if hw['gpu']:
+        devices['GPU (CUDA)'] = 'cuda'
+    use_device = mo.ui.radio(options=devices, value='auto (GPU if there is one)', inline=True,
+                             label='run on')
     btn_use = mo.ui.run_button(label='load')
-    return advisor, btn_download, btn_use, fits, gpu, pick, too_big, use_model
+    return advisor, btn_download, btn_use, hw, pick, rows, use_device, use_model
 
 
 @app.cell
-def _(advisor, btn_download, btn_use, fits, gpu, mo, pd, pick, too_big, use_model):
-    _gpu = (f'**{gpu["name"]}**, {gpu["vram_gb"]:g} GB' if gpu else
-            '**no NVIDIA GPU found**: detectors run on the CPU (slowly), VLMs only in the cloud')
-    _rows = [{'model': _m.label, 'parameters': _m.params,
-              'VRAM': f'~{_m.vram_gb:g} GB' if _m.vram_gb else 'cloud',
-              'fits': '✅' if _m in fits else '❌',
-              'downloaded': {True: 'yes', False: 'no', None: '-'}[advisor.is_present(_m)],
-              'note': _m.note} for _m in fits + too_big]
-    mo.accordion({'Models for this computer: GPU check, download, load': mo.vstack([
-        mo.md(f'GPU: {_gpu}. SAM 2 (39 M parameters, ~0.5 GB) runs next to every model. '
-              'VRAM = weights at the precision used plus about 1 GB; the 4 GB values are from '
-              'an RTX 3050.'),
-        pd.DataFrame(_rows),
+def _(advisor, btn_download, btn_use, hw, mo, pd, pick, rows, use_device, use_model):
+    _gpu = (f'**{hw["gpu"]["name"]}**, {hw["gpu"]["vram_gb"]:g} GB' if hw['gpu'] else
+            '**no NVIDIA GPU**: detectors run on the CPU, small VLMs slowly, large ones not at all')
+    _table = pd.DataFrame([{**_r, 'downloaded': {True: 'yes', False: 'no', None: '-'}[
+        advisor.is_present(advisor.by_key(_r['key']))]} for _r in rows]).drop(columns='key')
+    mo.accordion({'Models for this computer: hardware check, CPU/GPU, download, load': mo.vstack([
+        mo.md(f'GPU: {_gpu} · RAM: {hw["ram_gb"]} GB · CPU cores: {hw["cpu_cores"]}. '
+              '*Runs here* says GPU, CPU, CPU (slow: tens of seconds per call, the tracker carries '
+              'the loop in between) or no; then *smaller option* names the next model with fewer '
+              'parameters or fewer bits that does run. GPU memory = weights at the precision used '
+              'plus about 1 GB; CPU speeds are estimates except where the note says measured.'),
+        _table,
         mo.hstack([pick, btn_download], justify='start'),
-        mo.hstack([use_model, btn_use], justify='start'),
+        mo.hstack([use_model, use_device, btn_use], justify='start'),
     ])})
     return
 
@@ -384,12 +393,16 @@ def _(advisor, btn_download, mo, pick):
 
 
 @app.cell
-def _(advisor, btn_use, demo, mo, set_tick, use_model):
+def _(advisor, btn_use, demo, mo, set_tick, use_device, use_model):
     mo.stop(not btn_use.value or not use_model.value)
-    _m = next(_o for _o in advisor.CATALOG if _o.key == use_model.value)
-    with mo.status.spinner(title=f'loading {_m.label} ...'):
-        demo.set_detector(_m.detector, _m.model)
+    _m = advisor.by_key(use_model.value)
+    with mo.status.spinner(title=f'loading {_m.label} on {use_device.value} ...'):
+        _ok = demo.set_detector(_m.detector, _m.model,
+                                device=None if _m.detector == 'vlm' else use_device.value)
     set_tick(lambda t: t + 1)
+    mo.callout(mo.md(f'**{_m.label}** ready on {demo.device}' if _ok else
+                     f'**{_m.label}** could not be loaded, see the status above'),
+               kind='success' if _ok else 'danger')
     return
 
 

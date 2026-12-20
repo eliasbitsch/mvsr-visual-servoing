@@ -8,6 +8,44 @@ targets, start configurations and ground truth: [docs/LAB_SIM.md](docs/LAB_SIM.m
 
 Group C: Elias Bitsch, Philip Stix, Jiayi Zhou · Track: FM
 
+## Quick start
+
+| | Ubuntu 24.04 | Windows 10/11 |
+|---|---|---|
+| 1. Prerequisite | internet access; `sudo` rights (Docker is installed if missing) | internet access; administrator rights once (WSL2 + Ubuntu are installed if missing) |
+| 2. Start | `./start.sh` in this folder | double-click `start.bat` |
+| 3. Watch | the web GUI opens: <http://localhost:8081/?ds=foxglove-websocket&ds.url=ws://localhost:8766> | same |
+| Stop | `./start.sh stop` | `start.bat stop` |
+
+`start.sh` does everything else on its own: it detects the GPU (NVIDIA, other or none) and picks
+the matching Docker setup, builds the two images on the first start (about 30 min and 15 GB, the
+model weights are downloaded on the first run), starts the simulation headless, perception with
+Grounding DINO and the IBVS controller, and then runs a short evaluation (red can and blue box
+from start configuration 1). At the end it prints success rate, final position / orientation /
+feature error and convergence time, and writes the plots to `data/eval/<date>_quickstart/plots/`.
+`./start.sh eval` (Windows: `start.bat eval`) runs the full evaluation, 4 targets x 8 start
+configurations. `./start.sh check` only lists what is there: Docker, GPU, images, disk space,
+internet, model weights, a VLM endpoint, the Claude / Codex CLIs. Every start runs these checks
+again, so anything installed in between (Ollama, a GPU driver, the NVIDIA container toolkit) is
+picked up on the next start without changing a file.
+
+The demo app (<http://localhost:2718>, opens with the web GUI) runs the pipeline step by step with
+buttons. Its section *Models for this computer* checks GPU, RAM and CPU cores, says for every model
+whether it runs here on the GPU, on the CPU or not at all, and names the next smaller option
+(fewer parameters or fewer bits) for those that do not; a switch loads a model on the CPU or the
+GPU.
+
+- **No NVIDIA GPU:** works, the models then run on the CPU (Grounding DINO about 5 s per detection,
+  SAM 2 tracks in between with longer loss timeouts) and Gazebo renders in software. The quick
+  start converged in about 10 s on a 20-core CPU instead of about 4 s on our RTX 3080 Ti.
+- **No VLM, no Claude or ChatGPT subscription needed:** the pipeline runs with Grounding DINO,
+  which is downloaded automatically. Local VLMs and the cloud models of our comparison are
+  optional; see *Attaching a VLM* in section 4.
+- **First start after a reboot under Windows:** a new WSL user is asked for once, then run
+  `start.bat` again.
+
+The sections below describe the parts one by one, for running them by hand.
+
 ## 1. Layout
 
 The repository is the lecturer's template, unchanged, plus our packages and Docker files:
@@ -138,6 +176,23 @@ host with the Vulkan backend (`OLLAMA_LLM_LIBRARY=vulkan`, port 11434) and point
 
 **Adding a model:** step-by-step guide with a smoke test, demo, evaluation and notebook in
 [docs/ADD_YOUR_MODEL.md](docs/ADD_YOUR_MODEL.md).
+
+### Attaching a VLM (optional: local models, Claude, GPT)
+
+Everything above runs without a VLM. `detector:=vlm` talks to any OpenAI-compatible endpoint
+(`VS_VLM_URL`, default `http://localhost:11435/v1`). Before offering a VLM, the demo app asks
+that endpoint which models it serves (`GET /models`) and lists only those; with no endpoint it
+shows the detectors alone (Grounding DINO, OWLv2, YOLO-World, ...). Ways to attach one:
+
+| Model | How |
+|---|---|
+| Qwen3-VL, Gemma 4 (local, NVIDIA GPU) | `docker compose --profile vlm up -d ollama`, then `docker compose exec ollama ollama pull qwen3-vl:8b-instruct` |
+| Any local GGUF model | llama.cpp `llama-server --port 11435 -m <model.gguf> --mmproj <mmproj.gguf>` |
+| Claude Opus 5.5 | needs a Claude subscription and the logged-in Claude CLI on the host: `python scripts/cli_vlm_server.py` serves it on port 11436, then `VS_VLM_URL=http://localhost:11436/v1` |
+| GPT-6.2 (Sol, Astra) | needs a ChatGPT subscription and the logged-in Codex CLI, same server and port as Claude |
+
+Then start with `VS_DETECTOR=vlm VS_VLM_URL=... ./start.sh`, or in the demo app pick the model
+from the list.
 
 ### Live demo (marimo + Lichtblick)
 

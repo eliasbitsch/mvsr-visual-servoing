@@ -16,5 +16,6 @@ setup(
     maintainer_email='eliasbitsch1@gmail.com',
     description='Automated evaluation runs over targets and start configurations.',
     license='Apache-2.0',
-    entry_points={'console_scripts': ['run_eval = vs_evaluation.run_eval:main']},
+    entry_points={'console_scripts': ['run_eval = vs_evaluation.run_eval:main',
+                                      'plot_eval = vs_evaluation.plot_eval:main']},
 )
