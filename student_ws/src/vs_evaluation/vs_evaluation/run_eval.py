@@ -906,8 +906,9 @@ def main():
                                           'model_answers': f'reference {answers}'})
                     fh.flush()
                     continue
-                ref = rec.latest_feature(prompt)
-                if ref is None:  # no feature within 1 s: the check cannot run, say so
+                # Up to 5 s: right after a stack (re)start SAM 2's first frames take longer
+                ref = rec.latest_feature(prompt, timeout=5.0)
+                if ref is None:  # no feature within 5 s: the check cannot run, say so
                     print(f'{target}: reference not checked (no feature after capture)',
                           flush=True)
                 offset = reference_offset(ref.u, ref.v, rec.K) if ref else 0.0
