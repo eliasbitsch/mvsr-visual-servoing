@@ -79,6 +79,16 @@ def test_symmetry_matches_the_targets():
         assert em.SYMMETRY.get(target, 'round') == symmetry, target
 
 
+def test_no_top_level_pandas_import():
+    # run_eval imports error_metrics under the system python, which has no pandas (20.12.: every
+    # run_eval start failed with ModuleNotFoundError)
+    import ast
+    tree = ast.parse(open(em.__file__, encoding='utf-8').read())
+    top = [a.name for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))
+           for a in n.names]
+    assert 'pandas' not in top
+
+
 def test_run_tag_matches_run_eval_file_names():
     assert em.run_tag(pd.Series({'target': 'red_can', 'level': 'attribute'})) == 'red_can'
     assert em.run_tag(pd.Series({'target': 'red_can'})) == 'red_can'  # older campaigns

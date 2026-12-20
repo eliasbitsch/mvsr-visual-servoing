@@ -85,6 +85,9 @@ class PerceptionNode(Node):
         # Raised whenever the prompt is set: a detection started before belongs to another view
         # (same text, earlier start pose) and is dropped, not seeded into the new track
         self.prompt_gen = 0
+        # Only frames that arrive after the prompt go to the model: right after a stack start the
+        # image stream lags: Qwen and Gemma got a frame from before the move (red can 216 px off)
+        self.prompt_seq = -1
         self.period = p['detector_period']
         # Extra latency per FM call for the inference-time study (emulates slower hardware)
         self.delay = p['detector_delay']
@@ -246,6 +249,7 @@ class PerceptionNode(Node):
                 # view (the evaluation sets it after every move, so no track carries over)
                 self.prompt = c.value
                 self.prompt_gen += 1
+                self.prompt_seq = self.seq
                 self.track_box = None
                 self.lost_box = None  # a new search, not a re-detection
                 self.seed_pending = False
@@ -318,7 +322,8 @@ class PerceptionNode(Node):
                 frame = self.latest
             # detect_on_loss: the model only runs while there is no track to follow
             idle = self.detect_on_loss and (self.track_box is not None or self.seed_pending)
-            if frame is None or idle or time.monotonic() < next_run:
+            stale = frame is not None and frame[0] <= self.prompt_seq
+            if frame is None or stale or idle or time.monotonic() < next_run:
                 time.sleep(0.005)
                 continue
             next_run = time.monotonic() + self.period

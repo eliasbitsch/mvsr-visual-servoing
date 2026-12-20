@@ -27,7 +27,6 @@ import math
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 THRESHOLDS_MM = (10, 5, 2)
 HORIZON = 15.0  # s, longer than every converged run of the main configuration
@@ -131,6 +130,7 @@ def run_tag(r):
 
 
 def collect(campaign):
+    import pandas as pd  # here, not at the top: run_eval imports this module without pandas
     rows = []
     for block_dir in sorted(p for p in Path(campaign).iterdir() if p.is_dir()):
         summary_path = block_dir / 'summary.csv'
@@ -165,6 +165,7 @@ def summarise(df):
 
 
 def main():
+    import pandas as pd
     ap = argparse.ArgumentParser()
     ap.add_argument('--campaign', required=True, help='campaign folder, e.g. data/eval/final')
     args = ap.parse_args()
