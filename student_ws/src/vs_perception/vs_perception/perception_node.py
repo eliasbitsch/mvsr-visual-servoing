@@ -68,6 +68,10 @@ class PerceptionNode(Node):
             'verifier_loaded': '',
             # Set by the node itself: "<detector>|<model>" once that detector is loaded
             'detector_loaded': '',
+            # How the mask becomes features (features.SHAPES): 'moments' (centroid, area,
+            # principal axis) or 'circle' (smallest enclosing circle, for round targets: stays
+            # right under partial occlusion). The evaluation sets it per target
+            'feature_shape': 'moments',
         }
         for name, default in params.items():
             self.declare_parameter(name, default)
@@ -81,6 +85,7 @@ class PerceptionNode(Node):
         self.detect_on_loss = p['detect_on_loss']
         self.device = resolve_device(p['device']) # auto detect device
         self.max_rate = p['max_rate']
+        self.feature_shape = self.checked_shape(p['feature_shape'])
         self.last_processed = 0.0
         self.gate_px, self.gate_s = p['redetect_gate_px'], p['redetect_gate_s']
         self.lost_box, self.lost_at = None, 0.0  # last box of a lost track (re-detection gate)
@@ -203,7 +208,18 @@ class PerceptionNode(Node):
         self.mark_loaded()
         self.get_logger().info(f'detector ready after {time.monotonic() - t0:.1f} s')
 
+    @staticmethod
+    def checked_shape(name):
+        if name not in features.SHAPES:
+            raise ValueError(f'feature_shape "{name}": one of {sorted(features.SHAPES)}')
+        return name
+
     def on_params(self, changes):
+        for c in changes:
+            # Refuse a wrong value before anything is applied, so the node keeps its old mode
+            if c.name == 'feature_shape' and c.value not in features.SHAPES:
+                return SetParametersResult(successful=False,
+                                           reason=f'one of {sorted(features.SHAPES)}')
         for c in changes:
             if c.name == 'prompt':
                 # Also for the same prompt: setting it starts a fresh detection in the current
@@ -227,6 +243,8 @@ class PerceptionNode(Node):
                 # Every detection starts a new tracker with these arguments
                 self.tracker_args['max_area_step'] = c.value
                 self.tracker.max_area_step = c.value
+            elif c.name == 'feature_shape':
+                self.feature_shape = self.checked_shape(c.value)
             elif c.name == 'verifier' and hasattr(self, 'reload_verifier'):
                 self.verifier_name = c.value
                 self.reload_verifier.set()
@@ -455,7 +473,7 @@ class PerceptionNode(Node):
                 mask = self.det_mask if fresh and self.det_mask is not None else \
                     self.refiner.refine(img, box)
             self.vis_mask = mask
-            f = features.from_mask(mask) if mask is not None else None
+            f = features.SHAPES[self.feature_shape](mask) if mask is not None else None
             f = f or features.from_box(box)
             out.valid = True
             out.u, out.v, out.area, out.angle = f.u, f.v, f.area, f.angle

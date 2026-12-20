@@ -189,7 +189,7 @@ twice instead of 24 times) and the mask (centroid, area, angle). The memory refr
 the mask's box: the mask prompt path of Ultralytics `update_memory` is broken (8.4.203 and
 8.4.210, one superfluous axis); since 18.12. `trackers.py` carries the fix and
 the parameter `sam2_refresh_with_mask` uses it (`scripts/repro_sam2_mask_prompt.py`). Full occlusion with
-re-detection and the clutter scene: docs/EVAL_LOG.md entry 12.
+re-detection and the clutter scene: docs/EVAL_LOG.md entry 14.
 
 ## Work split beyond the FMs
 

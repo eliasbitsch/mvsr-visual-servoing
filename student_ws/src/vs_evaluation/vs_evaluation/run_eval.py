@@ -57,16 +57,22 @@ TARGETS = {
 # close to the cup, so the right answer would not be unique.
 # Height is left out too: the camera looks down, and perspective makes the cup near the image
 # edge look taller than the can (smoke run 09.12.: DINO tiny, DINO base and Qwen 4 picked the cup).
+# "the drinking vessel" (until 11.12.) was ambiguous rather than hard: in this world the cup is a
+# closed cylinder without a handle, and a drinks can is a drinking vessel too; every model went to
+# the red can. Replaced by a colour description like the can's; rows of the old prompt are
+# reported as 'ambiguous' (RETIRED_PROMPTS), not as descriptions.
 HARD_PROMPTS = [
     ('red_can', 'the object with the colour of a ripe tomato', 'description'),
     ('blue_box', 'the flat rectangular object', 'description'),
-    ('green_cup', 'the drinking vessel', 'description'),
+    ('green_cup', 'the object with the colour of fresh grass', 'description'),
     ('yellow_ball', 'the round object that can roll', 'description'),
     ('blue_box', 'blue can', 'trap'),
     ('red_can', 'red box', 'trap'),
     ('green_cup', 'green ball', 'trap'),
     ('yellow_ball', 'yellow cup', 'trap'),
 ]
+# Prompts taken out of the hard set, with the level their old rows are reported under
+RETIRED_PROMPTS = {'the drinking vessel': 'ambiguous'}
 # Waiting for the model at the reference pose and at each start pose. The wait ends early as
 # soon as the target is tracked, or once the model has answered NEG_ANSWERS times without a
 # target; the long ceiling only matters for slow models (local VLM ~10 s per call plus loading).
@@ -89,6 +95,11 @@ ALL_HARD_PROMPTS = HARD_PROMPTS + extra_objects.EXTRA_HARD_PROMPTS
 WRONG_OBJECT_DIST = 0.05
 # run_eval --occlude-for: how often the runner restarts servoing after a lost target
 MAX_RESTARTS = 3
+# A converged run counts as on another object only if the error is sideways. Occlusion biases
+# the area feature, so the arm ends on the right object at the wrong height: local_4gb (11.12.)
+# had 9-15 mm sideways and 56-62 mm in depth for those runs, 48-150 mm sideways for runs on
+# another object
+WRONG_OBJECT_LATERAL = 0.03
 
 # The two lights of vs_world.sdf. light_config replaces the whole light, so every field is restated;
 # without intensity Gazebo uses 0, which switches the light off.
@@ -119,8 +130,26 @@ SUMMARY_FIELDS = ['target', 'start', 'detector', 'tracker', 'detector_period', '
                   'final_pos_err_m', 'final_rot_err_deg', 'final_rot_err_raw_deg',
                   'final_feature_err', 'detector_calls', 'lost_stop_time_s', 'drift_after_loss_m',
                   'conv_time_sim_s', 'real_time_factor', 'stop_reason', 'detector_model',
-                  'prompt', 'level', 'valid', 'model_answers',
+                  'prompt', 'level', 'valid', 'model_answers', 'features',
+                  'final_lateral_err_m',
                   'occlude_for', 'lost_after_s', 'redetect_time_s', 'restarts', 'redetect_gate', 'area_step']
+
+
+def converged_label(pos_err, lateral_err):
+    """Outcome of a converged run from its final position error and the sideways part of it
+    (ground-truth x/y, the camera looks down at the reference pose)."""
+    if pos_err <= WRONG_OBJECT_DIST:
+        return 'converged'
+    if lateral_err is None or math.isnan(lateral_err) or lateral_err > WRONG_OBJECT_LATERAL:
+        return 'wrong object'
+    return 'converged, depth error'
+
+
+def feature_shape(mode, symmetry):
+    """Perception feature_shape for one target: --features circle applies the enclosing circle
+    to targets that are round from above (the object class says so: can, cup, ball, bottle);
+    everything else keeps the mask moments."""
+    return 'circle' if mode == 'circle' and symmetry == 'round' else 'moments'
 
 
 def _rotvec_to_matrix(r):
@@ -600,7 +629,9 @@ def final_result(rec, rows, g_final, conv_time, conv_sim, outcome, sim0, symmetr
     rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], symmetry))
     result.update(converged=int(conv_time is not None),
                   conv_time_s=round(conv_time, 2) if conv_time is not None else '',
-                  outcome=outcome, final_pos_err_m=round(g[6], 5), final_rot_err_deg=round(rot, 3),
+                  outcome=outcome, final_pos_err_m=round(g[6], 5),
+                  final_lateral_err_m=round(math.hypot(g[0], g[1]), 5),
+                  final_rot_err_deg=round(rot, 3),
                   final_rot_err_raw_deg=round(math.degrees(g[7]), 3),
                   final_feature_err=round(feat_err, 5), detector_calls=rec.detections)
     result['success'] = int(conv_time is not None and g[6] < args.pos_tol and rot < args.rot_tol)
@@ -743,6 +774,10 @@ def main():
     ap.add_argument('--prompt-set', choices=['standard', 'hard'], default='standard',
                     help="'hard': descriptions and trap prompts (HARD_PROMPTS) instead of the "
                          "colour + noun prompt; the reference is still taken with the standard one")
+    ap.add_argument('--features', choices=['moments', 'circle'], default='moments',
+                    help="'circle': centre and area of round targets from the smallest enclosing "
+                         "circle of the mask instead of its moments (partial occlusion, EVAL_LOG "
+                         "entry 2); targets with a defined yaw keep the moments")
     ap.add_argument('--label', default='run', help='name part of the output folder')
     ap.add_argument('--resume', help='output folder of an interrupted run: append, skip done runs')
     ap.add_argument('--out', default='/root/vs_data/eval')
@@ -806,8 +841,12 @@ def main():
         print(f'clutter scene loaded, simulation running again after {waited:.0f} s', flush=True)
     rec.hold_time = rec.ibvs_param('converged_hold_time', 1.0)
 
+    shape = {'value': 'moments'}  # feature_shape of the current target
+
     def configure_perception(prompt=None):
-        # Re-applied before every run: a respawned perception node starts with its defaults
+        # Re-applied before every run: a respawned perception node starts with its defaults.
+        # The shape goes first: the prompt starts the detection whose features are published
+        rec.set_param('feature_shape', shape['value'])
         if prompt is not None:
             rec.set_param('prompt', prompt)
         if args.detector_period is not None:
@@ -865,6 +904,9 @@ def main():
                 if not todo:
                     continue
                 prompt, symmetry = ALL_TARGETS[target]
+                # Reference and runs with the same features, else s* and s would not match
+                shape['value'] = feature_shape(args.features, symmetry)
+                fixed_t = {**fixed, 'features': shape['value']}
                 # File names: the standard prompt keeps the old <target>_S<n>
                 tag = target if level == 'attribute' else f'{target}_{run_prompt.replace(" ", "-")}'
                 target_cfg = mover.cfg['targets'][target]
@@ -886,7 +928,7 @@ def main():
                            'unstable': 'track did not hold'}.get(decision, 'no answer')
                     print(f'{target}: no reference ({why}, answers {answers})', flush=True)
                     for start in todo:
-                        summary.writerow({'target': target, 'start': start, **fixed,
+                        summary.writerow({'target': target, 'start': start, **fixed_t,
                                           'success': 0, 'converged': 0,
                                           'outcome': f'no reference ({why})',
                                           'prompt': run_prompt, 'level': level, 'valid': 0,
@@ -894,6 +936,9 @@ def main():
                     fh.flush()
                     continue
                 ref = rec.latest_feature(prompt)
+                if ref is None:  # no feature within 1 s: the check cannot run, say so
+                    print(f'{target}: reference not checked (no feature after capture)',
+                          flush=True)
                 offset = reference_offset(ref.u, ref.v, rec.K) if ref else 0.0
                 if offset > REF_OFFSET_PX:
                     # Reference on another object. Tested prompt = standard prompt: the model
@@ -902,7 +947,7 @@ def main():
                     print(f'{target}: reference {offset:.0f} px off centre, wrong object',
                           flush=True)
                     for start in todo:
-                        summary.writerow({'target': target, 'start': start, **fixed,
+                        summary.writerow({'target': target, 'start': start, **fixed_t,
                                           'success': 0, 'converged': 0,
                                           'outcome': 'wrong object (reference)' if same
                                           else 'no reference (wrong object)',
@@ -921,7 +966,7 @@ def main():
                     prompt_set_at = time.monotonic()
                     configure_perception(run_prompt)
                     rec.save_view(os.path.join(out, 'images'), f'{tag}_S{start}', target)
-                    row = {'target': target, 'start': start, **fixed, 'prompt': run_prompt,
+                    row = {'target': target, 'start': start, **fixed_t, 'prompt': run_prompt,
                            'level': level, 'valid': 1}
                     decision, answers = rec.wait_decision(run_prompt, since=prompt_set_at)
                     row['model_answers'] = answers
@@ -950,8 +995,9 @@ def main():
                             # Something was detected for an object that does not exist, and the
                             # arm servoed towards it: a failure wherever it ended up
                             row.update(success=0, outcome=f'false detection, {row["outcome"]}')
-                        elif row.get('converged') and row['final_pos_err_m'] > WRONG_OBJECT_DIST:
-                            row['outcome'] = 'wrong object'
+                        elif row.get('converged'):
+                            row['outcome'] = converged_label(row['final_pos_err_m'],
+                                                             row.get('final_lateral_err_m'))
                     summary.writerow(row)
                     fh.flush()
                     with open(os.path.join(out, 'runs', f'{tag}_S{start}.csv'), 'w',
@@ -978,6 +1024,9 @@ def main():
             clutter.remove_all(gz_service)
         for name, value in before.items():
             rec.set_param(name, value, node='ibvs')
+        if args.features != 'moments':
+            # The campaign runner keeps the stack for the next block: hand it back as it was
+            rec.set_param('feature_shape', 'moments')
     print(f'results in {out}', flush=True)
     rclpy.shutdown()
 
