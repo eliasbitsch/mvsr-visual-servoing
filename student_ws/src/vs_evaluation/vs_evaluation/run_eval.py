@@ -10,7 +10,8 @@ recorded for the metrics and the image set; the controller never sees it.
   ros2 run vs_evaluation run_eval --occlusion 0.4 --label occl40
   ros2 run vs_evaluation run_eval --light 0.3 --label dark
   ros2 run vs_evaluation run_eval --detector-period 5 --detector-delay 1.0 --label slow_fm
-  (fm launched with tracker:=none) ros2 run vs_evaluation run_eval --feature-timeout 1.5 --label no_tracker
+  (fm launched with tracker:=none)
+  ros2 run vs_evaluation run_eval --feature-timeout 1.5 --label no_tracker
   ros2 run vs_evaluation run_eval --lose-target-after 3 --starts 1 --label lost
   ros2 run vs_evaluation run_eval --occlusion 1 --occlusion-after 3 --occlude-for 5 --label redetect
 
@@ -42,7 +43,8 @@ from vs_evaluation import clutter, extra_objects
 from vs_interfaces.msg import ObjectFeatures
 from vs_sim.motion import RobotMover
 
-# Prompt and rotational symmetry seen from above: 'round' has no yaw, 'pi' is identical after 180 deg
+# Prompt and rotational symmetry seen from above: 'round' has no yaw, 'pi' is identical after
+# 180 deg
 TARGETS = {
     'red_can': ('red can', 'round'),
     'blue_box': ('blue box', 'pi'),
@@ -106,7 +108,8 @@ WRONG_OBJECT_LATERAL = 0.03
 # without intensity Gazebo uses 0, which switches the light off.
 LIGHTS = {
     # Full spec incl. pose as in worlds/vs_world.sdf: fields left out may be reset by Gazebo
-    'sun': 'type: DIRECTIONAL, pose: {position: {z: 10}}, diffuse: {r: 0.85, g: 0.85, b: 0.85, a: 1}, '
+    'sun': 'type: DIRECTIONAL, pose: {position: {z: 10}}, '
+           'diffuse: {r: 0.85, g: 0.85, b: 0.85, a: 1}, '
            'specular: {r: 0.2, g: 0.2, b: 0.2, a: 1}, direction: {x: -0.3, y: 0.2, z: -0.9}, '
            'cast_shadows: true',
     'lab_light': 'type: POINT, pose: {position: {x: 0.6, y: -0.4, z: 1.6}}, '
@@ -127,13 +130,15 @@ SERIES_FIELDS = ['t', 'ibvs_err_fresh', 'converged', 'feat_valid', 'feat_source'
                  'cam_x', 'cam_y', 'cam_z', 'cam_qx', 'cam_qy', 'cam_qz', 'cam_qw', 'sim_t']
 
 SUMMARY_FIELDS = ['target', 'start', 'detector', 'tracker', 'detector_period', 'detector_delay',
-                  'occlusion', 'occlusion_after', 'light', 'success', 'converged', 'conv_time_s', 'outcome',
+                  'occlusion', 'occlusion_after', 'light', 'success', 'converged', 'conv_time_s',
+                  'outcome',
                   'final_pos_err_m', 'final_rot_err_deg', 'final_rot_err_raw_deg',
                   'final_feature_err', 'detector_calls', 'lost_stop_time_s', 'drift_after_loss_m',
                   'conv_time_sim_s', 'real_time_factor', 'stop_reason', 'detector_model',
                   'prompt', 'level', 'valid', 'model_answers', 'features',
                   'final_lateral_err_m',
-                  'occlude_for', 'lost_after_s', 'redetect_time_s', 'restarts', 'redetect_gate', 'area_step']
+                  'occlude_for', 'lost_after_s', 'redetect_time_s', 'restarts', 'redetect_gate',
+                  'area_step']
 
 
 def converged_label(pos_err, lateral_err):
@@ -562,7 +567,8 @@ def run_one(rec, symmetry, args, target_cfg):
     while time.monotonic() - rec.t0 < args.timeout:
         rclpy.spin_once(rec, timeout_sec=0.02)
         elapsed = time.monotonic() - rec.t0
-        if args.occlusion_after is not None and occluder is None and elapsed >= args.occlusion_after:
+        if (args.occlusion_after is not None and occluder is None
+                and elapsed >= args.occlusion_after):
             occluder = threading.Thread(target=spawn_occluder,
                                         args=(target_cfg, args.occlusion), daemon=True)
             occluder.start()
@@ -626,7 +632,8 @@ def final_result(rec, rows, g_final, conv_time, conv_sim, outcome, sim0, symmetr
     result = dict(conv_time_sim_s=round(conv_sim, 2) if conv_sim is not None else '',
                   real_time_factor=round(rtf, 3), stop_reason=rec.status)
     last = rows[-1] if rows else None
-    feat_err = (math.sqrt(sum(x * x for x in last[9:13] if not math.isnan(x))) if last else math.nan)
+    feat_err = (math.sqrt(sum(x * x for x in last[9:13] if not math.isnan(x)))
+                if last else math.nan)
     rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], symmetry))
     result.update(converged=int(conv_time is not None),
                   conv_time_s=round(conv_time, 2) if conv_time is not None else '',

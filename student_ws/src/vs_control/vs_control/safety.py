@@ -79,11 +79,10 @@ class SafetyMonitor:
                 return f'{self.model.frames[i].name} below {self.min_height} m'
         if self.ws_lo is not None:
             lo, hi = self.ws_lo, self.ws_hi
-            outside_next = np.maximum(lo - p_next[self.ws_id], 0) + np.maximum(p_next[self.ws_id] - hi, 0)
-            outside_now = np.maximum(lo - p_now[self.ws_id], 0) + np.maximum(p_now[self.ws_id] - hi, 0)
+            nxt, now = p_next[self.ws_id], p_now[self.ws_id]
+            outside_next = np.maximum(lo - nxt, 0) + np.maximum(nxt - hi, 0)
+            outside_now = np.maximum(lo - now, 0) + np.maximum(now - hi, 0)
             if np.any(outside_next > outside_now + 1e-6):
                 return f'{self.model.frames[self.ws_id].name} leaving the workspace'
         return None
 
-    def in_collision(self, q):
-        return [self._names(i) for i in self._collisions(q)]

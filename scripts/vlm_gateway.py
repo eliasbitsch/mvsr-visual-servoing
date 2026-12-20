@@ -6,7 +6,8 @@ between all models from its dropdown without knowing where each one runs:
 
     python scripts/vlm_gateway.py                 # http://localhost:8010/v1
 
-    qwen4-35b-a3b, gemma-4-e4b  -> llama-server (scripts/gguf_vlm_server.py, port 8012), one at a time
+    qwen4-35b-a3b, gemma-4-e4b  -> llama-server (scripts/gguf_vlm_server.py, port 8012),
+                                   one at a time
     claude-*, gpt-*             -> CLI shim (scripts/cli_vlm_server.py, port 11436)
     anything else               -> host Ollama (port 11434)
 

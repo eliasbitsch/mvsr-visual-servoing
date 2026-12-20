@@ -12,7 +12,8 @@ THEME = ("%%{init: {'theme': 'base', 'themeVariables': {"
 STYLES = [
     'classDef on fill:#e9f7ee,stroke:#1f8a4c,stroke-width:2px,color:#0f3d22',
     'classDef off fill:#ffffff,stroke:#8e8e93,stroke-width:1.2px,color:#3a3a3c',
-    'classDef eval fill:#fffaf0,stroke:#c9a227,stroke-width:1.2px,stroke-dasharray:5 4,color:#6b5310',
+    'classDef eval fill:#fffaf0,stroke:#c9a227,stroke-width:1.2px,stroke-dasharray:5 4,'
+    'color:#6b5310',
 ]
 
 

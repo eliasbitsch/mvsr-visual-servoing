@@ -63,7 +63,8 @@ def run_metrics(csv_path, with_yaw):
     return {'overshoot': max(vals) if vals else np.nan,
             'overshoot_mm': max(abs_mm) if abs_mm else np.nan,
             **{f'os_{k.replace("gt_e", "")}': v_ for k, v_ in per_axis.items()},
-            'initial_err_m': float(s['gt_et'].dropna().iloc[0]) if s['gt_et'].notna().any() else np.nan,
+            'initial_err_m': (float(s['gt_et'].dropna().iloc[0]) if s['gt_et'].notna().any()
+                              else np.nan),
             'peak_speed': float(np.linalg.norm(v, axis=1).max()) if len(v) else np.nan}
 
 
@@ -149,7 +150,8 @@ def plot(summary, path):
         ax2.plot(d['gain'], d['overshoot_mm_median'], marker='o', label=f'{name} median')
         ax2.plot(d['gain'], d['overshoot_mm_max'], marker='x', ls='--', label=f'{name} max')
     ax1.set(xlabel='gain λ', ylabel='convergence time [s]', title='Convergence time (median, IQR)')
-    ax2.set(xlabel='gain λ', ylabel='overshoot [mm]', title='Overshoot past the reference (ground truth)')
+    ax2.set(xlabel='gain λ', ylabel='overshoot [mm]',
+            title='Overshoot past the reference (ground truth)')
     for ax in (ax1, ax2):
         ax.grid(alpha=0.3)
         ax.legend(fontsize=8)

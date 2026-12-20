@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""OpenAI-compatible /v1/chat/completions in front of a logged-in agent CLI on the host, for detector:=vlm.
+"""OpenAI-compatible /v1/chat/completions in front of a logged-in agent CLI on the host, for
+detector:=vlm.
 
 claude-* models go to the Claude Code CLI, gpt-* models to the Codex CLI (both logged in with
-the subscription). Runs on the host (where the CLIs are logged in), not in the container. With WSL mirrored
-networking the container reaches it on localhost:
+the subscription). Runs on the host (where the CLIs are logged in), not in the container. With
+WSL mirrored networking the container reaches it on localhost:
     python scripts/cli_vlm_server.py            # port 11436
     ros2 launch vs_bringup servo.launch.py detector:=vlm  (VS_VLM_URL=http://localhost:11436/v1,
                                                            VS_VLM_MODEL=claude-opus-5-5)
-Each request is one non-interactive CLI call (several seconds, counts against the subscription), so only
-use it with a long detector_period.
+Each request is one non-interactive CLI call (several seconds, counts against the subscription),
+so only use it with a long detector_period.
 """
 import argparse
 import base64

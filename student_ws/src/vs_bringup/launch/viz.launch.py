@@ -15,7 +15,8 @@ def generate_launch_description():
              # most of the bridge's CPU and nobody looked at them
              parameters=[{'port': 8766, 'use_sim_time': True,
                           'topic_whitelist': [
-                              '^/vs/tf_viz$', '^/tf_static$', '^/robot_description$', '^/vs/clock_viz$',
+                              '^/vs/tf_viz$', '^/tf_static$', '^/robot_description$',
+                              '^/vs/clock_viz$',
                               '^/vs/robot_description_viz$', '^/vs/scene_urdf$',
                               '^/vs/debug_image/compressed$', '^/vs/features$',
                               '^/ibvs_node/.*', '^/vs/pose_error_viz$',

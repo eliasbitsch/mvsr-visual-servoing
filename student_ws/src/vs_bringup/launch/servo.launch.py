@@ -23,7 +23,8 @@ def generate_launch_description():
         DeclareLaunchArgument('refiner', default_value='none'),
         DeclareLaunchArgument('detector_period', default_value='1.0'),
         DeclareLaunchArgument('detector_model', default_value='',
-                              description='Weights variant, e.g. IDEA-Research/grounding-dino-base'),
+                              description='Weights variant, e.g. '
+                                          'IDEA-Research/grounding-dino-base'),
         DeclareLaunchArgument('verifier', default_value='none',
                               description='Check detector boxes against the prompt, e.g. siglip'),
         DeclareLaunchArgument('detect_on_loss', default_value='false',

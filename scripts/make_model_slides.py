@@ -9,7 +9,6 @@ it untouched.
 
     uv run scripts/make_model_slides.py
 """
-import copy
 from pathlib import Path
 
 from pptx import Presentation
@@ -184,8 +183,9 @@ def prepare():
 def slide_models(prs):
     s = new_slide(prs, 'Seven models, one job: find the target once', (
         'Every model only seeds the SAM 2 tracker; IBVS does the control. Parameters are counted '
-        'from the weight files we run; Qwen is a mixture of experts, 36 billion in total but 3.9 '
-        'billion per token. LocateAnything (NVIDIA, non-commercial research licence) has 3.4 billion '
+        'from the weight files we run; Qwen is a mixture of experts, 36 billion in total but '
+        '3.9 billion per token. LocateAnything (NVIDIA, non-commercial research licence) has '
+        '3.4 billion '
         'in the language model and 0.4 billion in the vision encoder, runs locally in bf16 and needs '
         '8.9 GB of GPU memory. The cloud models publish nothing: outside estimates for the Opus 4 '
         'generation range from 0.3 to 6 trillion, we assume about 3.5 trillion, which would need '
@@ -219,8 +219,9 @@ def slide_hard(prs):
         'Descriptions name neither the object nor its colour; traps combine a colour and a noun '
         'that both exist in the scene but not together, like blue can. A detector scores words '
         'separately and always returns its best match, so it drives to the red can for red box. '
-        'Only VLMs can say no target. LocateAnything ignores two of its three valid traps but boxes the '
-        'blue box for blue can; its ball description converged 5.8 mm off. Opus rejects all four traps but is cautious with boxes: two '
+        'Only VLMs can say no target. LocateAnything ignores two of its three valid traps but '
+        'boxes the blue box for blue can; its ball description converged 5.8 mm off. Opus '
+        'rejects all four traps but is cautious with boxes: two '
         'descriptions converged 5.2 and 5.4 mm from the goal, just outside the 5 mm tolerance. '
         'The drinking vessel goes to the red can for every model: a drinks can is a drinking '
         'vessel, so this prompt is ambiguous rather than hard. One start pose per prompt: '

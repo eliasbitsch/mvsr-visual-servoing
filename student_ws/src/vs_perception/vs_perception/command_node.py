@@ -72,7 +72,8 @@ class CommandNode(Node):
         self.commands = queue.Queue()
         self.cancel = threading.Event()
         threading.Thread(target=self.worker, daemon=True).start()
-        self.report(f'ready, model {self.p["model"]}' if self.p['use_model'] else 'ready, rules only')
+        self.report(f'ready, model {self.p["model"]}' if self.p['use_model']
+                    else 'ready, rules only')
 
     def report(self, text):
         self.get_logger().info(text)
@@ -193,7 +194,8 @@ class CommandNode(Node):
                 self.report(f'"{obj}" not found')
             return
         answer = self.call(self.start_srv, Trigger.Request())
-        self.report(f'moving above "{obj}"' if answer.success else f'start refused: {answer.message}')
+        self.report(f'moving above "{obj}"' if answer.success
+                    else f'start refused: {answer.message}')
 
 
 def main():

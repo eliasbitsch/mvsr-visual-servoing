@@ -223,7 +223,8 @@ class IbvsNode(Node):
         response.success = True
         response.message = (f'reference u={f.u:.1f} v={f.v:.1f} area={f.area:.0f} '
                             f'angle={f.angle:.2f} ' +
-                            ('(yaw servoed)' if f.angle_valid else '(no defined axis, yaw not servoed)'))
+                            ('(yaw servoed)' if f.angle_valid
+                             else '(no defined axis, yaw not servoed)'))
         self.get_logger().info(response.message)
         return response
 

@@ -1,4 +1,5 @@
-"""Metrics and plots of one run_eval output folder: what the assignment asks the evaluation to output.
+"""Metrics and plots of one run_eval output folder: what the assignment asks the evaluation to
+output.
 
     ros2 run vs_evaluation plot_eval data/eval/<folder>      (start.sh calls it after run_eval)
 

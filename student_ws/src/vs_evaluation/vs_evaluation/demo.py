@@ -1,6 +1,6 @@
 """Step-by-step pipeline for the lab demo (marimo app notebooks/demo.py, also usable from
-Jupyter), each step followed by its measurement. Reuses the evaluation runner's recorder and Gazebo helpers, so the numbers are the
-same ones the evaluation reports.
+Jupyter), each step followed by its measurement. Reuses the evaluation runner's recorder and
+Gazebo helpers, so the numbers are the same ones the evaluation reports.
 """
 import io
 import json
@@ -294,7 +294,8 @@ class Demo(Recorder):
         out = []
         for first, last, count, lo, hi in reversed(groups[-rows:]):
             when = time.strftime('%H:%M:%S', time.localtime(first['time']))
-            lat = f'{lo:.2f}-{hi:.2f} s' if count > 1 and hi - lo >= 0.01 else f'{last["latency_s"]:.2f} s'
+            lat = (f'{lo:.2f}-{hi:.2f} s' if count > 1 and hi - lo >= 0.01
+                   else f'{last["latency_s"]:.2f} s')
             times = f'&times;{count}, ' if count > 1 else ''
             out.append(f'<div class="vs-trace-row">{thumb(first, "vs-trace-thumb")}'
                        f'<span class="vs-trace-time">{when}</span>'
@@ -357,7 +358,8 @@ class Demo(Recorder):
             print('no valid target in view')
 
     def pose_error(self):
-        """Ground-truth camera pose error to the reference (evaluation only, not used in control)."""
+        """Ground-truth camera pose error to the reference (evaluation only, not used in
+        control)."""
         self.spin_for(0.3)
         g = self.gt
         if not g or self.target is None:
@@ -632,7 +634,8 @@ class Demo(Recorder):
         self.set_cli.wait_for_service(timeout_sec=30.0)
         fut = self.set_cli.call_async(SetParameters.Request(parameters=params))
         rclpy.spin_until_future_complete(self, fut, timeout_sec=10.0)
-        refused = [r.reason for r in (fut.result().results if fut.result() else []) if not r.successful]
+        results = fut.result().results if fut.result() else []
+        refused = [r.reason for r in results if not r.successful]
         if refused:
             print(f'switch to {name} {model} refused: {refused[0]}')
             return False

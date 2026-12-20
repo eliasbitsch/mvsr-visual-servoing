@@ -15,7 +15,8 @@ _STOP_WORDS = {'stop', 'stopp', 'halt', 'anhalten', 'abbrechen', 'cancel', 'abor
 
 # Filler words removed by the rule-based fallback (German and English)
 _FILLER = re.compile(
-    r'\b(bitte|please|fahre?|fahr|bewege?|beweg|geh|gehe|go|move|drive|navigate|servo|positioniere?|'
+    r'\b(bitte|please|fahre?|fahr|bewege?|beweg|geh|gehe|go|move|drive|navigate|servo|'
+    r'positioniere?|'
     r'dich|den|die|das|dem|der|einen|eine|ein|the|a|an|to|über|ueber|uber|oberhalb|zu|zum|zur|'
     r'above|over|on top of|onto|roboter|robot|kamera|camera|nach|hin)\b', re.I)
 

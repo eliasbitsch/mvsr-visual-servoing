@@ -1,6 +1,7 @@
 """Run one detector on image files, without ROS. For the FM comparison study.
 
-  ros2 run --prefix "$VS_PYTHON" vs_perception detect_image --detector owlv2 --prompt "red can" /root/vs_data/frames/*.png \
+  ros2 run --prefix "$VS_PYTHON" vs_perception detect_image --detector owlv2 \
+      --prompt "red can" /root/vs_data/frames/*.png \
       --out /root/vs_data/results/owlv2_red_can
 Writes annotated images and a detections.csv (file, prompt, rank, box, score, latency_ms).
 """
@@ -48,7 +49,8 @@ def main():
                     writer.writerow([path.name, prompt, rank, *[round(x, 1) for x in d.box],
                                      round(d.score, 4), round(ms, 1)])
                     x0, y0, x1, y1 = map(int, d.box)
-                    cv2.rectangle(vis, (x0, y0), (x1, y1), (0, 255, 0) if rank == 0 else (0, 160, 255), 2)
+                    colour = (0, 255, 0) if rank == 0 else (0, 160, 255)
+                    cv2.rectangle(vis, (x0, y0), (x1, y1), colour, 2)
                     cv2.putText(vis, f'{d.score:.2f}', (x0, max(y0 - 4, 12)),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
                 if not dets:

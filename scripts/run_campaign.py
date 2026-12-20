@@ -86,7 +86,7 @@ def wait_for(cond, timeout, what, step=2.0):
 def free_gb():
     """Smaller of WSL and Windows available memory (the host hit 100 % RAM once)."""
     with open('/proc/meminfo') as fh:
-        wsl = next(int(l.split()[1]) for l in fh if l.startswith('MemAvailable')) / 2**20
+        wsl = next(int(line.split()[1]) for line in fh if line.startswith('MemAvailable')) / 2**20
     try:
         out = sh(['powershell.exe', '-NoProfile', '-Command',
                   '(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory'], timeout=30)
@@ -122,7 +122,8 @@ def start_sim(attempts=3):
         except subprocess.TimeoutExpired:
             log('ensure_controllers did not finish')
             continue
-        log(out.stdout.strip().splitlines()[-1] if out.stdout.strip() else 'ensure_controllers: no output')
+        log(out.stdout.strip().splitlines()[-1] if out.stdout.strip()
+            else 'ensure_controllers: no output')
         if out.returncode == 0:
             time.sleep(5)
             return
@@ -320,8 +321,8 @@ def truncate_summary(path, rows):
 def stack_fault():
     res = sh(['docker', 'logs', 'vs-fm'])
     log_text = res.stdout + res.stderr
-    return next((l.strip()[-300:] for l in log_text.splitlines()
-                 if any(f in l for f in FAULTS)), None), log_text
+    return next((line.strip()[-300:] for line in log_text.splitlines()
+                 if any(f in line for f in FAULTS)), None), log_text
 
 
 def run_block(name, cfg, out_dir, fm, attempts=6):
@@ -458,13 +459,14 @@ def main():
     log(f'campaign {name}: {len(order)} blocks, free RAM {free_gb():.1f} GB')
     unload_host_ollama()
     # Latencies are only comparable on an otherwise idle GPU: record what else runs on it
-    gpu = sh('nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,clocks.sm --format=csv,noheader'
+    gpu = sh('nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,clocks.sm '
+             '--format=csv,noheader'
              ' && nvidia-smi --query-compute-apps=process_name --format=csv,noheader')
     (out / 'gpu_preflight.txt').write_text(gpu.stdout)
     load = int(gpu.stdout.split(',')[0].strip().rstrip('%') or 0) if gpu.stdout else 0
     if load > 10:
         log(f'WARNING: GPU already {load} % busy before the campaign, latencies will be inflated: '
-            + ', '.join(l.rsplit('\\', 1)[-1] for l in gpu.stdout.splitlines()[1:]))
+            + ', '.join(line.rsplit('\\', 1)[-1] for line in gpu.stdout.splitlines()[1:]))
     fm, failed = Fm(), []
     try:
         for block in order:
@@ -508,9 +510,11 @@ def main():
                     failed.append(f'bench {" ".join(keys)}')
         if spec.get('notebook') and post:
             log('executing the notebook')
-            nb = sh(['docker', 'compose', 'run', '--rm', '-v', f'{REPO}:/repo', '-w', '/repo/notebooks',
+            nb = sh(['docker', 'compose', 'run', '--rm', '-v', f'{REPO}:/repo',
+                     '-w', '/repo/notebooks',
                      '-e', f'VS_CAMPAIGN={name}', 'fm', 'bash', '-lc',
-                     f'unset PYTHONPATH; $VS_PYTHON -m jupyter nbconvert --to notebook --execute --inplace '
+                     f'unset PYTHONPATH; $VS_PYTHON -m jupyter nbconvert --to notebook '
+                     f'--execute --inplace '
                      f'/repo/{spec["notebook"]}'], capture=False)
             if nb.returncode != 0:
                 failed.append('notebook')

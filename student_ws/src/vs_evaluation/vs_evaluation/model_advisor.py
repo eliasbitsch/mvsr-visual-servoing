@@ -77,27 +77,33 @@ CATALOG = [
     ModelOption('yolo_world', 'YOLO-World v2 S', 'yolo_world', '', 1.0,
                 '~13 M + CLIP text encoder (estimate)', 'ultralytics',
                 'fastest open-vocabulary detector, weaker on descriptions', cpu='ok', rtx='0.04 s'),
-    ModelOption('locate_anything', 'NVIDIA LocateAnything-3B', 'locate_anything', '', 9.0, '3.8 B', 'hf',
+    ModelOption('locate_anything', 'NVIDIA LocateAnything-3B', 'locate_anything', '', 9.0, '3.8 B',
+                'hf',
                 'grounding VLM, 8.9 GB measured; non-commercial research licence',
                 alt='dino_base', rtx='2.4 s'),
-    ModelOption('qwen3vl_2b', 'Qwen3-VL 2B (4-bit)', 'vlm', 'qwen3-vl:2b', 2.5, '~2 B (name)', 'ollama',
+    ModelOption('qwen3vl_2b', 'Qwen3-VL 2B (4-bit)', 'vlm', 'qwen3-vl:2b', 2.5, '~2 B (name)',
+                'ollama',
                 'smallest Qwen VLM', cpu='slow', alt='dino_tiny'),
-    ModelOption('gemma4_e2b', 'Gemma 4 E2B (4-bit)', 'vlm', 'gemma4:e2b', 3.0, '~2 B (name)', 'ollama',
+    ModelOption('gemma4_e2b', 'Gemma 4 E2B (4-bit)', 'vlm', 'gemma4:e2b', 3.0, '~2 B (name)',
+                'ollama',
                 'small VLM, 1.8 s per call on a 4 GB RTX 3050 with thinking off', cpu='slow',
                 alt='dino_tiny'),
-    ModelOption('qwen3vl_4b', 'Qwen3-VL 4B (4-bit)', 'vlm', 'qwen3-vl:4b', 3.5, '~4 B (name)', 'ollama',
+    ModelOption('qwen3vl_4b', 'Qwen3-VL 4B (4-bit)', 'vlm', 'qwen3-vl:4b', 3.5, '~4 B (name)',
+                'ollama',
                 'small VLM, 1.15 s per call alone on a 4 GB RTX 3050; there force all layers onto '
                 'the GPU (scripts/ollama/qwen3-vl-gpu-4b.Modelfile)', cpu='slow', alt='qwen3vl_2b'),
     ModelOption('gemma4_e4b_ollama', 'Gemma 4 E4B (4-bit, Ollama)', 'vlm', 'gemma4:e4b', 6.0,
                 '4.7 B', 'ollama', 'VLM, thinks out loud', alt='gemma4_e2b'),
-    ModelOption('qwen3vl_8b', 'Qwen3-VL 8B (4-bit)', 'vlm', 'qwen3-vl:8b-instruct', 7.0, '~8 B (name)',
+    ModelOption('qwen3vl_8b', 'Qwen3-VL 8B (4-bit)', 'vlm', 'qwen3-vl:8b-instruct', 7.0,
+                '~8 B (name)',
                 'ollama', 'VLM', alt='qwen3vl_4b'),
     ModelOption('gemma4_e4b', 'Gemma 4 E4B (llama.cpp)', 'vlm', 'gemma-4-e4b', 6.0, '4.7 B', 'gguf',
                 'VLM of the final comparison; host llama.cpp (scripts/gguf_vlm_server.py)',
                 alt='gemma4_e2b', rtx='3.8 s'),
     ModelOption('qwen4_35b', 'Qwen 4 35B-A3B (2-bit)', 'vlm', 'qwen4-35b-a3b', 12.0,
                 '36 B (3.9 B active)', 'gguf',
-                'largest local VLM of the final comparison (measured 3080 Ti 16 GB)', alt='qwen3vl_8b',
+                'largest local VLM of the final comparison (measured 3080 Ti 16 GB)',
+                alt='qwen3vl_8b',
                 rtx='6.0 s'),
     ModelOption('opus55', 'Claude Opus 5.5', 'vlm', 'claude-opus-5-5', 0.0,
                 '~3.5 T (estimate)', 'cloud', 'needs a Claude subscription and the logged-in CLI',
@@ -252,7 +258,8 @@ def is_present(m):
         except Exception:
             return None
     if m.source == 'ultralytics':
-        return os.path.exists(os.path.join(os.environ.get('VS_WEIGHTS_DIR', '.'), 'yolov8s-worldv2.pt'))
+        weights = os.environ.get('VS_WEIGHTS_DIR', '.')
+        return os.path.exists(os.path.join(weights, 'yolov8s-worldv2.pt'))
     if m.source == 'ollama':
         try:
             tags = json.loads(_get(f'{OLLAMA_URL}/api/tags'))['models']

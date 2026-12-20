@@ -467,7 +467,8 @@ def _(demo, get_tick, mo, pd):
 @app.cell
 def _(mo):
     prompt_list = mo.ui.text_area(
-        value='box\nblue box\nblue carton\nthe flat rectangular object\nyellow sphere\npurple bottle',
+        value=('box\nblue box\nblue carton\nthe flat rectangular object\nyellow sphere\n'
+               'purple bottle'),
         rows=6, label='prompt list')
     btn_compare = mo.ui.run_button(label='compare prompts')
     free_prompt = mo.ui.text(value='the object between the can and the ball', label='free prompt',
@@ -538,7 +539,8 @@ def _(mo, pd):
 
 @app.cell
 def _(mo, pd):
-    # Trend run final_v2 of 10./11.12. (start pose 1, all targets and prompts; benchmark on 4 frames)
+    # Trend run final_v2 of 10./11.12. (start pose 1, all targets and prompts; benchmark on 4
+    # frames)
     _camp = '/root/vs_data/eval/final_v2_quick'
     _nice = {'grounding_dino': 'Grounding DINO tiny', 'grounding_dino_base': 'Grounding DINO base',
              'owlv2': 'OWLv2', 'qwen4_35b': 'Qwen 4 35B-A3B', 'gemma4_e4b_gguf': 'Gemma 4 E4B',

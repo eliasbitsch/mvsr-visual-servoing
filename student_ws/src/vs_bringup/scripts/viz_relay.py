@@ -54,7 +54,8 @@ def scene_urdf(share):
     for inc in world.iter('include'):
         name = inc.findtext('name')
         x, y, z, _, _, yaw = _floats(inc.findtext('pose', '0 0 0 0 0 0'))
-        sdf = os.path.join(share, 'models', inc.findtext('uri').replace('model://', ''), 'model.sdf')
+        model = inc.findtext('uri').replace('model://', '')
+        sdf = os.path.join(share, 'models', model, 'model.sdf')
         for visual in ET.parse(sdf).getroot().iter('visual'):
             vx, vy, vz = _floats(visual.findtext('pose', '0 0 0 0 0 0'))[:3]
             geom = visual.find('geometry')
@@ -62,7 +63,8 @@ def scene_urdf(share):
                 shape = '<box size="%s"/>' % geom.findtext('box/size').strip()
             elif geom.find('cylinder') is not None:
                 shape = '<cylinder radius="%s" length="%s"/>' % (
-                    geom.findtext('cylinder/radius').strip(), geom.findtext('cylinder/length').strip())
+                    geom.findtext('cylinder/radius').strip(),
+                    geom.findtext('cylinder/length').strip())
             elif geom.find('sphere') is not None:
                 shape = '<sphere radius="%s"/>' % geom.findtext('sphere/radius').strip()
             else:
@@ -74,7 +76,8 @@ def scene_urdf(share):
             parts += [f'<link name="{link}"><visual><geometry>{shape}</geometry>'
                       f'<material name="m{n}"><color rgba="{rgba}"/></material></visual></link>',
                       f'<joint name="{link}_joint" type="fixed"><parent link="world"/>'
-                      f'<child link="{link}"/><origin xyz="{px} {py} {pz}" rpy="0 0 {yaw}"/></joint>']
+                      f'<child link="{link}"/>'
+                      f'<origin xyz="{px} {py} {pz}" rpy="0 0 {yaw}"/></joint>']
             n += 1
     parts.append('</robot>')
     return '\n'.join(parts)

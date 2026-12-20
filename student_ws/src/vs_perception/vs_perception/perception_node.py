@@ -40,7 +40,8 @@ class PerceptionNode(Node):
     def __init__(self):
         super().__init__('perception_node')
         params = {
-            'detector': 'grounding_dino', 'prompt': 'red can', 'detector_period': 1.0, 'detector_delay': 0.0,
+            'detector': 'grounding_dino', 'prompt': 'red can', 'detector_period': 1.0,
+            'detector_delay': 0.0,
             'score_threshold': 0.3, 'device': 'auto', 'tracker': 'csrt', 'refiner': 'none',
             'image_topic': '/camera/image_raw', 'max_missed_detections': 3,
             'frame_buffer_size': 150, 'publish_debug_image': True,
@@ -59,7 +60,8 @@ class PerceptionNode(Node):
             # Frames per second through tracker and features, 0 = every frame. The demo lowers
             # it while the robot stands still: SAM 2 on every idle frame kept the GPU busy
             'max_rate': 0.0,
-            # Variant of the detector's weights, e.g. IDEA-Research/grounding-dino-base ('' = default)
+            # Variant of the detector's weights, e.g. IDEA-Research/grounding-dino-base
+            # ('' = default)
             'detector_model': '',
             # Second check of every detector box against the prompt (verifiers.py); 'none' keeps
             # all boxes. Threshold < 0 = the verifier's calibrated default
@@ -134,7 +136,8 @@ class PerceptionNode(Node):
         self.pub = self.create_publisher(ObjectFeatures, '/vs/features', 10)
         self.debug_pub = self.create_publisher(Image, '/vs/debug_image', 2)
         # JPEG copy for the web GUI: the raw image is ~9 MB/s, which the browser decodes slowly
-        self.debug_jpeg_pub = self.create_publisher(CompressedImage, '/vs/debug_image/compressed', 2)
+        self.debug_jpeg_pub = self.create_publisher(
+            CompressedImage, '/vs/debug_image/compressed', 2)
         # Model trace for the demo: one JSON message per model call (prompt, reasoning, answer,
         # boxes, latency) and the image the model got (frame_id 'trace:<id>' pairs the two)
         # Latched (last 20 calls): a GUI that connects later still shows the recent calls

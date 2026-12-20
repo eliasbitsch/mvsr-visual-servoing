@@ -161,7 +161,8 @@ class Sam2Tracker(Tracker):
         if result.masks is None or len(result.masks.data) == 0:
             return None, 0.0
         mask = result.masks.data[0].cpu().numpy() > 0.5
-        score = float(result.boxes.conf[0]) if result.boxes is not None and len(result.boxes) else 0.0
+        found = result.boxes is not None and len(result.boxes)
+        score = float(result.boxes.conf[0]) if found else 0.0
         return mask, score
 
     def init(self, image_rgb, box):

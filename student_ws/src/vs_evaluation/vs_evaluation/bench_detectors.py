@@ -86,7 +86,8 @@ LAB_CONDITIONS = [c for c in CONDITIONS.values() if c != NEW_OBJECTS]
 DETECTORS = {
     'grounding_dino': {}, 'owlv2': {'example': True}, 'yolo_world': {}, 'florence2': {},
     'sam3': {},
-    'grounding_dino_base': {'name': 'grounding_dino', 'model_id': 'IDEA-Research/grounding-dino-base'},
+    'grounding_dino_base': {'name': 'grounding_dino',
+                            'model_id': 'IDEA-Research/grounding-dino-base'},
     'yoloe': {},
     # Full set since 11.12.: the current weights revision answers in 0.4-2 s (was ~8 s)
     'locate_anything': {},
@@ -155,7 +156,8 @@ def gt_box(view, points, w, h):
     uv = uv[:, :2] / uv[:, 2:]
     full = np.r_[uv.min(0), uv.max(0)]
     clip = np.clip(full, 0, [w, h, w, h])
-    area = lambda b: max(b[2] - b[0], 0) * max(b[3] - b[1], 0)
+    def area(b):
+        return max(b[2] - b[0], 0) * max(b[3] - b[1], 0)
     return clip, area(clip) / max(area(full), 1e-9)
 
 
@@ -420,11 +422,12 @@ def summary_line(rs):
     def mean(key, level_filter):
         vals = [r[key] for r in rs if level_filter(r['level'])]
         return f'{np.mean(vals):.2f}' if vals else '-'
-    parts = [f'correct by text {mean("correct", lambda l: l not in ABSENT_LEVELS + ("example",))}',
-             f'FP on negatives {mean("false_positive", lambda l: l == "negative")}',
-             f'FP on traps {mean("false_positive", lambda l: l == "trap")}']
+    by_text = mean('correct', lambda lvl: lvl not in ABSENT_LEVELS + ('example',))
+    parts = [f'correct by text {by_text}',
+             f'FP on negatives {mean("false_positive", lambda lvl: lvl == "negative")}',
+             f'FP on traps {mean("false_positive", lambda lvl: lvl == "trap")}']
     if any(r['level'] == 'example' for r in rs):
-        parts.append(f'correct by example image {mean("correct", lambda l: l == "example")}')
+        parts.append(f'correct by example image {mean("correct", lambda lvl: lvl == "example")}')
     parts.append(f'median latency {np.median([r["latency_s"] for r in rs]):.3f} s')
     return ', '.join(parts)
 
