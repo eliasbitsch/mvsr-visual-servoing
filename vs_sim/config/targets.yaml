@@ -50,6 +50,19 @@ targets:
     pose: [0.44, -0.42, 0.0, 0.0]
     top: 0.07
     footprint: [0.07, 0.07]
+  # Nach der Zwischenpraesentation ergaenzt (Feedback 10.12.2026)
+  water_bottle:
+    model: water_bottle
+    description: "durchsichtige PET-Wasserflasche mit weissem Deckel"
+    pose: [0.30, -0.12, 0.0, 0.0]
+    top: 0.23
+    footprint: [0.066, 0.066]
+  metal_can:
+    model: metal_can
+    description: "glaenzende Metalldose (Weissblech)"
+    pose: [0.46, -0.14, 0.0, 0.0]
+    top: 0.12
+    footprint: [0.066, 0.066]
 
 # Startkonfigurationen als Abweichung von der Sollpose:
 #   [dx, dy, dz, droll, dpitch, dyaw]

@@ -9,9 +9,11 @@ Text vs. example image: detectors marked 'example' also get each visible object 
 reference frame (top view at the goal pose, nominal block) instead of a text prompt, level
 'example'. The reference frames themselves are not queried that way (the crop comes from them).
 
-Extended scene (condition 'extended scene', frames of the block ext_plain_dino): the lab objects
-plus the transparent water bottle and the metal can of vs_evaluation.extra_objects, with their own
-prompts and traps. Every detector gets these frames, whatever its 'conditions' subset.
+New objects (condition 'new objects', frames of the block ext_plain_dino, where the transparent
+water bottle and the metal can of vs_evaluation.extra_objects are the servo targets): every
+detector gets these frames, whatever its 'conditions' subset. Since 20.12. both objects stand in
+the world, so every frame of a campaign from then on shows them and asks for them; frames of
+older campaigns (world without them) do not fit this benchmark any more.
 
 Resumable per query: a query already in results.csv is not asked again, so a campaign whose
 benchmark ran before new frames or prompts existed only gets the missing queries.
@@ -44,29 +46,27 @@ PROMPTS = {
                     'description': 'the round object that can roll'},
 }
 _EXTRA_DESC = {t: p for t, p, lvl in extra_objects.EXTRA_HARD_PROMPTS if lvl == 'description'}
-# Objects of the extended scene only. "can" for the metal can is meant: with the red can in view,
-# the bare category is ambiguous, which is what the category level shows
-EXTRA_PROMPTS = {
+# The objects added later. "can" for the metal can is meant: with the red can in view, the bare
+# category is ambiguous, which is what the category level shows
+PROMPTS.update({
     'water_bottle': {'category': 'bottle', 'attribute': 'water bottle',
                      'synonym': 'plastic bottle', 'description': _EXTRA_DESC['water_bottle']},
     'metal_can': {'category': 'can', 'attribute': 'metal can', 'synonym': 'tin can',
                   'description': _EXTRA_DESC['metal_can']},
-}
-EXTENDED = 'extended scene'
+})
+NEW_OBJECTS = 'new objects'
 # The two marker boards of the lab world, named in words outside everyday object classes
 PROMPTS.update({
     'aruco': {'rare': 'black and white square marker'},
     'feature': {'rare': 'textured poster'},
 })
-# Not in the scene: any detection is a false positive
-NEGATIVES = ['purple bottle', 'black phone']
+# Not in the scene: any detection is a false positive. "purple bottle" (until 20.12.) is no
+# clean negative since the water bottle stands in the world
+NEGATIVES = ['black phone']
 # Not in the scene either, but colour and noun each match a different object that is: a detector
 # that matches the words one by one finds the red can for "blue can"
-TRAPS = ['blue can', 'red box', 'green ball', 'yellow cup']
-# In the extended scene a bottle is in view, so "purple bottle" is no longer a clean negative;
-# the new traps combine words of the new objects with the lab ones
-EXT_NEGATIVES = ['black phone']
-EXT_TRAPS = TRAPS + [p for _, p, lvl in extra_objects.EXTRA_HARD_PROMPTS if lvl == 'trap']
+TRAPS = (['blue can', 'red box', 'green ball', 'yellow cup']
+         + [p for _, p, lvl in extra_objects.EXTRA_HARD_PROMPTS if lvl == 'trap'])
 # Radius for round objects; box and boards use their footprint. The bottle's neck is narrower
 # than its body, but from above the body sets the box
 SHAPES = {'red_can': ('cylinder', 0.033), 'green_cup': ('cylinder', 0.04),
@@ -80,9 +80,9 @@ EXAMPLE_TARGETS = ('red_can', 'blue_box', 'green_cup', 'yellow_ball')
 EXAMPLE_MARGIN = 0.15
 CONDITIONS = {'main_dino_sam2': 'nominal', 'rob_occl40': 'occlusion 40%',
               'rob_light30': 'light 30%', 'rob_light150': 'light 150%',
-              'ext_plain_dino': EXTENDED}
+              'ext_plain_dino': NEW_OBJECTS}
 # Lab conditions in the order the 'conditions' count of a detector picks them
-LAB_CONDITIONS = [c for c in CONDITIONS.values() if c != EXTENDED]
+LAB_CONDITIONS = [c for c in CONDITIONS.values() if c != NEW_OBJECTS]
 DETECTORS = {
     'grounding_dino': {}, 'owlv2': {'example': True}, 'yolo_world': {}, 'florence2': {},
     'sam3': {},
@@ -184,7 +184,7 @@ def load_frames(campaign, targets_cfg, smoke):
             if condition.startswith('occlusion'):
                 candidates = [view['target']]
             else:
-                candidates = list(PROMPTS) + (list(EXTRA_PROMPTS) if condition == EXTENDED else [])
+                candidates = list(PROMPTS)
             for obj in candidates:
                 box, frac = gt_box(view, object_points(targets_cfg[obj], obj), w, h)
                 if box is not None and frac >= 0.5:
@@ -198,9 +198,10 @@ def load_frames(campaign, targets_cfg, smoke):
 
 def load_examples(campaign, targets_cfg, block='main_dino_sam2', ext_block='ext_plain_dino'):
     """Object crops from the reference frames of the nominal block: the example images. The new
-    objects of the extended scene take theirs from the reference frames of that block."""
+    objects take theirs from the reference frames of the block with them as targets."""
     examples = {}
-    sources = [(n, block) for n in EXAMPLE_TARGETS] + [(n, ext_block) for n in EXTRA_PROMPTS]
+    sources = ([(n, block) for n in EXAMPLE_TARGETS]
+               + [(n, ext_block) for n in extra_objects.EXTRA_TARGETS])
     for name, src in sources:
         png = os.path.join(campaign, src, 'images', f'{name}_reference.png')
         if not os.path.exists(png):
@@ -219,16 +220,14 @@ def load_examples(campaign, targets_cfg, block='main_dino_sam2', ext_block='ext_
 
 
 def queries(frame, examples=None):
-    prompts = {**PROMPTS, **EXTRA_PROMPTS}
     for name, (box, frac) in frame['objects'].items():
-        for level, prompt in prompts[name].items():
+        for level, prompt in PROMPTS[name].items():
             yield name, level, prompt, box, frac
         if examples and name in examples and not frame['image'].endswith('_reference'):
-            yield name, 'example', f'example image of the {prompts[name]["attribute"]}', box, frac
-    extended = frame['condition'] == EXTENDED
-    for prompt in EXT_NEGATIVES if extended else NEGATIVES:
+            yield name, 'example', f'example image of the {PROMPTS[name]["attribute"]}', box, frac
+    for prompt in NEGATIVES:
         yield '', 'negative', prompt, None, 0.0
-    for prompt in EXT_TRAPS if extended else TRAPS:
+    for prompt in TRAPS:
         yield '', 'trap', prompt, None, 0.0
 
 
@@ -239,10 +238,10 @@ def query_key(detector, condition, image, name, level, prompt):
 
 def detector_frames(frames, spec):
     """The frames a detector gets: its first `conditions` lab conditions (slow models see fewer),
-    optionally only some start poses, and always the extended scene."""
+    optionally only some start poses, and always the frames with the new objects as targets."""
     lab = LAB_CONDITIONS[:spec.get('conditions', len(LAB_CONDITIONS))]
     return [f for f in frames
-            if (f['condition'] in lab or f['condition'] == EXTENDED)
+            if (f['condition'] in lab or f['condition'] == NEW_OBJECTS)
             and (not spec.get('starts') or f['image'].split('_')[-1] in spec['starts'])]
 
 
@@ -292,9 +291,6 @@ def main():
         from ament_index_python.packages import get_package_share_directory
         path = os.path.join(get_package_share_directory('vs_sim'), 'config', 'targets.yaml')
     targets_cfg = yaml.safe_load(open(path))['targets']
-    # Poses of the new objects; the lab part of that file equals the lab's (test_extended_targets)
-    ext_cfg = extra_objects.load_targets()['targets']
-    targets_cfg.update({k: ext_cfg[k] for k in EXTRA_PROMPTS})
     frames = load_frames(args.campaign, targets_cfg, args.smoke)
     if args.conditions:
         frames = [f for f in frames if f['condition'] in args.conditions]

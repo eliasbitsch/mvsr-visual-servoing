@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!-- Shiny tin can, the same size as the red can: tests whether "can" is matched by shape or by
+     the red colour, and what a specular surface does to the features. -->
+<sdf version="1.9">
+  <model name="metal_can">
+    <static>true</static>
+    <link name="link">
+      <collision name="collision">
+        <pose>0 0 0.06 0 0 0</pose>
+        <geometry><cylinder><radius>0.033</radius><length>0.12</length></cylinder></geometry>
+      </collision>
+      <visual name="visual">
+        <pose>0 0 0.06 0 0 0</pose>
+        <geometry><cylinder><radius>0.033</radius><length>0.12</length></cylinder></geometry>
+        <material>
+          <ambient>0.55 0.56 0.58 1</ambient>
+          <diffuse>0.72 0.73 0.76 1</diffuse>
+          <specular>1 1 1 1</specular>
+          <pbr><metal><metalness>0.9</metalness><roughness>0.2</roughness></metal></pbr>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

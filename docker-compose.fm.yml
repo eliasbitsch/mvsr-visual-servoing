@@ -1,13 +1,28 @@
 # Our stack (FM perception + IBVS) next to the lab simulation from docker-compose.yml.
 # Image: docker/Dockerfile.fm on top of vs-sim:jazzy. Usage and GPU variants: README.md.
+
+# The lab package vs_sim (world, object models, targets, launch files, URDF, Python) comes from
+# the repository instead of the copy in the image: a change takes effect on the next start,
+# without an image build. The image installs vs_sim with one symlink per file, so a new file (a
+# new object model) only appears through the share folders mounted here as well.
+x-vs-sim: &vs-sim
+  - ./vs_sim:/ws/src/vs_sim:ro
+  - ./vs_sim/config:/ws/install/vs_sim/share/vs_sim/config:ro
+  - ./vs_sim/launch:/ws/install/vs_sim/share/vs_sim/launch:ro
+  - ./vs_sim/models:/ws/install/vs_sim/share/vs_sim/models:ro
+  - ./vs_sim/urdf:/ws/install/vs_sim/share/vs_sim/urdf:ro
+  - ./vs_sim/worlds:/ws/install/vs_sim/share/vs_sim/worlds:ro
+
 services:
   # Memory caps: a runaway (e.g. a perception node reloading its models after repeated CUDA
   # faults) then stops one container instead of filling the host RAM. Applies to the lab's sim
-  # service too, without editing its compose file.
+  # service too, without editing its compose file; so do the vs_sim mounts.
   sim:
     mem_limit: 6g
+    volumes: *vs-sim
   sim-nvidia:
     mem_limit: 6g
+    volumes: *vs-sim
 
   fm:
     build:
@@ -34,6 +49,13 @@ services:
       - ./student_ws:/ws/student
       - ./data:/root/vs_data
       - models:/models
+      # vs_sim as in x-vs-sim above: target poses and the robot mover of the evaluation
+      - ./vs_sim:/ws/src/vs_sim:ro
+      - ./vs_sim/config:/ws/install/vs_sim/share/vs_sim/config:ro
+      - ./vs_sim/launch:/ws/install/vs_sim/share/vs_sim/launch:ro
+      - ./vs_sim/models:/ws/install/vs_sim/share/vs_sim/models:ro
+      - ./vs_sim/urdf:/ws/install/vs_sim/share/vs_sim/urdf:ro
+      - ./vs_sim/worlds:/ws/install/vs_sim/share/vs_sim/worlds:ro
     command: ["bash", "-lc", "cd /ws/student && colcon build --symlink-install && source install/setup.bash && exec ros2 launch vs_bringup servo.launch.py"]
     mem_limit: 12g
     # ros2 launch only reacts to SIGINT; with SIGTERM docker kills it after 10 s, the IBVS node never

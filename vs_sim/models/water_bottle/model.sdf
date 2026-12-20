@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<!-- Transparent PET bottle with a white cap, 0.23 m tall. From above the camera mostly sees the
+     cap and the table through the body. Transparency needs a diffuse alpha below 1 as well as
+     <transparency> for ogre2. -->
+<sdf version="1.9">
+  <model name="water_bottle">
+    <static>true</static>
+    <link name="link">
+      <collision name="collision">
+        <pose>0 0 0.115 0 0 0</pose>
+        <geometry><cylinder><radius>0.033</radius><length>0.23</length></cylinder></geometry>
+      </collision>
+      <visual name="body">
+        <pose>0 0 0.085 0 0 0</pose>
+        <geometry><cylinder><radius>0.033</radius><length>0.17</length></cylinder></geometry>
+        <material>
+          <ambient>0.75 0.85 0.95 0.25</ambient>
+          <diffuse>0.75 0.85 0.95 0.25</diffuse>
+          <specular>0.9 0.9 0.9 1</specular>
+        </material>
+        <transparency>0.75</transparency>
+      </visual>
+      <visual name="shoulder">
+        <pose>0 0 0.18 0 0 0</pose>
+        <geometry><cylinder><radius>0.024</radius><length>0.02</length></cylinder></geometry>
+        <material>
+          <ambient>0.75 0.85 0.95 0.25</ambient>
+          <diffuse>0.75 0.85 0.95 0.25</diffuse>
+          <specular>0.9 0.9 0.9 1</specular>
+        </material>
+        <transparency>0.75</transparency>
+      </visual>
+      <visual name="neck">
+        <pose>0 0 0.2025 0 0 0</pose>
+        <geometry><cylinder><radius>0.014</radius><length>0.025</length></cylinder></geometry>
+        <material>
+          <ambient>0.75 0.85 0.95 0.25</ambient>
+          <diffuse>0.75 0.85 0.95 0.25</diffuse>
+          <specular>0.9 0.9 0.9 1</specular>
+        </material>
+        <transparency>0.75</transparency>
+      </visual>
+      <visual name="cap">
+        <pose>0 0 0.2225 0 0 0</pose>
+        <geometry><cylinder><radius>0.0155</radius><length>0.015</length></cylinder></geometry>
+        <material>
+          <ambient>0.95 0.95 0.95 1</ambient>
+          <diffuse>0.95 0.95 0.95 1</diffuse>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

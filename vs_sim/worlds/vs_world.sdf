@@ -95,5 +95,17 @@
       <name>yellow_ball</name>
       <pose>0.44 -0.42 0.0 0 0 0.0</pose>
     </include>
+    <!-- Added after the intermediate presentation (feedback 10.12.2026): a transparent and a
+         specular object, hard cases for foundation-model detection -->
+    <include>
+      <uri>model://water_bottle</uri>
+      <name>water_bottle</name>
+      <pose>0.30 -0.12 0.0 0 0 0.0</pose>
+    </include>
+    <include>
+      <uri>model://metal_can</uri>
+      <name>metal_can</name>
+      <pose>0.46 -0.14 0.0 0 0 0.0</pose>
+    </include>
   </world>
 </sdf>

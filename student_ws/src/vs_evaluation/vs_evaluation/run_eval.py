@@ -87,7 +87,8 @@ UNSTABLE_FOUND = 2
 # Reference centroid farther than this from the image centre: the reference is on another
 # object (11.12.: every model put "metal can" on the red can, 246 px off; correct ones <= 20 px)
 REF_OFFSET_PX = 60
-# Lab objects plus the extended scene (--scene extended, vs_evaluation.extra_objects)
+# Lab targets plus the objects added to the world later (vs_evaluation.extra_objects); the
+# default target list stays the four lab targets
 ALL_TARGETS = {**TARGETS, **extra_objects.EXTRA_TARGETS}
 ALL_HARD_PROMPTS = HARD_PROMPTS + extra_objects.EXTRA_HARD_PROMPTS
 # A run that converged this far from the reference pose servoed onto another object: the
@@ -417,7 +418,7 @@ class Recorder(Node):
 
     def set_param(self, name, value, node='perception'):
         cli = {'perception': self.set_cli, 'ibvs': self.ibvs_set_cli}.get(node)
-        if cli is None:  # any other node, e.g. the lab's ground_truth (extended scene)
+        if cli is None:  # any other node
             cli = self.create_client(SetParameters, f'/{node}/set_parameters')
         if not cli.wait_for_service(timeout_sec=60.0):  # perception may be respawning
             raise RuntimeError(f'{node} set_parameters not available')
@@ -731,9 +732,8 @@ def run_occlude_return(rec, symmetry, args, target_cfg):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--targets', nargs='+', default=list(TARGETS), choices=list(ALL_TARGETS))
-    ap.add_argument('--scene', choices=['lab', 'extended', 'clutter'], default='lab',
-                    help='extended: add the extra objects (water bottle, metal can) at runtime; '
-                         'clutter: add Gazebo Fuel distractors around the lab targets '
+    ap.add_argument('--scene', choices=['lab', 'clutter'], default='lab',
+                    help='clutter: add Gazebo Fuel distractors around the lab targets '
                          '(vs_evaluation.clutter, not part of the graded evaluation)')
     ap.add_argument('--clutter-hammer', action='store_true',
                     help='--scene clutter: also place the hammer (negative-prompt counter test)')
@@ -786,8 +786,6 @@ def main():
                              or args.lose_target_after is not None):
         ap.error('--occlude-for needs --occlusion and --occlusion-after, '
                  'and not --lose-target-after')
-    if args.scene == 'lab' and set(args.targets) - set(TARGETS):
-        ap.error(f'{sorted(set(args.targets) - set(TARGETS))} need --scene extended')
 
     out = args.resume or os.path.join(args.out, time.strftime('%Y%m%d_%H%M%S') + '_' + args.label)
     for sub in ('runs', 'images'):
@@ -813,23 +811,9 @@ def main():
                 writer.writerows(old_rows)
 
     rclpy.init()
-    extended = args.scene == 'extended'
-    mover = RobotMover(targets_file=extra_objects.TARGETS_FILE) if extended else RobotMover()
+    mover = RobotMover()
     rec = Recorder()
     mover.ready()
-    ext_gt = None
-    if extended:
-        extra_objects.remove_all(gz_service)  # left over from an interrupted block
-        extra_objects.spawn_all(gz_service)
-        ext_gt = extra_objects.ExtendedGroundTruth(rec.set_param)
-        ext_gt.start()
-        go_to = mover.go_to
-
-        def go_to_muted(*a, **kw):
-            result = go_to(*a, **kw)
-            ext_gt.mute_lab()  # go_to's set_target re-activates the lab node for lab targets
-            return result
-        mover.go_to = go_to_muted
     if args.scene == 'clutter':
         clutter.remove_all(gz_service)  # left over from an interrupted block
         print('spawning the clutter scene (Fuel download on the first start) ...', flush=True)
@@ -1017,9 +1001,6 @@ def main():
     finally:
         rec.call('stop')
         restore(args)
-        if extended:
-            extra_objects.remove_all(gz_service)
-            ext_gt.stop()
         if args.scene == 'clutter':
             clutter.remove_all(gz_service)
         for name, value in before.items():

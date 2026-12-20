@@ -3,7 +3,7 @@
 # Same block names and settings as final.yaml, three start poses (1, 4, 7) instead of eight.
 # Purpose (feedback of 10.12., follow-up 11.12.):
 # - occlusion countermeasure: moments vs. enclosing circle, same machine, same runs
-# - offline benchmark frames of the extended scene (ext_plain_dino) and the new objects in it
+# - offline benchmark frames with the new objects as targets (ext_plain_dino)
 # - hard prompts with the new green-cup description ("the drinking vessel" was ambiguous)
 defaults:
   launch: {detector: grounding_dino, tracker: sam2, detect_on_loss: true}
@@ -22,9 +22,9 @@ blocks:
   rob_occl40_mid_circle: {eval: {occlusion: 0.4, occlusion_after: 2, features: circle}}
   hard_dino: {eval: {prompt_set: hard}}
   ext_plain_dino:
-    eval: {scene: extended, targets: [red_can, blue_box, green_cup, yellow_ball, water_bottle, metal_can]}
+    eval: {targets: [red_can, blue_box, green_cup, yellow_ball, water_bottle, metal_can]}
   ext_hard_dino:
-    eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can]}
+    eval: {prompt_set: hard, targets: [water_bottle, metal_can]}
 
   # --- Overnight run (11./12.12.): lighting for DINO, then Gemma 4 E2B, the small VLM that fits
   # 4 GB next to SAM 2 (Ollama in WSL). Purpose: VLMs on the new cup description and the traps (can a
@@ -70,10 +70,10 @@ blocks:
     eval: {light: 1.5, timeout: 90}
   ext_plain_gemma4_e2b:
     launch: {detector: vlm, vlm_model: 'gemma4:e2b'}
-    eval: {scene: extended, targets: [red_can, blue_box, green_cup, yellow_ball, water_bottle, metal_can], timeout: 90}
+    eval: {targets: [red_can, blue_box, green_cup, yellow_ball, water_bottle, metal_can], timeout: 90}
   ext_hard_gemma4_e2b:
     launch: {detector: vlm, vlm_model: 'gemma4:e2b'}
-    eval: {scene: extended, prompt_set: hard, targets: [water_bottle, metal_can], timeout: 90}
+    eval: {prompt_set: hard, targets: [water_bottle, metal_can], timeout: 90}
 
 chunks:
   occlusion: [main_dino_sam2, main_dino_circle, rob_occl20, rob_occl20_circle, rob_occl40,
