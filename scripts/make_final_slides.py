@@ -46,7 +46,7 @@ MODELS = [
     ('Gemma 4 E4B', '4.7 billion', '3.8 s', '3 / 4', '2 / 4', '0 / 4'),
     ('Qwen 4 35B-A3B', '36 B (3.9 active)', '6.0 s', '3 / 4', '4 / 4', '0 / 4'),
     ('Claude Opus 5.5', '~3.5 trillion*', '7.9 s', '4 / 4', '4 / 4', '4 / 4'),
-    ('GPT-6.3 Astra', '~3.5 trillion*', '?', '4 / 4', '4 / 4', '4 / 4'),
+    ('GPT-6.3 Astra', '~3.5 trillion*', '9.9 s', '4 / 4', '4 / 4', '4 / 4'),
 ]
 
 
@@ -316,20 +316,23 @@ def slide_model_errors(prs):
         'Two objects added to the lab world: a transparent water bottle and a shiny metal can. '
         'These are hard for every model. The pictures show exactly what each model received and '
         'which box it returned. From above, the bottle is mostly its white cap on a transparent '
-        'body; the metal can reflects the environment and looks like a grey disc. Grounding '
-        'DINO, Qwen and Gemma pick another object. The cloud VLMs find the bottle but take '
-        'another can for the metal can, and the trap "red bottle" leads them to the water '
-        'bottle. Errors of the model, not of the pipeline: every call is saved with its image.'))
-    picture(s, FIG / 'model_errors.png', 0.6, 1.4, h=4.4)
+        'body; the metal can looks like a grey sphere. The same happens on the lab objects: '
+        'from above the red can and the green cup are plain discs. Qwen then picks the object '
+        'it sees from the side as a cylinder, Gemma answers with an empty list. The models '
+        'know objects from the side; the wrist camera looks straight down. Errors of the '
+        'model, not of the pipeline: every call is saved with its image and box.'))
+    picture(s, FIG / 'model_errors.png', 0.6, 1.35, w=7.7)
     rows = [['Model', 'Water bottle', 'Metal can'],
-            ['Grounding DINO tiny', ('wrong object', ORANGE), ('wrong object', ORANGE)],
-            ['Qwen 4 35B-A3B', ('wrong object', ORANGE), ('wrong object', ORANGE)],
-            ['Gemma 4 E4B', ('wrong object', ORANGE), ('"no target"', ORANGE)],
+            ['Grounding DINO tiny', ('other object', ORANGE), ('other object', ORANGE)],
+            ['Qwen 4 35B-A3B', ('red can', ORANGE), ('red can', ORANGE)],
+            ['Gemma 4 E4B', ('nothing', ORANGE), ('nothing', ORANGE)],
             ['Claude Opus 5.5', ('found', TEAL), ('other can', ORANGE)],
             ['GPT-6.3 Astra', ('found', TEAL), ('other can', ORANGE)]]
-    table(s, 0.6, 5.0, [3.0, 2.2, 2.2], rows, size=12, row_h=0.3)
-    text(s, 8.3, 5.0, 4.43, 1.6, ['Transparent: from above mostly the white cap.',
-                                  'Shiny: reflections, looks like a grey disc.',
+    table(s, 8.6, 1.35, [2.0, 1.1, 1.03], rows, size=12, row_h=0.38)
+    text(s, 8.6, 3.9, 4.13, 2.7, ['From above, can and cup are discs, the bottle a white cap, '
+                                  'the metal can a grey sphere.',
+                                  'Qwen picks what looks like a can from the side; Gemma finds '
+                                  'nothing.',
                                   'Every model call is saved with its image and box.'],
          size=13)
 
@@ -338,13 +341,12 @@ def slide_demo(prs):
     s = new_slide(prs, 'Demo', (
         'The demo app: choose a model, a target and a prompt level, then run. Lichtblick shows '
         'the camera image with the mask, the features and the robot. In the video: Grounding '
-        'DINO with the plain prompt, then Qwen 4 with a description and with a trap.'))
+        'DINO with the plain prompt, Qwen 4 with a description, Claude Opus 5.5 with a trap.'))
     video = REPO / 'data/demo_video.mp4'
     poster = REPO / 'data/demo_poster.png'
     if video.exists() and poster.exists():
-        s.shapes.add_movie(str(video), Inches(0.6), Inches(1.4), Inches(12.13),
-                           Inches(12.13 * 9 / 16), poster_frame_image=str(poster),
-                           mime_type='video/mp4')
+        s.shapes.add_movie(str(video), Inches(1.96), Inches(1.3), Inches(9.42), Inches(5.3),
+                           poster_frame_image=str(poster), mime_type='video/mp4')
     else:
         text(s, 0.6, 1.4, 8, 0.5, 'demo video: data/demo_video.mp4', size=16, color=ORANGE)
 

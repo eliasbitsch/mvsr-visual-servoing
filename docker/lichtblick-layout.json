@@ -147,8 +147,7 @@
     },
     "VS model trace.Tracking status!status": {
       "lichtblickPanelTitle": "Tracking status (mask colour in the camera: red far, yellow near, green on target)"
-    },
-    "VS model trace.Robot remote!remote": {}
+    }
   },
   "globalVariables": {},
   "userNodes": {},
@@ -157,12 +156,7 @@
   },
   "layout": {
     "first": {
-      "first": {
-        "first": "3D!robot",
-        "second": "VS model trace.Robot remote!remote",
-        "direction": "row",
-        "splitPercentage": 58
-      },
+      "first": "3D!robot",
       "second": "VS model trace.Tracking status!status",
       "direction": "column",
       "splitPercentage": 80

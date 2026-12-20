@@ -19,7 +19,8 @@ FORMATS = {
     # Qwen3-VL / Qwen3.5: {"bbox_2d": [x0, y0, x1, y1], "label": ...}
     'qwen': ('bbox_2d', (0, 1, 2, 3),
              'Locate every {prompt} in the image. Output JSON: '
-             '[{{"bbox_2d": [x1, y1, x2, y2], "label": "{prompt}"}}]. Output [] if there is none.'),
+             '[{{"bbox_2d": [x1, y1, x2, y2], "label": "{prompt}"}}]. '
+             'Output [] if there is none.'),
     # Gemma: {"box_2d": [y0, x0, y1, x1], "label": ...}. Gemma 4 E4B answered [] for the can seen
     # from above with "every ..." or with an "output [] if there is none" clause, but found it
     # with this wording
@@ -39,7 +40,8 @@ FORMATS = {
 # Example image instead of a text prompt: the crop comes first, the boxes refer to the second image
 EXAMPLE_TASK = ('The first image shows one object. Find that same object in the second image. ')
 EXAMPLE_OUTPUT = {
-    'qwen': 'Output JSON for the second image: [{"bbox_2d": [x1, y1, x2, y2], "label": "object"}]. '
+    'qwen': 'Output JSON for the second image: '
+            '[{"bbox_2d": [x1, y1, x2, y2], "label": "object"}]. '
             'Output [] if the object is not in the second image.',
     'gemma': 'Output a JSON list with "box_2d" ([ymin, xmin, ymax, xmax], normalised to 0-1000 '
              'of the second image) and "label".',
@@ -155,7 +157,8 @@ class Vlm(Detector):
             body['chat_template_kwargs'] = {'enable_thinking': False}
         elif self.think:
             body['chat_template_kwargs'] = {'enable_thinking': True}
-        msg = _get_json(f'{self.url}/chat/completions', body, self.timeout)['choices'][0]['message']
+        reply = _get_json(f'{self.url}/chat/completions', body, self.timeout)
+        msg = reply['choices'][0]['message']
         answer = msg['content']
         # llama.cpp returns the thinking separately (reasoning_content), Ollama as 'reasoning'
         self.last_trace = {'request': text, 'answer': answer or '',

@@ -85,4 +85,3 @@ class SafetyMonitor:
             if np.any(outside_next > outside_now + 1e-6):
                 return f'{self.model.frames[self.ws_id].name} leaving the workspace'
         return None
-

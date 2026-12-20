@@ -52,9 +52,10 @@ def _(by_key, menu, menu_label, mo, served):
     simple_model = mo.ui.radio(
         options=menu(['dino_tiny', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'astra63'], served),
         value=menu_label(by_key('dino_tiny')), label='**1. Model**')
-    simple_target = mo.ui.dropdown(options={'blue box': 'blue_box', 'red can': 'red_can',
-                                            'green cup': 'green_cup', 'yellow ball': 'yellow_ball'},
-                                   value='blue box', label='target')
+    simple_target = mo.ui.dropdown(
+        options={'blue box': 'blue_box', 'red can': 'red_can', 'green cup': 'green_cup',
+                 'yellow ball': 'yellow_ball'},
+        value='blue box', label='target')
     simple_kind = mo.ui.radio(options={
         'plain: name and colour': 'plain',
         'description: neither name nor colour': 'description',
@@ -71,10 +72,12 @@ def _(by_key, menu, menu_label, mo, served):
 def _(demo, mo, set_tick, simple_model):
     # Choosing a model loads it; anything but a local VLM frees the local VLM (VRAM) again
     _name, _model = simple_model.value
-    if demo.params.get('detector') != (_model or _name):
+    if demo.loaded_detector() != (_model or _name):
         with mo.status.spinner(title=f'loading {_model or _name} ...'):
             demo.set_detector(_name, _model)
-        set_tick(lambda t: t + 1)
+    else:  # already loaded, maybe switched elsewhere: the status card follows the node
+        demo.params['detector'] = _model or _name
+    set_tick(lambda t: t + 1)
     if _model not in ('gemma-4-e4b', 'qwen4-35b-a3b'):
         demo.unload_vlm()
     return
@@ -130,10 +133,10 @@ def _(btn_run, demo, mo, run_prompt, set_tick, simple_kind, simple_model, simple
         _found = demo.wait_target(run_prompt, 60.0)
     set_tick(lambda t: t + 1)
     if not _found:
-        mo.stop(True, mo.callout(mo.md(
-            '**Nothing found, the robot stays.** ' + ('Correct: this object is not in the scene.'
-                                                     if _trap else 'The model missed the target.')),
-            kind='success' if _trap else 'warn'))
+        _why = ('Correct: this object is not in the scene.' if _trap
+                else 'The model missed the target.')
+        mo.stop(True, mo.callout(mo.md('**Nothing found, the robot stays.** ' + _why),
+                                 kind='success' if _trap else 'warn'))
     if _trap:
         mo.stop(True, mo.callout(mo.md(
             '**The model returned a box for an object that is not there.** The robot would servo '
@@ -187,8 +190,9 @@ def _(demo, mo):
         mo.md('## What the model sees, thinks and answers'),
         mo.md('The latest model call in full: the camera image and prompt the pipeline sends, the '
               'model\'s reasoning (Gemma 4 thinks out loud; Grounding DINO shows its scored '
-              'candidates), the raw answer, and what the pipeline does with it. Below, the history '
-              'newest first: calls in a row with the same answer are counted, not repeated.'),
+              'candidates), the raw answer, and what the pipeline does with it. Below, the '
+              'history newest first: calls in a row with the same answer are counted, not '
+              'repeated.'),
         mo.Html(f'<iframe src="http://localhost:{_port}/" title="model trace" '
                 'style="width: 100%; height: 720px; border: 0;"></iframe>'),
     ])
@@ -267,7 +271,7 @@ def _(by_key, menu, menu_label, mo, served):
     gz_gui = mo.ui.switch(value=False, label='Gazebo GUI window (the lab world; costs GPU)')
     # label -> (detector, model): the models of the final comparison. VLMs go through
     # scripts/vlm_gateway.py on the host, which starts llama-server (Qwen, Gemma with thinking)
-    # or the CLI shim (Opus, Astra, Sol) on demand; the first load of a local VLM takes up to 2 min
+    # or the CLI shim (Opus, Astra) on demand; the first load of a local VLM takes up to 2 min
     model_choice = mo.ui.dropdown(
         options=menu(['dino_tiny', 'dino_base', 'owlv2', 'florence2', 'yolo_world',
                       'locate_anything', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'astra63', 'sol62',
@@ -355,13 +359,15 @@ def _(mo, served):
 @app.cell
 def _(advisor, btn_download, btn_use, hw, mo, pd, pick, rows, use_device, use_model):
     _gpu = (f'**{hw["gpu"]["name"]}**, {hw["gpu"]["vram_gb"]:g} GB' if hw['gpu'] else
-            '**no NVIDIA GPU**: detectors run on the CPU, small VLMs slowly, large ones not at all')
+            '**no NVIDIA GPU**: detectors run on the CPU, small VLMs slowly, large ones not '
+            'at all')
     _table = pd.DataFrame([{**_r, 'downloaded': {True: 'yes', False: 'no', None: '-'}[
         advisor.is_present(advisor.by_key(_r['key']))]} for _r in rows]).drop(columns='key')
     mo.accordion({'Models for this computer: hardware check, CPU/GPU, download, load': mo.vstack([
         mo.md(f'GPU: {_gpu} · RAM: {hw["ram_gb"]} GB · CPU cores: {hw["cpu_cores"]}. '
-              '*Runs here* says GPU, CPU, CPU (slow: tens of seconds per call, the tracker carries '
-              'the loop in between) or no; then *smaller option* names the next model with fewer '
+              '*Runs here* says GPU, CPU, CPU (slow: tens of seconds per call, the tracker '
+              'carries the loop in between) or no; then *smaller option* names the next '
+              'model with fewer '
               'parameters or fewer bits that does run. GPU memory = weights at the precision used '
               'plus about 1 GB; CPU speeds are estimates except where the note says measured.'),
         _table,
@@ -458,8 +464,8 @@ def _(demo, get_tick, mo, pd):
     mo.stop(not demo.history)
     _h = pd.DataFrame(demo.history)
     mo.vstack([
-        mo.md(f'## Servoing quality, this session: {int(_h.success.sum())}/{len(_h)} within '
-              f'5 mm / 2 deg'),
+        mo.md(f'## Servoing quality, this session: {int(_h.success.sum())}/{len(_h)} with the '
+              f'error reduced by more than 90 %'),
         _h,
     ])
     return
@@ -503,16 +509,17 @@ def _(mo):
     mo.md(r"""
     ## Results of the automated evaluation
     Unattended runs over 4 targets × 8 start configurations (`scripts/run_campaign.py`).
-    **Visual servoing:** success = converged and within 5 mm / 2 deg of the reference pose
-    (ground truth); the variable is the tracker that bridges the model calls.
+    **Visual servoing:** success = converged and position and rotation error reduced by more
+    than 90 % (ground truth, as in ViT-VS, IROS 2025); the variable is the tracker that bridges
+    the model calls.
     """)
     return
 
 
 @app.cell
 def _(pd):
-    _runs = {'DINO + SAM 2': '20261112_235523_full_dino_sam2',
-             'DINO + CSRT': '20261113_000850_full_dino_csrt'}
+    _runs = {'DINO + SAM 2': 'final_v3_quick/main_dino_sam2',
+             'DINO + CSRT': 'final_v3_quick/main_dino_csrt'}
     _rows = []
     for _name, _folder in _runs.items():
         _df = pd.read_csv(f'/root/vs_data/eval/{_folder}/summary.csv')
@@ -528,7 +535,7 @@ def _(pd):
 
 @app.cell
 def _(mo, pd):
-    _d = pd.read_csv('/root/vs_data/eval/20261112_235523_full_dino_sam2/summary.csv')
+    _d = pd.read_csv('/root/vs_data/eval/final_v3_quick/main_dino_sam2/summary.csv')
     _p = _d.pivot_table(index='target', columns='start', values='success', aggfunc='max')
     _p.columns = [f'S{_c}' for _c in _p.columns]
     mo.vstack([
@@ -540,13 +547,13 @@ def _(mo, pd):
 
 @app.cell
 def _(mo, pd):
-    # Trend run final_v2 of 10./11.12. (start pose 1, all targets and prompts; benchmark on 4
-    # frames)
-    _camp = '/root/vs_data/eval/final_v2_quick'
+    # Final campaign (start pose 1 for the model comparison; benchmark on 4 frames)
+    _camp = '/root/vs_data/eval/final_v3_quick'
     _nice = {'grounding_dino': 'Grounding DINO tiny', 'grounding_dino_base': 'Grounding DINO base',
              'owlv2': 'OWLv2', 'qwen4_35b': 'Qwen 4 35B-A3B', 'gemma4_e4b_gguf': 'Gemma 4 E4B',
-             'opus55': 'Claude Opus 5.5', 'astra62': 'GPT-6.2 Astra', 'astra63': 'GPT-6.3 Astra',
-             'sol62': 'GPT-6.2 Sol'}
+             'yolo_world': 'YOLO-World', 'florence2': 'Florence-2',
+             'locate_anything': 'LocateAnything-3B', 'opus55': 'Claude Opus 5.5',
+             'astra63': 'GPT-6.3 Astra'}
     try:
         _b = pd.read_csv(f'{_camp}/bench/results.csv')
         _b['detector'] = _b.detector.map(lambda _k: _nice.get(_k, _k))
@@ -559,11 +566,11 @@ def _(mo, pd):
         _t['median latency [s]'] = _b.groupby('detector').latency_s.median()
         _table = _t.round(2).reset_index()
     except FileNotFoundError:
-        _table = mo.md('*benchmark of the trend run not found*')
+        _table = mo.md('*benchmark of the final campaign not found*')
     _figs = [mo.image(f'figures/{_f}.png') for _f in
              ['detectors_closed_loop', 'detectors_hard_prompts', 'bench_tradeoff']]
     mo.vstack([
-        mo.md('**Foundation-model part** (trend run, start pose 1, small n: a direction, not a '
+        mo.md('**Foundation-model part** (start pose 1, small n: a direction, not a '
               'ranking). Offline localisation without tracker, correct = IoU ≥ 0.5 with the '
               'projected ground-truth box:'),
         _table,

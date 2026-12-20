@@ -16,7 +16,8 @@ from vs_perception.detectors import DETECTORS
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument('images', nargs='+', type=Path)
     ap.add_argument('--detector', required=True, choices=DETECTORS.names())
     ap.add_argument('--prompt', action='append', required=True,

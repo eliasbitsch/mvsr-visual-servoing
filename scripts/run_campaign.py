@@ -486,7 +486,8 @@ def main():
             log('offline detector benchmark')
             fm.stop()
             # One call per server setup: the host shims for the cloud models, then one llama-server
-            # model at a time (it holds only one); finished detectors are skipped by bench_detectors
+            # model at a time (it holds only one); finished detectors are skipped by
+            # bench_detectors
             detectors = spec.get('bench_detectors') or []
             first = [d for d in detectors if d not in BENCH_GGUF]
             # The CLI shim only if a cloud model is among them (a machine without the CLI
@@ -497,7 +498,8 @@ def main():
                 if not keys and detectors:
                     continue
                 ensure_vlm_server(server)
-                bench = sh(['docker', 'compose', 'run', '--rm', '-e', f'VS_VLM_URL={OLLAMA_URL}/v1',
+                bench = sh(['docker', 'compose', 'run', '--rm', '-e',
+                            f'VS_VLM_URL={OLLAMA_URL}/v1',
                             'fm', 'bash', '-lc',
                             f'cd /ws/student && colcon build --symlink-install >/dev/null && '
                             f'{ROS_ENV} && $VS_PYTHON -m vs_evaluation.bench_detectors '

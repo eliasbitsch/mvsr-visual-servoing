@@ -12,7 +12,8 @@ Three panels for the visual servoing pipeline:
   parameters `detector_select` and `prompt` of `/perception_node`. Reads `/vs/detector_trace`
   (std_msgs/String, JSON, one per model call) from `vs_perception/perception_node.py`.
 - **Tracking status**: one line above the camera image (`/vs/track_status`).
-- **Robot remote**: hold a triangle and the tool moves forward/back/left/right (base x/y) or up/down
+- **Robot remote** (not in the default layout, add it through the panel menu): hold a triangle
+  and the tool moves forward/back/left/right (base x/y) or up/down
   (z) at the chosen speed, orientation kept; the house in the middle drives to the start pose.
   Keyboard with the panel focused: arrows or WASD, PageUp/PageDown or E/Q. Publishes
   `/vs/jog` (geometry_msgs/TwistStamped, 10 Hz while held) and calls `/ibvs_node/home`;

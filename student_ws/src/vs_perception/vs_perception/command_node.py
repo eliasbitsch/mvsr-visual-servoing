@@ -135,7 +135,8 @@ class CommandNode(Node):
             positions=self.overview, velocities=[0.0] * len(names),
             time_from_start=Duration(sec=sec, nanosec=int((duration - sec) * 1e9)))]
         for _ in range(10):
-            handle = self.wait_future(self.trajectory.send_goal_async(goal), 5.0, 'trajectory goal')
+            handle = self.wait_future(self.trajectory.send_goal_async(goal), 5.0,
+                                      'trajectory goal')
             if handle.accepted:
                 break
             time.sleep(0.3)  # trajectory controller not active yet

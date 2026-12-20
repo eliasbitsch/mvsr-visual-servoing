@@ -158,6 +158,7 @@ def gt_box(view, points, w, h):
     uv = uv[:, :2] / uv[:, 2:]
     full = np.r_[uv.min(0), uv.max(0)]
     clip = np.clip(full, 0, [w, h, w, h])
+
     def area(b):
         return max(b[2] - b[0], 0) * max(b[3] - b[1], 0)
     return clip, area(clip) / max(area(full), 1e-9)
@@ -178,7 +179,8 @@ def load_frames(campaign, targets_cfg, smoke):
             meta = png[:-4] + '.json'
             name = os.path.basename(png)[:-4]
             # Reference frames are taken before the occluder or light change: nominal only
-            if not os.path.exists(meta) or (condition != 'nominal' and name.endswith('_reference')):
+            if not os.path.exists(meta) or (condition != 'nominal'
+                                            and name.endswith('_reference')):
                 continue
             view = json.load(open(meta))
             img = cv2.cvtColor(cv2.imread(png), cv2.COLOR_BGR2RGB)

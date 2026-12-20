@@ -135,6 +135,7 @@ def main():
     from vs_perception.trackers import Sam2Tracker
     tracker = Sam2Tracker(device=device, refresh_with_mask=True, refresh_interval=5)
     img, _, box = frame(0)
+
     def rgb(bgr):
         return np.ascontiguousarray(bgr[:, :, ::-1])
     tracker.init(rgb(img), box)

@@ -180,7 +180,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--port', type=int, default=8010)
     ap.add_argument('--host', default='0.0.0.0',
-                    help='bind address; 0.0.0.0 so WSL/docker reach it through mirrored networking')
+                    help='bind address; 0.0.0.0 so WSL/docker reach it through mirrored '
+                         'networking')
     args = ap.parse_args()
     print(f'VLM gateway on http://localhost:{args.port}/v1: {", ".join(all_models())}', flush=True)
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()

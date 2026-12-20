@@ -29,8 +29,9 @@ class Detector(ABC):
     # publishes it on /vs/detector_trace): {'request', 'reasoning', 'answer'}; None = nothing extra
     last_trace = None
 
-    def __init__(self, device='auto', score_threshold=0.3, **options): # cuda if available, else cpu
-        self.device = resolve_device(device) # was self.device = device
+    # device 'auto': cuda if available, else cpu
+    def __init__(self, device='auto', score_threshold=0.3, **options):
+        self.device = resolve_device(device)  # was self.device = device
         self.score_threshold = score_threshold
         self.options = options
 

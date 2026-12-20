@@ -52,10 +52,12 @@ def ask_codex(model, text, images, timeout):
         attach = [arg for path in paths for arg in ('-i', str(path))]
         # read-only sandbox: the model only looks at the attached image. stdin must be empty:
         # started from WSL the server inherits a pipe, and codex exec waits for its end
-        cmd = [shutil.which('codex') or 'codex', 'exec', '--skip-git-repo-check', '-s', 'read-only',
+        cmd = [shutil.which('codex') or 'codex', 'exec', '--skip-git-repo-check', '-s',
+               'read-only',
                '-m', model, '-c', f'model_reasoning_effort={CODEX_EFFORT}', *attach,
                '-o', str(answer), f'{SYSTEM} {text}']
-        out = subprocess.run(cmd, cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        out = subprocess.run(cmd, cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
+                             text=True,
                              timeout=timeout,
                              encoding='utf-8')
         if out.returncode != 0 or not answer.exists():
@@ -75,7 +77,8 @@ def ask_cli(model, text, images, timeout):
                '--tools', 'Read', '--allowedTools', 'Read', '--no-session-persistence',
                '--strict-mcp-config', '--setting-sources', '', '--system-prompt', SYSTEM,
                f'Read the {files} {names} (in this order). {text}']
-        out = subprocess.run(cmd, cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        out = subprocess.run(cmd, cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
+                             text=True,
                              timeout=timeout,
                              shell=False, encoding='utf-8')
     if out.returncode != 0:
@@ -132,7 +135,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=11436)
     ap.add_argument('--timeout', type=float, default=120)
-    ap.add_argument('--idle-exit', type=float, help='quit after this many seconds without requests')
+    ap.add_argument('--idle-exit', type=float,
+                    help='quit after this many seconds without requests')
     args = ap.parse_args()
     Handler.timeout_s = args.timeout
     if args.idle_exit:

@@ -94,7 +94,7 @@ class PerceptionNode(Node):
         self.max_missed = p['max_missed_detections']
         self.debug = p['publish_debug_image']
         self.detect_on_loss = p['detect_on_loss']
-        self.device = resolve_device(p['device']) # auto detect device
+        self.device = resolve_device(p['device'])  # auto detect device
         self.max_rate = p['max_rate']
         self.feature_shape = self.checked_shape(p['feature_shape'])
         self.last_processed = 0.0
@@ -275,7 +275,8 @@ class PerceptionNode(Node):
                 self.reload_verifier.set()
             elif c.name == 'verifier_threshold' and hasattr(self, 'verifier'):
                 self.verifier_threshold = c.value
-                self.verifier.threshold = c.value if c.value >= 0 else type(self.verifier).threshold
+                default = type(self.verifier).threshold
+                self.verifier.threshold = c.value if c.value >= 0 else default
             elif c.name == 'device' and hasattr(self, 'reload_detector'):
                 # Live CPU/GPU switch (demo app): the model is reloaded on the new device, the
                 # next track starts there too
@@ -381,7 +382,7 @@ class PerceptionNode(Node):
             # The VLM detector knows its served model even when it came from VS_VLM_MODEL
             served = getattr(self.detector, 'model', None)
             model = served if isinstance(served, str) and served else (self.det_model
-                                                                     or self.det_name)
+                                                                       or self.det_name)
             trace = {
                 'id': self.trace_id, 'time': time.time(),
                 'detector': self.det_name, 'model': model,
@@ -585,7 +586,8 @@ class PerceptionNode(Node):
                 m = mask.astype(bool)
                 tint = np.empty_like(vis)
                 tint[:] = color
-                # Light fill so the object keeps its own colour; the solid contour carries the state
+                # Light fill so the object keeps its own colour; the solid contour carries the
+                # state
                 vis[m] = cv2.addWeighted(vis, 0.75, tint, 0.25, 0)[m]
                 contours, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL,
                                                cv2.CHAIN_APPROX_SIMPLE)

@@ -123,7 +123,8 @@ def _found(t):
 
 
 def _same_answer(a, b):
-    """Two model calls with the same answer: model, prompt, outcome and a box within SAME_BOX_PX."""
+    """Two model calls with the same answer: model, prompt, outcome and a box within
+    SAME_BOX_PX."""
     if (a['model'], a['prompt'], _found(a), a.get('error')) != \
             (b['model'], b['prompt'], _found(b), b.get('error')):
         return False
@@ -433,7 +434,7 @@ class Demo(Recorder):
         self.set_param('prompt', prompt)
         found = self.wait_target(prompt, 30.0)
         print(f'prompt "{prompt}": ' + (f'found after {time.monotonic() - t0:.1f} s' if found
-                                       else 'not found within 30 s'))
+                                        else 'not found within 30 s'))
         self.show()
         return found
 
@@ -448,7 +449,8 @@ class Demo(Recorder):
 
         No fresh detection here (as in run_eval): a new box prompt in the rotated start view gave
         SAM 2 a mask that no longer matched the reference mask, and IBVS converged in the image
-        but 36-50 mm off (blue box, S2, 11.12.). If the track is lost, detect_on_loss detects again.
+        but 36-50 mm off (blue box, S2, 11.12.). If the track is lost, detect_on_loss detects
+        again.
         """
         prompt = self.text
         _, name = self.mover.go_to(self.target, start=start)
@@ -665,6 +667,19 @@ class Demo(Recorder):
         if self.text:
             self.set_param('prompt', self.text)  # fresh detection with the new model
         return True
+
+    def loaded_detector(self):
+        """Model the perception node has loaded right now (the served model for VLMs).
+
+        Asked from the node itself: a switch made elsewhere (Lichtblick prompt bar, an earlier
+        session) leaves self.params stale.
+        """
+        from rcl_interfaces.srv import GetParameters
+        fut = self.get_cli.call_async(GetParameters.Request(names=['detector_loaded']))
+        rclpy.spin_until_future_complete(self, fut, timeout_sec=5.0)
+        state = fut.result().values[0].string_value if fut.result() else ''
+        name, model = (state.split('|') + ['', ''])[:2]
+        return model or name
 
     def unload_vlm(self):
         """Stop the local VLM (llama-server) through scripts/vlm_gateway.py: frees VRAM and RAM.

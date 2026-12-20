@@ -66,7 +66,8 @@ def objects(with_hammer=False):
 def spawn_all(gz_service, with_hammer=False):
     """gz_service(service, reqtype, req, attempts, timeout_ms) of run_eval."""
     for name, (path, x, y, yaw, _) in objects(with_hammer).items():
-        gz_service('create', 'gz.msgs.EntityFactory', entity_factory_request(name, path, x, y, yaw),
+        gz_service('create', 'gz.msgs.EntityFactory',
+                   entity_factory_request(name, path, x, y, yaw),
                    attempts=1, timeout_ms=SPAWN_TIMEOUT_MS)
 
 

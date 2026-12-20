@@ -76,7 +76,8 @@ CATALOG = [
                 1.0, '230 M', 'hf', 'detector (phrase grounding)', cpu='ok', rtx='0.63 s'),
     ModelOption('yolo_world', 'YOLO-World v2 S', 'yolo_world', '', 1.0,
                 '~13 M + CLIP text encoder (estimate)', 'ultralytics',
-                'fastest open-vocabulary detector, weaker on descriptions', cpu='ok', rtx='0.04 s'),
+                'fastest open-vocabulary detector, weaker on descriptions', cpu='ok',
+                rtx='0.04 s'),
     ModelOption('locate_anything', 'NVIDIA LocateAnything-3B', 'locate_anything', '', 9.0, '3.8 B',
                 'hf',
                 'grounding VLM, 8.9 GB measured; non-commercial research licence',
@@ -91,13 +92,15 @@ CATALOG = [
     ModelOption('qwen3vl_4b', 'Qwen3-VL 4B (4-bit)', 'vlm', 'qwen3-vl:4b', 3.5, '~4 B (name)',
                 'ollama',
                 'small VLM, 1.15 s per call alone on a 4 GB RTX 3050; there force all layers onto '
-                'the GPU (scripts/ollama/qwen3-vl-gpu-4b.Modelfile)', cpu='slow', alt='qwen3vl_2b'),
+                'the GPU (scripts/ollama/qwen3-vl-gpu-4b.Modelfile)', cpu='slow',
+                alt='qwen3vl_2b'),
     ModelOption('gemma4_e4b_ollama', 'Gemma 4 E4B (4-bit, Ollama)', 'vlm', 'gemma4:e4b', 6.0,
                 '4.7 B', 'ollama', 'VLM, thinks out loud', alt='gemma4_e2b'),
     ModelOption('qwen3vl_8b', 'Qwen3-VL 8B (4-bit)', 'vlm', 'qwen3-vl:8b-instruct', 7.0,
                 '~8 B (name)',
                 'ollama', 'VLM', alt='qwen3vl_4b'),
-    ModelOption('gemma4_e4b', 'Gemma 4 E4B (llama.cpp)', 'vlm', 'gemma-4-e4b', 6.0, '4.7 B', 'gguf',
+    ModelOption('gemma4_e4b', 'Gemma 4 E4B (llama.cpp)', 'vlm', 'gemma-4-e4b', 6.0, '4.7 B',
+                'gguf',
                 'VLM of the final comparison; host llama.cpp (scripts/gguf_vlm_server.py)',
                 alt='gemma4_e2b', rtx='3.8 s'),
     ModelOption('qwen4_35b', 'Qwen 4 35B-A3B (2-bit)', 'vlm', 'qwen4-35b-a3b', 12.0,
@@ -112,7 +115,7 @@ CATALOG = [
                 'needs a ChatGPT subscription and the logged-in Codex CLI; mid-size GPT model'),
     ModelOption('astra63', 'GPT-6.3 Astra', 'vlm', 'gpt-6.3-astra', 0.0, 'not published', 'cloud',
                 'needs a ChatGPT subscription and the logged-in Codex CLI; GPT model of the final '
-                'comparison'),
+                'comparison', rtx='9.9 s (cloud)'),
     ModelOption('astra62', 'GPT-6.2 Astra', 'vlm', 'gpt-6.2-astra', 0.0, 'not published', 'cloud',
                 'needs a ChatGPT subscription and the logged-in Codex CLI; hits the usage limit',
                 rtx='10.3 s (cloud)'),
@@ -129,6 +132,8 @@ def menu(keys, served=frozenset()):
     """{label: (detector, model)} for a model list; VLMs only if the endpoint serves them."""
     return available({menu_label(by_key(k)): (by_key(k).detector, by_key(k).model)
                       for k in keys}, served)
+
+
 # Default Hugging Face repo per detector, when the option names no weights variant
 HF_REPOS = {'grounding_dino': 'IDEA-Research/grounding-dino-tiny',
             'owlv2': 'google/owlv2-base-patch16-ensemble',

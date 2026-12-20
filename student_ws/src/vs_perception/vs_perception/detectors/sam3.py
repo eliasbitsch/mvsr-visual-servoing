@@ -20,7 +20,8 @@ class Sam3(Detector):
         self._model = Sam3Model.from_pretrained(model_id).to(self.device).eval()
 
     def detect(self, image_rgb, prompt):
-        inputs = self._processor(images=image_rgb, text=prompt, return_tensors='pt').to(self.device)
+        inputs = self._processor(images=image_rgb, text=prompt,
+                                 return_tensors='pt').to(self.device)
         with self._torch.inference_mode():
             outputs = self._model(**inputs)
         result = self._processor.post_process_instance_segmentation(

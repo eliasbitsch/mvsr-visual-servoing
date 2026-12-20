@@ -14,6 +14,7 @@ class Features:
     # False when the shape has no defined principal axis (box only, or a round/square mask)
     angle_valid: bool = False
 
+
 # Ratio of the principal second moments below which the axis is noise: a circle or square has
 # 1.0, the blue box (8 x 6 cm) about 1.8. Above this, the angle is used for yaw control.
 MIN_ELONGATION = 1.2

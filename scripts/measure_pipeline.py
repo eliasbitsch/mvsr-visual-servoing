@@ -64,7 +64,8 @@ class Probe(Node):
         except ValueError:
             return
         # Traces latched from before the probe started are not part of this measurement
-        if t.get('time', 0) >= time.time() - (time.monotonic() - self.start) and not t.get('error'):
+        started = time.time() - (time.monotonic() - self.start)
+        if t.get('time', 0) >= started and not t.get('error'):
             self.model.append(float(t.get('latency_s', 0)))
 
     def on_err(self, _m):
@@ -99,7 +100,8 @@ def main():
         rows.append({'label': args.label, 'stage': stage, 'n': n,
                      'median_ms': '' if med is None else round(med * 1000, 1),
                      'p90_ms': '' if p90 is None else round(p90 * 1000, 1)})
-        print(f'{stage:18s} n={n:5d} median={rows[-1]["median_ms"]} ms p90={rows[-1]["p90_ms"]} ms')
+        print(f'{stage:18s} n={n:5d} median={rows[-1]["median_ms"]} ms '
+              f'p90={rows[-1]["p90_ms"]} ms')
     new = not os.path.exists(args.csv)
     with open(args.csv, 'a', newline='') as fh:
         w = csv.DictWriter(fh, ['label', 'stage', 'n', 'median_ms', 'p90_ms'])

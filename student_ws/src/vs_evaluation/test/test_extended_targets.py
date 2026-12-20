@@ -1,4 +1,5 @@
-"""The objects added to the lab world: in targets.yaml, with prompts, far enough from the others."""
+"""The objects added to the lab world: in targets.yaml, with prompts, far enough from the
+others."""
 import math
 import os
 

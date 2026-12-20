@@ -5,7 +5,7 @@ from vs_evaluation import run_eval
 
 def frame(condition, image, objects):
     return {'condition': condition, 'image': image, 'objects': {o: ((0, 0, 1, 1), 1.0)
-                                                               for o in objects}}
+                                                                for o in objects}}
 
 
 def test_frames_ask_for_the_new_objects_and_their_traps():

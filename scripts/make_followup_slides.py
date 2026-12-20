@@ -197,7 +197,8 @@ def slide_prompts(prs, rates, lat):
         'The ambiguous "the drinking vessel" (the can is one too) is retired and replaced by "the '
         'object with the colour of fresh grass". DINO matches words and fails it, the VLMs '
         'understand it. Traps are prompts for objects that do not exist: DINO and Gemma always '
-        'box something, Qwen declines almost always. But Qwen takes 3.9 of the 4 GB; next to SAM 2 '
+        'box something, Qwen declines almost always. But Qwen takes 3.9 of the 4 GB; next to '
+        'SAM 2 '
         'a call takes 29 s instead of 1.2 s, and it calls the can seen from above a sphere. So on '
         'a 4 GB laptop the model that can say no is not the one that fits next to the tracker.'))
     s.shapes.add_picture(str(FIG_PROMPTS), Inches(0.6), Inches(1.35), Inches(8.3))

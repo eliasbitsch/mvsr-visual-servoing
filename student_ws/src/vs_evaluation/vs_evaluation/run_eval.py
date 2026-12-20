@@ -13,7 +13,8 @@ recorded for the metrics and the image set; the controller never sees it.
   (fm launched with tracker:=none)
   ros2 run vs_evaluation run_eval --feature-timeout 1.5 --label no_tracker
   ros2 run vs_evaluation run_eval --lose-target-after 3 --starts 1 --label lost
-  ros2 run vs_evaluation run_eval --occlusion 1 --occlusion-after 3 --occlude-for 5 --label redetect
+  ros2 run vs_evaluation run_eval --occlusion 1 --occlusion-after 3 --occlude-for 5 \\
+      --label redetect
 
 Output in /root/vs_data/eval/<time>_<label>/: summary.csv (one row per run), runs/<target>_S<n>.csv
 (time series at 20 Hz), images/ (camera frames with ground truth), config.json.
@@ -106,7 +107,8 @@ MAX_RESTARTS = 3
 # another object
 WRONG_OBJECT_LATERAL = 0.03
 
-# The two lights of vs_world.sdf. light_config replaces the whole light, so every field is restated;
+# The two lights of vs_world.sdf. light_config replaces the whole light, so every field is
+# restated;
 # without intensity Gazebo uses 0, which switches the light off.
 LIGHTS = {
     # Full spec incl. pose as in worlds/vs_world.sdf: fields left out may be reset by Gazebo
@@ -160,8 +162,6 @@ def feature_shape(mode, symmetry):
     return 'circle' if mode == 'circle' and symmetry == 'round' else 'moments'
 
 
-
-
 def stop_reason_label(status):
     """Outcome label from the controller's last halt reason (ibvs_node ~/status)."""
     s = status.lower()
@@ -174,7 +174,6 @@ def stop_reason_label(status):
     if 'lost' in s:
         return 'target lost'
     return 'controller stopped'
-
 
 
 def gz_service(service, reqtype, req, attempts=3, timeout_ms=5000):
@@ -368,7 +367,8 @@ class Recorder(Node):
 
     def on_error(self, m):
         self.err, self.err_fresh, self.err_time = list(m.data), True, time.monotonic()
-        self.status = ''  # the controller is active again: an earlier halt reason no longer applies
+        # the controller is active again: an earlier halt reason no longer applies
+        self.status = ''
 
     def sample(self):
         if self.rows is None:
@@ -530,6 +530,7 @@ class Recorder(Node):
             return
         img = np.frombuffer(m.data, np.uint8).reshape(m.height, m.width, -1)
         cv2.imwrite(os.path.join(folder, name + '.png'), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+
         def pose(p):
             return [p.position.x, p.position.y, p.position.z,
                     p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w]
@@ -548,7 +549,8 @@ def vanish_time(rows, lost_t):
 
 
 def stop_metrics(rows, lost_t):
-    """Time until the camera stays within 1 mm of its final position, and total drift after loss."""
+    """Time until the camera stays within 1 mm of its final position, and total drift after
+    loss."""
     after = [r for r in rows if r[0] >= lost_t and not math.isnan(r[27])]
     if len(after) < 2:
         return '', ''
@@ -787,7 +789,8 @@ def main():
                          'latency_compensation=0.1; restored afterwards like --gain')
     ap.add_argument('--prompt-set', choices=['standard', 'hard'], default='standard',
                     help="'hard': descriptions and trap prompts (HARD_PROMPTS) instead of the "
-                         "colour + noun prompt; the reference is still taken with the standard one")
+                         "colour + noun prompt; the reference is still taken with the "
+                         "standard one")
     ap.add_argument('--features', choices=['moments', 'circle'], default='moments',
                     help="'circle': centre and area of round targets from the smallest enclosing "
                          "circle of the mask instead of its moments (partial occlusion, EVAL_LOG "
@@ -907,7 +910,8 @@ def main():
                 shape['value'] = feature_shape(args.features, symmetry)
                 fixed_t = {**fixed, 'features': shape['value']}
                 # File names: the standard prompt keeps the old <target>_S<n>
-                tag = target if level == 'attribute' else f'{target}_{run_prompt.replace(" ", "-")}'
+                dashed = run_prompt.replace(' ', '-')
+                tag = target if level == 'attribute' else f'{target}_{dashed}'
                 target_cfg = mover.cfg['targets'][target]
                 rec.call('stop')
                 rec.check_sim_clock()
