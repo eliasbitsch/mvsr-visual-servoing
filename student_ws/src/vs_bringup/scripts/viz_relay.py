@@ -35,7 +35,7 @@ TF_RATE = 15.0
 POSE_RATE = 15.0
 MENU_PERIOD_S = 30.0  # a VLM server started later shows up in the list after this long
 MENU_KEYS = ['dino_tiny', 'dino_base', 'owlv2', 'florence2', 'yolo_world', 'locate_anything',
-             'gemma4_e4b', 'qwen4_35b', 'opus55', 'sol62', 'astra62']
+             'gemma4_e4b', 'qwen4_35b', 'opus55', 'astra63', 'sol62', 'astra62']
 
 
 def _floats(text):

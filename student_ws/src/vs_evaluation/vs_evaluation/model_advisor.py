@@ -110,6 +110,9 @@ CATALOG = [
                 rtx='7.9 s (cloud)'),
     ModelOption('sol62', 'GPT-6.2 Sol', 'vlm', 'gpt-6.2-sol', 0.0, 'not published', 'cloud',
                 'needs a ChatGPT subscription and the logged-in Codex CLI; mid-size GPT model'),
+    ModelOption('astra63', 'GPT-6.3 Astra', 'vlm', 'gpt-6.3-astra', 0.0, 'not published', 'cloud',
+                'needs a ChatGPT subscription and the logged-in Codex CLI; GPT model of the final '
+                'comparison'),
     ModelOption('astra62', 'GPT-6.2 Astra', 'vlm', 'gpt-6.2-astra', 0.0, 'not published', 'cloud',
                 'needs a ChatGPT subscription and the logged-in Codex CLI; hits the usage limit',
                 rtx='10.3 s (cloud)'),

@@ -104,6 +104,8 @@ DETECTORS = {
                    'conditions': 1, 'starts': ['S1', 'S4', 'S8']},
     'astra62': {'name': 'vlm', 'model': 'gpt-6.2-astra', 'url': 'http://localhost:11436/v1',
                 'conditions': 1, 'starts': ['S1', 'S4', 'S8'], 'example': True},
+    'astra63': {'name': 'vlm', 'model': 'gpt-6.3-astra', 'url': 'http://localhost:11436/v1',
+                'conditions': 1, 'starts': ['S1', 'S4', 'S8'], 'example': True},
     'sol62': {'name': 'vlm', 'model': 'gpt-6.2-sol', 'url': 'http://localhost:11436/v1',
               'conditions': 1, 'starts': ['S1', 'S4', 'S8'], 'example': True},
     # Local VLMs through llama.cpp on the host (scripts/gguf_vlm_server.py), thinking off

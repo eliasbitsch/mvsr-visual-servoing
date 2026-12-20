@@ -38,7 +38,7 @@ GGUF_MODELS = ('qwen4-35b-a3b', 'gemma-4-e4b')
 # bench_detectors keys of those models -> served model
 BENCH_GGUF = {'qwen4_35b': 'qwen4-35b-a3b', 'gemma4_e4b_gguf': 'gemma-4-e4b'}
 # bench_detectors keys of the cloud models, served by the CLI shim on the host
-BENCH_CLI = ('opus55', 'gpt6_astra', 'astra62', 'sol62')
+BENCH_CLI = ('opus55', 'gpt6_astra', 'astra62', 'astra63', 'sol62')
 MIN_FREE_GB = 3.0
 RESUME_FREE_GB = 8.0
 # Laptop GPU: after hours at the limit it throttles, and later blocks would get slower

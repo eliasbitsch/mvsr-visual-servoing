@@ -50,7 +50,7 @@ def _():
 def _(by_key, menu, menu_label, mo, served):
     # The live demo in three choices; everything else is under "Advanced" further down
     simple_model = mo.ui.radio(
-        options=menu(['dino_tiny', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'sol62'], served),
+        options=menu(['dino_tiny', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'astra63'], served),
         value=menu_label(by_key('dino_tiny')), label='**1. Model**')
     simple_target = mo.ui.dropdown(options={'blue box': 'blue_box', 'red can': 'red_can',
                                             'green cup': 'green_cup', 'yellow ball': 'yellow_ball'},
@@ -267,10 +267,11 @@ def _(by_key, menu, menu_label, mo, served):
     gz_gui = mo.ui.switch(value=False, label='Gazebo GUI window (the lab world; costs GPU)')
     # label -> (detector, model): the models of the final comparison. VLMs go through
     # scripts/vlm_gateway.py on the host, which starts llama-server (Qwen, Gemma with thinking)
-    # or the CLI shim (Opus, Sol, Astra) on demand; the first load of a local VLM takes up to 2 min
+    # or the CLI shim (Opus, Astra, Sol) on demand; the first load of a local VLM takes up to 2 min
     model_choice = mo.ui.dropdown(
         options=menu(['dino_tiny', 'dino_base', 'owlv2', 'florence2', 'yolo_world',
-                      'locate_anything', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'sol62', 'astra62'],
+                      'locate_anything', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'astra63', 'sol62',
+                      'astra62'],
                      served),
         value=menu_label(by_key('dino_tiny')), label='foundation model')
     btn_model = mo.ui.run_button(label='load model')
@@ -544,7 +545,7 @@ def _(mo, pd):
     _camp = '/root/vs_data/eval/final_v2_quick'
     _nice = {'grounding_dino': 'Grounding DINO tiny', 'grounding_dino_base': 'Grounding DINO base',
              'owlv2': 'OWLv2', 'qwen4_35b': 'Qwen 4 35B-A3B', 'gemma4_e4b_gguf': 'Gemma 4 E4B',
-             'opus55': 'Claude Opus 5.5', 'astra62': 'GPT-6.2 Astra',
+             'opus55': 'Claude Opus 5.5', 'astra62': 'GPT-6.2 Astra', 'astra63': 'GPT-6.3 Astra',
              'sol62': 'GPT-6.2 Sol'}
     try:
         _b = pd.read_csv(f'{_camp}/bench/results.csv')
