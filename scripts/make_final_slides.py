@@ -14,7 +14,8 @@ from pathlib import Path
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
-from pptx.enum.shapes import PP_PLACEHOLDER
+from pptx.enum.dml import MSO_LINE
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE, PP_PLACEHOLDER
 from pptx.enum.text import PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
@@ -377,25 +378,91 @@ def slide_approach(prs):
            'Fig. 1: Simulated lab scene, UR5e with wrist camera.', w=4.0)
 
 
+PANEL = RGBColor(0xF2, 0xF2, 0xF2)
+LINE = RGBColor(0x40, 0x40, 0x40)
+
+
+def block(slide, x, y, w, h, title, sub, dashed=False):
+    """Diagram block: white box with a black outline, name and a small grey line below."""
+    shp = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    shp.fill.solid()
+    shp.fill.fore_color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    shp.line.color.rgb = GREY if dashed else BLACK
+    shp.line.width = Pt(1)
+    if dashed:
+        shp.line.dash_style = MSO_LINE.DASH
+    shp.shadow.inherit = False
+    tf = shp.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = Inches(0.05)
+    for i, (t, size, color, bold) in enumerate([(title, 12, BLACK, True), (sub, 10, GREY, False)]):
+        para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        para.alignment = PP_ALIGN.CENTER
+        run = para.add_run()
+        run.text = t
+        run.font.size, run.font.bold = Pt(size), bold
+        run.font.color.rgb = color
+    return shp
+
+
+def panel(slide, x, y, w, h, label, below=False):
+    """Grey area behind the blocks of one container, label in its top (or bottom) left corner."""
+    shp = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    shp.fill.solid()
+    shp.fill.fore_color.rgb = PANEL
+    shp.line.fill.background()
+    shp.shadow.inherit = False
+    text(slide, x + 0.03, y + h - 0.26 if below else y, w, 0.25, label, size=10, color=GREY)
+
+
+def arrow(slide, x1, y1, x2, y2, label=None, dashed=False, dx=0.05, dy=-0.24):
+    """Straight connector with an arrow head at (x2, y2); label next to its middle."""
+    con = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(x1), Inches(y1),
+                                     Inches(x2), Inches(y2))
+    con.line.color.rgb = GREY if dashed else LINE
+    con.line.width = Pt(1.25)
+    if dashed:
+        con.line.dash_style = MSO_LINE.DASH
+    ln = con.line._get_or_add_ln()
+    ln.append(ln.makeelement(qn('a:tailEnd'), {'type': 'triangle', 'w': 'med', 'len': 'med'}))
+    if label:
+        text(slide, min(x1, x2) + dx, (y1 + y2) / 2 + dy, 1.6, 0.25, label, size=10, color=GREY)
+
+
 def slide_system(prs):
     s = new_slide(prs, 'System architecture', ELIAS, (
-        'Everything runs in Docker. The lab package vs_sim is unchanged except for two added '
-        'objects. Our container holds perception, control and evaluation as ROS 2 Jazzy nodes. '
-        'Local VLMs run in llama.cpp on the host, cloud VLMs through their APIs.'))
+        'The loop runs left to right and back. The text prompt goes once to the foundation model, '
+        'which returns a box. SAM 2 turns it into a mask and follows it in every frame; the mask '
+        'gives the features, IBVS turns their error into joint velocities, ros2_control moves '
+        'the UR5e in Gazebo, and the wrist camera closes the loop. Gazebo also gives the '
+        'ground-truth pose, but only to the evaluation, never to the controller. The lab package '
+        'vs_sim is unchanged except for the added objects. Local VLMs run in llama.cpp on the '
+        'host, cloud VLMs through their APIs.'))
     drop_body(s)
-    rows = [['Component', 'Implementation', 'Function'],
-            ['Simulation', 'vs_sim (lab package), Gazebo Harmonic [3]', 'UR5e, wrist camera, '
-             'ros2_control, 6 objects'],
-            ['Perception', 'perception_node (ROS 2 Jazzy)', 'detector registry, SAM 2 / CSRT '
-             '[4] tracking, mask features'],
-            ['Control', 'ibvs_node', 'IBVS, hand-eye transform, damped least squares, '
-             'safety monitor'],
-            ['Model serving', 'llama.cpp (host), cloud APIs', 'local and cloud VLMs'],
-            ['Evaluation', 'campaign runner, Jupyter notebook', 'ground truth from Gazebo, '
-             'metrics, figures']]
-    table(s, LEFT, TOP + 0.1, [1.6, 3.6, 4.2], rows, size=13, row_h=0.42)
-    text(s, LEFT, 3.9, WIDTH, 0.8, 'All components run in Docker containers; source code and '
-         'lab package are mounted as volumes.', size=14)
+    top, bottom, h = 1.3, 3.1, 0.8
+    panel(s, 1.85, 1.0, 7.9, 1.3, 'our container: ROS 2 Jazzy nodes perception_node and ibvs_node')
+    panel(s, 2.35, 2.95, 7.4, 1.35, 'lab package vs_sim (unchanged, objects added)', below=True)
+    block(s, 0.3, top, 1.3, h, 'Text prompt', 'lab object or free text')
+    block(s, 2.0, top, 1.85, h, 'Foundation model', 'detector or VLM, one call; local or cloud')
+    block(s, 4.35, top, 1.65, h, 'SAM 2 tracker [1]', 'mask in every frame')
+    block(s, 6.5, top, 1.35, h, 'Mask features', 'area, centroid, axis')
+    block(s, 8.3, top, 1.35, h, 'IBVS', 'hand-eye, damped least squares')
+    block(s, 8.3, bottom, 1.35, h, 'UR5e', 'ros2_control')
+    block(s, 2.5, bottom, 5.4, h, 'Gazebo Harmonic [3]', 'six objects, wrist camera at 10 Hz, '
+          'ground-truth poses')
+    block(s, 0.3, bottom, 1.75, h, 'Evaluation', 'pose error, metrics, notebook', dashed=True)
+    mid, low = top + h / 2, bottom + h / 2
+    arrow(s, 1.6, mid, 2.0, mid)
+    arrow(s, 3.85, mid, 4.35, mid, 'box')
+    arrow(s, 6.0, mid, 6.5, mid, 'mask')
+    arrow(s, 7.85, mid, 8.3, mid)
+    arrow(s, 8.975, top + h, 8.975, bottom, 'joint velocities', dx=-1.45, dy=-0.12)
+    arrow(s, 8.3, low, 7.9, low)
+    arrow(s, 3.2, bottom, 3.2, top + h, 'image, once', dy=-0.12)
+    arrow(s, 5.2, bottom, 5.2, top + h, 'image, every frame', dy=-0.12)
+    arrow(s, 2.5, low, 2.05, low, dashed=True)
+    text(s, LEFT, 4.38, WIDTH, 0.3, 'Gazebo\'s ground truth goes only to the evaluation (dashed), '
+         'never to the controller. All parts run in Docker.', size=12)
 
 
 def slide_deployment(prs):
