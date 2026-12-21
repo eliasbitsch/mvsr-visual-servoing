@@ -48,6 +48,53 @@ MODELS = [
     ('Claude Opus 5.5', '~3.5 trillion*', '7.9 s', '4 / 4', '4 / 4', '4 / 4'),
     ('GPT-6.3 Astra', '~3.5 trillion*', '9.9 s', '4 / 4', '4 / 4', '4 / 4'),
 ]
+# IEEE reference number of each model in the table
+MODEL_REF = {'Grounding DINO tiny': 12, 'Grounding DINO base': 12, 'OWLv2': 13,
+             'YOLO-World v2 S': 14, 'Florence-2 base': 15, 'LocateAnything-3B': 16,
+             'Gemma 4 E4B': 17, 'Qwen 4 35B-A3B': 18, 'Claude Opus 5.5': 19,
+             'GPT-6.3 Astra': 20}
+# IEEE style, numbered in order of first citation in the slides
+REFERENCES = [
+    'N. Ravi et al., "SAM 2: Segment anything in images and videos," in Proc. ICLR, 2025.',
+    'F. Chaumette and S. Hutchinson, "Visual servo control. I. Basic approaches," IEEE Robot. '
+    'Autom. Mag., vol. 13, no. 4, pp. 82-90, 2006.',
+    'N. Koenig and A. Howard, "Design and use paradigms for Gazebo, an open-source multi-robot '
+    'simulator," in Proc. IEEE/RSJ IROS, 2004, pp. 2149-2154.',
+    'A. Lukežič, T. Vojíř, L. Čehovin Zajc, J. Matas, and M. Kristan, "Discriminative '
+    'correlation filter with channel and spatial reliability," in Proc. IEEE CVPR, 2017.',
+    'O. Tahri and F. Chaumette, "Point-based and region-based image moments for visual '
+    'servoing of planar objects," IEEE Trans. Robot., vol. 21, no. 6, pp. 1116-1127, 2005.',
+    'C. W. Wampler, "Manipulator inverse kinematic solutions based on vector formulations and '
+    'damped least-squares methods," IEEE Trans. Syst., Man, Cybern., vol. 16, no. 1, '
+    'pp. 93-101, 1986.',
+    'A. Scherl, S. Thalhammer, B. Neuberger, W. Wöber, and J. García-Rodríguez, "ViT-VS: On '
+    'the applicability of pretrained vision transformer features for generalizable visual '
+    'servoing," in Proc. IEEE/RSJ IROS, 2025, arXiv:2503.04545.',
+    'L. Yu, P. Poirson, S. Yang, A. C. Berg, and T. L. Berg, "Modeling context in referring '
+    'expressions," in Proc. ECCV, 2016, pp. 69-85.',
+    'C. Liu, H. Ding, and X. Jiang, "GRES: Generalized referring expression segmentation," in '
+    'Proc. IEEE/CVF CVPR, 2023.',
+    'S. He, H. Ding, C. Liu, and X. Jiang, "GREC: Generalized referring expression '
+    'comprehension," arXiv:2308.16182, 2023.',
+    'E. B. Wilson, "Probable inference, the law of succession, and statistical inference," '
+    'J. Amer. Statist. Assoc., vol. 22, no. 158, pp. 209-212, 1927.',
+    'S. Liu et al., "Grounding DINO: Marrying DINO with grounded pre-training for open-set '
+    'object detection," in Proc. ECCV, 2024.',
+    'M. Minderer, A. Gritsenko, and N. Houlsby, "Scaling open-vocabulary object detection," in '
+    'Proc. NeurIPS, 2023.',
+    'T. Cheng et al., "YOLO-World: Real-time open-vocabulary object detection," in Proc. '
+    'IEEE/CVF CVPR, 2024.',
+    'B. Xiao et al., "Florence-2: Advancing a unified representation for a variety of vision '
+    'tasks," in Proc. IEEE/CVF CVPR, 2024.',
+    'NVIDIA, "LocateAnything-3B," model card. [Online]. Available: '
+    'huggingface.co/nvidia/LocateAnything-3B',
+    'Google DeepMind, "Gemma 4 E4B," open-weight model (GGUF, llama.cpp).',
+    'Qwen Team, Alibaba, "Qwen 4 35B-A3B," open-weight model (GGUF, llama.cpp).',
+    'Anthropic, "Claude Opus 5.5," cloud model, accessed Dec. 2026.',
+    'OpenAI, "GPT-6.3 Astra," cloud model, accessed Dec. 2026.',
+    'X. Zhai, B. Mustafa, A. Kolesnikov, and L. Beyer, "Sigmoid loss for language image '
+    'pre-training," in Proc. IEEE/CVF ICCV, 2023.',
+]
 
 
 def picture(slide, path, x, y, w=None, h=None):
@@ -102,9 +149,9 @@ def slide_approach(prs):
         'model is only the sensor: the control law is classic visual servoing.'))
     steps = [(SLATE, 'Prompt', '"the blue box", "the transparent object"'),
              (BLUE, 'Foundation model', 'finds the object once: a box'),
-             (BLUE, 'SAM 2 tracker', 'box → mask in every frame, 0.06-0.13 s'),
+             (BLUE, 'SAM 2 tracker [1]', 'box → mask in every frame, 0.06-0.13 s'),
              (TEAL, 'Mask features', 'area, centroid, orientation'),
-             (TEAL, 'IBVS', 'camera twist → joint velocities')]
+             (TEAL, 'IBVS [2]', 'camera twist → joint velocities')]
     flow(s, 0.6, 1.45, 6.3, steps)
     stat = [('1 call', 'per target: the model is slow (0.4-10 s), the tracker bridges the gap',
              BLUE),
@@ -123,10 +170,10 @@ def slide_system(prs):
         'through their APIs. start.sh or start.bat detects NVIDIA, AMD or CPU, pulls the images '
         'and models and starts everything; code and lab files are mounted as volumes.'))
     parts = [
-        (SLATE, 'Simulation  (vs_sim, lab package)', 'Gazebo Harmonic, UR5e with wrist camera, '
-         'ros2_control; 4 lab objects + water bottle and metal can'),
+        (SLATE, 'Simulation  (vs_sim, lab package)', 'Gazebo Harmonic [3], UR5e with wrist '
+         'camera, ros2_control; 4 lab objects + water bottle and metal can'),
         (BLUE, 'Perception  (perception_node)', 'detector registry (11 models), SAM 2 / CSRT '
-         'tracker, mask features, re-detection after a loss'),
+         '[4] tracker, mask features, re-detection after a loss'),
         (TEAL, 'Control  (ibvs_node)', 'IBVS on mask features, hand-eye transform, damped least '
          'squares, safety monitor'),
         (ORANGE, 'Evaluation + demo', 'campaign runner, ground truth from Gazebo, notebook; '
@@ -137,7 +184,7 @@ def slide_system(prs):
         y = 1.45 + (i // 2) * 2.65
         point_card(s, x, y, 3.0, 2.45, i + 1, colour, head, body)
     card(s, 7.2, 1.45, 5.53, 5.1)
-    text(s, 7.5, 1.6, 5.0, 0.5, 'Runs anywhere the lecturer starts it', size=17, color=INK,
+    text(s, 7.5, 1.6, 5.0, 0.5, 'Supported hardware', size=17, color=INK,
          bold=True)
     rows = [['Machine', 'What runs'],
             ['NVIDIA GPU', 'all local models on CUDA'],
@@ -161,8 +208,8 @@ def slide_control(prs):
     card(s, 0.6, 1.45, 6.2, 1.5)
     text(s, 0.95, 1.6, 5.6, 0.75, 'v = −λ L⁺ (s − s*)', size=32, color=INK, bold=True,
          font='Cambria')
-    text(s, 0.95, 2.35, 5.6, 0.5, 'L nearly constant for these features → almost straight path',
-         size=14)
+    text(s, 0.95, 2.35, 5.6, 0.5, 'L nearly constant for these features → almost straight '
+         'path [2], [5]', size=14)
     rows = [['Feature', 'From the SAM 2 mask', 'Drives'],
             ['a_n', 'Z* √(a*/a), normalised area', 'v_z (depth)'],
             ['x_n, y_n', 'a_n · centroid (normalised)', 'v_x, v_y'],
@@ -175,7 +222,7 @@ def slide_control(prs):
     steps = [(SLATE, 'Camera image', 'wrist camera'),
              (BLUE, 'Features s', 'a_n, x_n, y_n, α'),
              (TEAL, 'IBVS law', '≤ 0.1 m/s, 0.5 rad/s'),
-             (TEAL, 'Hand-eye + DLS', 'q̇ = Jᵀ(JJᵀ + d²I)⁻¹ v'),
+             (TEAL, 'Hand-eye + DLS [6]', 'q̇ = Jᵀ(JJᵀ + d²I)⁻¹ v'),
              (ORANGE, 'Safety guard', 'look-ahead 0.2 s')]
     flow(s, 7.3, 1.45, 5.43, steps)
 
@@ -211,7 +258,7 @@ def slide_decisions(prs):
 
 def slide_method(prs):
     s = new_slide(prs, 'Evaluated with the metrics of recent papers', (
-        'Closed loop: as in ViT-VS (IROS 2025) and DMLVS a run succeeds when it converges and '
+        'Closed loop: as in ViT-VS (IROS 2025) a run succeeds when it converges and '
         'removes more than 90 percent of its start error in position and rotation; we report '
         'the end error as mean and standard deviation and the camera path length over the '
         'straight line. Localisation in the offline benchmark: Acc@0.5 and mIoU as on RefCOCO; '
@@ -221,13 +268,13 @@ def slide_method(prs):
         'modulo 180 degrees.'))
     rows = [['Metric', 'Meaning', 'Source'],
             ['Success rate', 'converged, error reduced > 90 % (position and rotation)',
-             'ViT-VS (IROS 2025), DMLVS'],
-            ['End error', 'mean ± sd in mm and deg, ground truth from Gazebo', 'ViT-VS'],
-            ['Length ratio', 'camera path / straight line', 'ViT-VS'],
-            ['Acc@0.5, mIoU', 'box overlap with the ground truth', 'RefCOCO'],
+             'ViT-VS (IROS 2025) [7]'],
+            ['End error', 'mean ± sd in mm and deg, ground truth from Gazebo', 'ViT-VS [7]'],
+            ['Length ratio', 'camera path / straight line', 'ViT-VS [7]'],
+            ['Acc@0.5, mIoU', 'box overlap with the ground truth', 'RefCOCO [8]'],
             ['N-acc, T-acc', 'says "no target" when there is none / finds it when there is',
-             'gRefCOCO, GREC'],
-            ['95 % CI', 'Wilson score interval on every rate', 'small samples']]
+             'gRefCOCO [9], GREC [10]'],
+            ['95 % CI', 'Wilson score interval on every rate, small samples', 'Wilson [11]']]
     table(s, 0.6, 1.45, [1.9, 5.0, 2.6], rows, size=13, row_h=0.55)
     card(s, 10.4, 1.45, 2.33, 3.85)
     text(s, 10.6, 1.6, 2.0, 3.6, ['6 objects', '8 start poses', '3 prompt levels: plain, '
@@ -256,7 +303,7 @@ def slide_main_result(prs):
         'more than a tenth of a small start error. The same runs with the CSRT box tracker: '
         '23 converge, 12 succeed, because the upright box cannot follow the rotated blue box.'))
     stats = [('31 / 32', f'converged  ·  95 % CI {wilson(31, 32)}', TEAL),
-             ('22 / 32', f'error reduced > 90 % (ViT-VS)  ·  CI {wilson(22, 32)}', BLUE),
+             ('22 / 32', f'error reduced > 90 % [7]  ·  CI {wilson(22, 32)}', BLUE),
              ('5.4 mm', 'median end error, median time 10.8 s', INK2)]
     for i, (big, small, colour) in enumerate(stats):
         base.stat_card(s, 0.6, 1.45 + i * 1.72, 4.1, 1.5, big, small, colour)
@@ -277,7 +324,7 @@ def slide_models(prs):
         'time per call measured on our RTX 3080 Ti laptop GPU; cloud models do not publish '
         'their size.'))
     rows = [['Model', 'Parameters', 'Time per call', 'Plain', 'Description', 'Trap: says no']]
-    rows += [[m, p, t, pl, de, (tr, TEAL if tr == '4 / 4' else None)]
+    rows += [[f'{m} [{MODEL_REF[m]}]', p, t, pl, de, (tr, TEAL if tr == '4 / 4' else None)]
              for m, p, t, pl, de, tr in MODELS]
     table(s, 0.6, 1.4, [2.6, 2.35, 1.5, 1.0, 1.35, 1.45], rows, size=13, row_h=0.4)
     text(s, 11.0, 1.4, 1.75, 4.8, ['Plain, description: target reached.',
@@ -341,7 +388,8 @@ def slide_demo(prs):
     s = new_slide(prs, 'Demo', (
         'The demo app: choose a model, a target and a prompt level, then run. Lichtblick shows '
         'the camera image with the mask, the features and the robot. In the video: Grounding '
-        'DINO with the plain prompt, Qwen 4 with a description, Claude Opus 5.5 with a trap.'))
+        'DINO with the plain prompt servos onto the blue box; Claude Opus 5.5 gets a trap and '
+        'answers that the object is not there.'))
     video = REPO / 'data/demo_video.mp4'
     poster = REPO / 'data/demo_poster.png'
     if video.exists() and poster.exists():
@@ -366,7 +414,7 @@ def slide_difficulties(prs):
              'metal can is taken for another can.')]
     nxt = [(TEAL, 'Depth from the camera', 'Use the depth image for Z instead of the mask '
             'area: occlusion no longer moves the goal.'),
-           (TEAL, 'Let detectors say no', 'A verifier (SigLIP) on the detector box rejects '
+           (TEAL, 'Let detectors say no', 'A verifier (SigLIP [21]) on the detector box rejects '
             'objects that are not there.'),
            (TEAL, 'Real UR5e', 'Same nodes on the lab robot; the safety monitor and the stop on '
             'a lost target are already in place.')]
@@ -376,6 +424,17 @@ def slide_difficulties(prs):
         point_card(s, 0.6, 1.85 + i * 1.65, 5.95, 1.5, i + 1, colour, head, body)
     for i, (colour, head, body) in enumerate(nxt):
         point_card(s, 6.78, 1.85 + i * 1.65, 5.95, 1.5, i + 1, colour, head, body)
+
+
+def slide_references(prs):
+    s = new_slide(prs, 'References', 'Sources cited in the slides, IEEE style.')
+    half = (len(REFERENCES) + 1) // 2
+    for col, start in enumerate((0, half)):
+        paras = [[(f'[{i + 1}]  ', INK), (ref, None)]
+                 for i, ref in enumerate(REFERENCES[start:start + half], start)]
+        box = text(s, 0.6 + col * 6.2, 1.3, 5.95, 5.5, paras, size=10)
+        for p in box.text_frame.paragraphs:
+            p.space_after = Inches(0.06)
 
 
 def main():
@@ -393,6 +452,7 @@ def main():
     slide_model_errors(prs)
     slide_demo(prs)
     slide_difficulties(prs)
+    slide_references(prs)
     prs.save(str(OUT))
     print(f'wrote {OUT}')
 
