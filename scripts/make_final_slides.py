@@ -1,58 +1,35 @@
 # /// script
 # dependencies = ["python-pptx"]
 # ///
-"""Builds docs/slides/final_presentation.pptx, the 10-minute final presentation: approach,
-system, control, implementation decisions, evaluation method, results, demo, difficulties.
-
-Same template, theme and helpers as the earlier decks (make_model_slides.py). Result figures
-come from the evaluation notebook (notebooks/figures), so run the notebook first.
+"""Builds docs/slides/final_presentation.pptx, the 10-minute final presentation, on the FHTW
+template (docs/slides/fhtw_template.pptx). Every content slide names its speaker in the title.
+Result figures come from the evaluation notebook (notebooks/figures), so run the notebook first.
 
     uv run scripts/make_final_slides.py
 """
+import copy
 import math
+from pathlib import Path
 
-import make_model_slides as base
-from make_model_slides import (
-    BLUE,
-    INK,
-    INK2,
-    ORANGE,
-    SLATE,
-    TEAL,
-    badge,
-    card,
-    new_slide,
-    point_card,
-    table,
-    text,
-)
-from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-from pptx.util import Inches
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import PP_PLACEHOLDER
+from pptx.enum.text import PP_ALIGN
+from pptx.oxml.ns import qn
+from pptx.util import Inches, Pt
 
-REPO = base.REPO
+REPO = Path(__file__).resolve().parent.parent
+TEMPLATE = REPO / 'docs/slides/fhtw_template.pptx'
 OUT = REPO / 'docs/slides/final_presentation.pptx'
 FIG = REPO / 'notebooks/figures'
 DOCS = REPO / 'docs'
-TEAM = 'Elias Bitsch  ·  Philip Stix  ·  Jiayi Zhou'
-# Model comparison, four lab objects from start pose 1 (data/eval/final_v3_quick):
-# model, parameters, median time per call, plain, description, trap rejected
-MODELS = [
-    ('Grounding DINO tiny', '172 million', '0.3 s', '4 / 4', '3 / 4', '0 / 4'),
-    ('Grounding DINO base', '232 million', '0.4 s', '3 / 4', '2 / 4', '0 / 4'),
-    ('OWLv2', '155 million', '0.3 s', '1 / 4', '0 / 4', '1 / 4'),
-    ('YOLO-World v2 S', '~13 M + CLIP text', '0.04 s', '1 / 4', '0 / 4', '1 / 4'),
-    ('Florence-2 base', '230 million', '0.6 s', '3 / 4', '0 / 4', '0 / 4'),
-    ('LocateAnything-3B', '3.8 billion', '2.4 s', '3 / 4', '4 / 4', '2 / 4'),
-    ('Gemma 4 E4B', '4.7 billion', '3.8 s', '3 / 4', '2 / 4', '0 / 4'),
-    ('Qwen 4 35B-A3B', '36 B (3.9 active)', '6.0 s', '3 / 4', '4 / 4', '0 / 4'),
-    ('Claude Opus 5.5', '~3.5 trillion*', '7.9 s', '4 / 4', '4 / 4', '4 / 4'),
-    ('GPT-6.3 Astra', '~3.5 trillion*', '9.9 s', '4 / 4', '4 / 4', '4 / 4'),
-]
-# IEEE reference number of each model in the table
-MODEL_REF = {'Grounding DINO tiny': 12, 'Grounding DINO base': 12, 'OWLv2': 13,
-             'YOLO-World v2 S': 14, 'Florence-2 base': 15, 'LocateAnything-3B': 16,
-             'Gemma 4 E4B': 17, 'Qwen 4 35B-A3B': 18, 'Claude Opus 5.5': 19,
-             'GPT-6.3 Astra': 20}
+FOOTER = 'Visual Servoing with Foundation Models | Bitsch, Stix, Zhou | 22.12.2026'
+ELIAS, PHILIP, JIAYI = 'Elias Bitsch', 'Philip Stix', 'Jiayi Zhou'
+GREY = RGBColor(0x72, 0x77, 0x7A)
+BLACK = RGBColor(0, 0, 0)
+LAYOUT_TITLE, LAYOUT_CONTENT = 4, 7  # "1_TITELFOLIE Balken Blau", "INHALTSFOLIE 01 Weiss"
+LEFT, WIDTH = 0.3, 9.4               # content area of the template, inches
+TOP = 0.8
 # IEEE style, numbered in order of first citation in the slides
 REFERENCES = [
     'N. Ravi et al., "SAM 2: Segment anything in images and videos," in Proc. ICLR, 2025.',
@@ -95,194 +72,20 @@ REFERENCES = [
     'X. Zhai, B. Mustafa, A. Kolesnikov, and L. Beyer, "Sigmoid loss for language image '
     'pre-training," in Proc. IEEE/CVF ICCV, 2023.',
 ]
-
-
-def picture(slide, path, x, y, w=None, h=None):
-    """Adds the picture if it exists (figures come from the notebook)."""
-    if not path.exists():
-        text(slide, x, y, w or 4, 0.4, f'missing: {path.name}', size=12, color=ORANGE)
-        return None
-    return slide.shapes.add_picture(str(path), Inches(x), Inches(y),
-                                    Inches(w) if w else None, Inches(h) if h else None)
-
-
-def flow(slide, x, y, w, steps):
-    """Vertical chain of numbered steps: (colour, head, detail)."""
-    h, gap = 0.78, 0.22
-    for i, (colour, head, detail) in enumerate(steps):
-        top = y + i * (h + gap)
-        card(slide, x, top, w, h)
-        badge(slide, x + 0.2, top + 0.16, i + 1, colour)
-        text(slide, x + 0.8, top + 0.04, w - 1.0, h - 0.08,
-             [[(head + '   ', INK), (detail, INK2)]], size=15, anchor=MSO_ANCHOR.MIDDLE)
-        if i < len(steps) - 1:
-            text(slide, x + 0.33, top + h - 0.04, 0.3, gap + 0.08, '↓', size=12, color=SLATE,
-                 align=PP_ALIGN.CENTER)
-
-
-def slide_title(prs):
-    s = prs.slides.add_slide(prs.slide_layouts[0])
-    s.notes_slide.notes_text_frame.text = (
-        'Group C. We drive a simulated UR5e with a wrist camera to an object named in plain '
-        'language. A foundation model finds the object once, SAM 2 tracks it, and image-based '
-        'visual servoing moves the camera above it.')
-    pic = picture(s, DOCS / 'scene_overview.png', 7.1, 0.0, h=7.5)
-    if pic is not None:  # keep robot and objects: crop the wide render to the right column
-        keep = (13.333 - 7.1) / pic.width.inches
-        pic.crop_left, pic.crop_right = 0.3, 1 - 0.3 - keep
-        pic.width = Inches(13.333 - 7.1)
-    text(s, 0.7, 1.7, 6.6, 1.9, 'Visual Servoing with Foundation Models', size=44, color=INK,
-         bold=True, font='Cambria')
-    text(s, 0.7, 3.75, 6.2, 1.2, 'Say which object, and the robot camera servos above it: '
-         'open-vocabulary detection, SAM 2 tracking, IBVS on a UR5e', size=18, color=INK2)
-    text(s, 0.7, 5.35, 6.2, 0.4, TEAM, size=16, color=INK, bold=True)
-    text(s, 0.7, 5.8, 6.2, 0.4, 'MVSR Lab, FH Technikum Wien  ·  Group C  ·  December 2026',
-         size=14, color=SLATE)
-
-
-def slide_approach(prs):
-    s = new_slide(prs, 'One sentence in, the camera above the object out', (
-        'The task: servo the wrist camera to a pose 0.30 m above a target. The target is not '
-        'given as a marker or a colour but as a text prompt. A foundation model turns the prompt '
-        'into a box once; SAM 2 turns the box into a mask in every frame; the mask gives the '
-        'image features; IBVS moves the camera until the features match the reference. The '
-        'model is only the sensor: the control law is classic visual servoing.'))
-    steps = [(SLATE, 'Prompt', '"the blue box", "the transparent object"'),
-             (BLUE, 'Foundation model', 'finds the object once: a box'),
-             (BLUE, 'SAM 2 tracker [1]', 'box → mask in every frame, 0.06-0.13 s'),
-             (TEAL, 'Mask features', 'area, centroid, orientation'),
-             (TEAL, 'IBVS [2]', 'camera twist → joint velocities')]
-    flow(s, 0.6, 1.45, 6.3, steps)
-    stat = [('1 call', 'per target: the model is slow (0.4-10 s), the tracker bridges the gap',
-             BLUE),
-            ('11 models', 'behind one interface: detectors, local VLMs, cloud VLMs', TEAL),
-            ('0.30 m', 'goal: camera above the target, reference image from the standard prompt',
-             SLATE)]
-    for i, (big, small, colour) in enumerate(stat):
-        base.stat_card(s, 7.4, 1.45 + i * 1.72, 5.33, 1.5, big, small, colour)
-
-
-def slide_system(prs):
-    s = new_slide(prs, 'Four parts, started with one command', (
-        'Everything runs in Docker. The lab package vs_sim (Gazebo Harmonic, UR5e, wrist camera) '
-        'is unchanged except for two added objects. Our container holds perception, control and '
-        'evaluation as ROS 2 Jazzy nodes. Local VLMs run in llama.cpp on the host, cloud VLMs '
-        'through their APIs. start.sh or start.bat detects NVIDIA, AMD or CPU, pulls the images '
-        'and models and starts everything; code and lab files are mounted as volumes.'))
-    parts = [
-        (SLATE, 'Simulation  (vs_sim, lab package)', 'Gazebo Harmonic [3], UR5e with wrist '
-         'camera, ros2_control; 4 lab objects + water bottle and metal can'),
-        (BLUE, 'Perception  (perception_node)', 'detector registry (11 models), SAM 2 / CSRT '
-         '[4] tracker, mask features, re-detection after a loss'),
-        (TEAL, 'Control  (ibvs_node)', 'IBVS on mask features, hand-eye transform, damped least '
-         'squares, safety monitor'),
-        (ORANGE, 'Evaluation + demo', 'campaign runner, ground truth from Gazebo, notebook; '
-         'demo app and Lichtblick panel with prompt bar'),
-    ]
-    for i, (colour, head, body) in enumerate(parts):
-        x = 0.6 + (i % 2) * 3.2
-        y = 1.45 + (i // 2) * 2.65
-        point_card(s, x, y, 3.0, 2.45, i + 1, colour, head, body)
-    card(s, 7.2, 1.45, 5.53, 5.1)
-    text(s, 7.5, 1.6, 5.0, 0.5, 'Supported hardware', size=17, color=INK,
-         bold=True)
-    rows = [['Machine', 'What runs'],
-            ['NVIDIA GPU', 'all local models on CUDA'],
-            ['AMD GPU', 'ROCm image, same models'],
-            ['no GPU', 'CPU fallback, smaller models'],
-            ['no AI subscription', 'local models only, cloud optional']]
-    table(s, 7.5, 2.2, [1.9, 3.0], rows, size=13, row_h=0.45)
-    text(s, 7.5, 4.65, 5.0, 1.7, ['./start.sh   or   start.bat',
-                                  'detects the hardware, pulls images and model weights, starts '
-                                  'the stack; nothing to install by hand'], size=14)
-
-
-def slide_control(prs):
-    s = new_slide(prs, 'IBVS on mask features, joints by damped least squares', (
-        'Features from the SAM 2 mask: normalised area for depth, the centroid scaled by it for '
-        'x and y, the principal axis for yaw (only for the box: round objects have no defined '
-        'axis). With these features the interaction matrix is nearly constant, so the camera '
-        'path is almost straight. The camera twist goes through the hand-eye transform to joint '
-        'velocities by damped least squares; a safety monitor looks 0.2 s ahead for collision, '
-        'height and workspace, and the arm stops on stale features or a lost target.'))
-    card(s, 0.6, 1.45, 6.2, 1.5)
-    text(s, 0.95, 1.6, 5.6, 0.75, 'v = −λ L⁺ (s − s*)', size=32, color=INK, bold=True,
-         font='Cambria')
-    text(s, 0.95, 2.35, 5.6, 0.5, 'L nearly constant for these features → almost straight '
-         'path [2], [5]', size=14)
-    rows = [['Feature', 'From the SAM 2 mask', 'Drives'],
-            ['a_n', 'Z* √(a*/a), normalised area', 'v_z (depth)'],
-            ['x_n, y_n', 'a_n · centroid (normalised)', 'v_x, v_y'],
-            ['α', 'principal axis, mod 180°', 'ω_z (yaw)']]
-    table(s, 0.6, 3.25, [1.2, 3.3, 1.7], rows, size=14, row_h=0.48)
-    text(s, 0.6, 5.4, 6.2, 1.2, ['Stops on stale features (0.5 s) and on a lost target; zero '
-                                 'command on shutdown.',
-                                 'Safe-stop test: target removed during the run, arm still within '
-                                 '0.15 s.'], size=14, color=ORANGE, italic=True)
-    steps = [(SLATE, 'Camera image', 'wrist camera'),
-             (BLUE, 'Features s', 'a_n, x_n, y_n, α'),
-             (TEAL, 'IBVS law', '≤ 0.1 m/s, 0.5 rad/s'),
-             (TEAL, 'Hand-eye + DLS [6]', 'q̇ = Jᵀ(JJᵀ + d²I)⁻¹ v'),
-             (ORANGE, 'Safety guard', 'look-ahead 0.2 s')]
-    flow(s, 7.3, 1.45, 5.43, steps)
-
-
-def slide_decisions(prs):
-    s = new_slide(prs, 'Decisions that made it work', (
-        'Six decisions. The model seeds a tracker instead of running every frame: the control '
-        'loop needs fresh features faster than any model answers. Mask moments instead of box '
-        'corners: a box tracker cannot follow the rotated box. One detector interface: a new '
-        'model is one class and one line in the campaign file. The reference image always comes '
-        'from the standard prompt, so a harder prompt is tested against the same goal. The '
-        'reference is checked against the image centre, because a wrong reference still '
-        'converges. And the evaluation is a resumable campaign file with ground truth from '
-        'Gazebo.'))
-    pts = [
-        (BLUE, 'Model seeds a tracker', 'A call takes 0.4-10 s, the loop needs features every '
-         'frame: SAM 2 tracks, the model is asked again only after a loss.'),
-        (BLUE, 'Mask, not box', 'Area, centroid and axis of the mask: CSRT\'s upright box cannot '
-         'follow the rotated blue box (0/8).'),
-        (TEAL, 'One model interface', 'Detectors, local and cloud VLMs behind one registry; '
-         'switchable at run time from the demo.'),
-        (TEAL, 'Same goal for every prompt', 'The reference comes from the standard prompt; a '
-         'description or a trap is tested against the same goal pose.'),
-        (ORANGE, 'Check the reference', 'A reference on the wrong object still converges: its '
-         'centroid is checked against the image centre.'),
-        (SLATE, 'Campaigns, not single runs', 'One YAML file, resumable blocks, ground truth '
-         'from Gazebo; a crashed simulation is restarted automatically.'),
-    ]
-    for i, (colour, head, body) in enumerate(pts):
-        point_card(s, 0.6 + (i % 3) * 4.1, 1.4 + (i // 3) * 2.75, 3.85, 2.5, i + 1, colour,
-                   head, body)
-
-
-def slide_method(prs):
-    s = new_slide(prs, 'Evaluated with the metrics of recent papers', (
-        'Closed loop: as in ViT-VS (IROS 2025) a run succeeds when it converges and '
-        'removes more than 90 percent of its start error in position and rotation; we report '
-        'the end error as mean and standard deviation and the camera path length over the '
-        'straight line. Localisation in the offline benchmark: Acc@0.5 and mIoU as on RefCOCO; '
-        'for prompts naming an object that is not there, N-acc and T-acc as in gRefCOCO / GREC. '
-        'Every rate comes with a 95 percent Wilson interval, because the counts are small. '
-        'Rotation errors respect symmetry: round objects have no yaw, the box is compared '
-        'modulo 180 degrees.'))
-    rows = [['Metric', 'Meaning', 'Source'],
-            ['Success rate', 'converged, error reduced > 90 % (position and rotation)',
-             'ViT-VS (IROS 2025) [7]'],
-            ['End error', 'mean ± sd in mm and deg, ground truth from Gazebo', 'ViT-VS [7]'],
-            ['Length ratio', 'camera path / straight line', 'ViT-VS [7]'],
-            ['Acc@0.5, mIoU', 'box overlap with the ground truth', 'RefCOCO [8]'],
-            ['N-acc, T-acc', 'says "no target" when there is none / finds it when there is',
-             'gRefCOCO [9], GREC [10]'],
-            ['95 % CI', 'Wilson score interval on every rate, small samples', 'Wilson [11]']]
-    table(s, 0.6, 1.45, [1.9, 5.0, 2.6], rows, size=13, row_h=0.55)
-    card(s, 10.4, 1.45, 2.33, 3.85)
-    text(s, 10.6, 1.6, 2.0, 3.6, ['6 objects', '8 start poses', '3 prompt levels: plain, '
-                                  'description, trap', 'light, occlusion, lost target'],
-         size=14, color=INK)
-    text(s, 0.6, 5.6, 12.1, 0.9, 'Ground truth from the simulation: the evaluation sees what '
-         'the image error hides, such as a run that converges 18 mm short under occlusion.',
-         size=14, italic=True, color=SLATE)
+# Closed loop, four lab objects from start pose 1 (data/eval/final_v3_quick):
+# model [ref], parameters, median time per call, plain, description, trap rejected
+MODELS = [
+    ('Grounding DINO tiny [12]', '172 M', '0.3 s', '4/4', '3/4', '0/4'),
+    ('Grounding DINO base [12]', '232 M', '0.4 s', '3/4', '2/4', '0/4'),
+    ('OWLv2 [13]', '155 M', '0.3 s', '1/4', '0/4', '1/4'),
+    ('YOLO-World v2 S [14]', '~13 M + CLIP text', '0.04 s', '1/4', '0/4', '1/4'),
+    ('Florence-2 base [15]', '230 M', '0.6 s', '3/4', '0/4', '0/4'),
+    ('LocateAnything-3B [16]', '3.8 B', '2.4 s', '3/4', '4/4', '2/4'),
+    ('Gemma 4 E4B [17]', '4.7 B', '3.8 s', '3/4', '2/4', '0/4'),
+    ('Qwen 4 35B-A3B [18]', '36 B (3.9 B active)', '6.0 s', '3/4', '4/4', '0/4'),
+    ('Claude Opus 5.5 [19]', 'not published', '7.9 s', '4/4', '4/4', '4/4'),
+    ('GPT-6.3 Astra [20]', 'not published', '9.9 s', '4/4', '4/4', '4/4'),
+]
 
 
 def wilson(k, n, z=1.96):
@@ -293,165 +96,461 @@ def wilson(k, n, z=1.96):
     return f'{100 * max(0, centre - half):.0f}-{100 * min(1, centre + half):.0f} %'
 
 
+def prepare():
+    """Template with its sample slides removed: masters, layouts and theme stay."""
+    prs = Presentation(str(TEMPLATE))
+    sld_ids = prs.slides._sldIdLst
+    for sid in list(sld_ids):
+        prs.part.drop_rel(sid.rId)
+        sld_ids.remove(sid)
+    return prs
+
+
+def text(slide, x, y, w, h, paras, size=14, color=BLACK, align=None, font=None):
+    """Plain text box; paras is a string or a list of paragraphs."""
+    box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf = box.text_frame
+    tf.word_wrap = True
+    for i, para in enumerate(paras if isinstance(paras, list) else [paras]):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        if align:
+            p.alignment = align
+        run = p.add_run()
+        run.text = para
+        run.font.size, run.font.color.rgb = Pt(size), color
+        if font:
+            run.font.name = font
+    return box
+
+
+def new_slide(prs, title, speaker, notes):
+    """Content slide: title with the speaker's name, footer and slide number from the layout."""
+    layout = prs.slide_layouts[LAYOUT_CONTENT]
+    s = prs.slides.add_slide(layout)
+    p = s.shapes.title.text_frame.paragraphs[0]
+    p.add_run().text = title
+    if speaker:
+        run = p.add_run()
+        run.text = f'  |  {speaker}'
+        run.font.bold, run.font.color.rgb = False, GREY
+    for run in p.runs:
+        run.font.size = Pt(22)
+    # python-pptx does not copy footer and slide number: take them over from the layout
+    for ph in layout.placeholders:
+        kind = ph.placeholder_format.type
+        if kind in (PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER.SLIDE_NUMBER):
+            el = copy.deepcopy(ph._element)
+            s.shapes._spTree.append(el)
+            if kind == PP_PLACEHOLDER.FOOTER:
+                s.placeholders[ph.placeholder_format.idx].text_frame.text = FOOTER
+    s.notes_slide.notes_text_frame.text = notes
+    return s
+
+
+def bullets(slide, items, x=LEFT, y=TOP, w=WIDTH, h=4.3, size=15):
+    """Fills the layout's body placeholder (template bullets); items: str or (str, level)."""
+    body = next(ph for ph in slide.placeholders
+                if ph.placeholder_format.type == PP_PLACEHOLDER.BODY)
+    body.left, body.top, body.width, body.height = Inches(x), Inches(y), Inches(w), Inches(h)
+    tf = body.text_frame
+    for i, item in enumerate(items):
+        line, level = item if isinstance(item, tuple) else (item, 0)
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.level = level
+        run = p.add_run()
+        run.text = line
+        run.font.size = Pt(size if level == 0 else size - 2)
+    return body
+
+
+def drop_body(slide):
+    """Removes the unused body placeholder."""
+    for ph in slide.placeholders:
+        if ph.placeholder_format.type == PP_PLACEHOLDER.BODY:
+            ph._element.getparent().remove(ph._element)
+
+
+def _rule(cell, side, width):
+    """Sets one cell border: width in points, 0 = none."""
+    tcPr = cell._tc.get_or_add_tcPr()
+    tag = qn(f'a:ln{side}')
+    ln = tcPr.find(tag)
+    if ln is None:
+        ln = tcPr.makeelement(tag, {})
+        tcPr.append(ln)
+    for child in list(ln):
+        ln.remove(child)
+    ln.set('w', str(int(width * 12700)))
+    if width:
+        fill = ln.makeelement(qn('a:solidFill'), {})
+        fill.append(fill.makeelement(qn('a:srgbClr'), {'val': '000000'}))
+        ln.append(fill)
+    else:
+        ln.append(ln.makeelement(qn('a:noFill'), {}))
+
+
+def table(slide, x, y, widths, rows, size=12, row_h=0.3):
+    """Academic table: rule above and below the header and below the last row, no fills."""
+    shape = slide.shapes.add_table(len(rows), len(widths), Inches(x), Inches(y),
+                                   Inches(sum(widths)), Inches(row_h * len(rows)))
+    tbl = shape.table
+    tblPr = tbl._tbl.tblPr
+    tblPr.set('firstRow', '0')
+    tblPr.set('bandRow', '0')
+    style = tblPr.find(qn('a:tableStyleId'))
+    if style is None:
+        style = tblPr.makeelement(qn('a:tableStyleId'), {})
+        tblPr.append(style)
+    style.text = '{2D5ABB26-0587-4C30-8999-92F81FD0307C}'  # "No Style, No Grid"
+    for i, w in enumerate(widths):
+        tbl.columns[i].width = Inches(w)
+    last = len(rows) - 1
+    for r, row in enumerate(rows):
+        tbl.rows[r].height = Inches(row_h)
+        for c, val in enumerate(row):
+            cell = tbl.cell(r, c)
+            cell.fill.background()
+            cell.margin_left = cell.margin_right = Inches(0.06)
+            cell.margin_top = cell.margin_bottom = Inches(0.03)
+            _rule(cell, 'L', 0)
+            _rule(cell, 'R', 0)
+            _rule(cell, 'T', 1.0 if r == 0 else 0)
+            _rule(cell, 'B', 0.75 if r in (0, last) else 0)
+            run = cell.text_frame.paragraphs[0].add_run()
+            run.text = val
+            run.font.size, run.font.bold = Pt(size), r == 0
+            run.font.color.rgb = BLACK
+    return shape
+
+
+def figure(slide, path, x, y, caption, w=None, h=None):
+    """Picture with a numbered caption below it."""
+    pic = slide.shapes.add_picture(str(path), Inches(x), Inches(y),
+                                   Inches(w) if w else None, Inches(h) if h else None)
+    text(slide, x, y + pic.height.inches + 0.02, pic.width.inches, 0.3, caption, size=10,
+         color=GREY)
+    return pic
+
+
+def slide_title(prs):
+    s = prs.slides.add_slide(prs.slide_layouts[LAYOUT_TITLE])
+    s.shapes.title.text = 'Visual Servoing with Foundation Models'
+    body = next(ph for ph in s.placeholders if ph.placeholder_format.type == PP_PLACEHOLDER.BODY)
+    body.text_frame.text = f'{ELIAS}, {PHILIP}, {JIAYI}\nMVSR Lab, Group C  |  22.12.2026'
+    s.notes_slide.notes_text_frame.text = (
+        'Group C: we drive a simulated UR5e with a wrist camera to an object named in natural '
+        'language. Elias presents approach, system, evaluation and the VLMs, Philip the control '
+        'law, YOLO-World and robustness, Jiayi deployment, OWLv2, Florence-2 and the conclusion.')
+
+
+def slide_approach(prs):
+    s = new_slide(prs, 'Task and approach', ELIAS, (
+        'The target is given as a text prompt, not as a marker. A foundation model turns the '
+        'prompt into a box once; SAM 2 turns the box into a mask in every frame; the mask gives '
+        'the image features; IBVS moves the camera until the features match the reference.'))
+    bullets(s, [
+        'Task: move the wrist camera of a UR5e to 0.30 m above a target object that is named '
+        'in natural language',
+        'Pipeline',
+        ('Foundation model: prompt → bounding box, one call per target', 1),
+        ('SAM 2 [1]: box → segmentation mask in every frame (0.06-0.13 s)', 1),
+        ('Mask features → image-based visual servoing (IBVS) [2]', 1),
+        'The model is only the sensor; the control law is classical IBVS',
+        'Ten models behind one detector interface, compared in Gazebo [3]',
+    ], w=5.2)
+    figure(s, DOCS / 'scene_overview.png', 5.7, TOP + 0.1,
+           'Fig. 1: Simulated lab scene, UR5e with wrist camera.', w=4.0)
+
+
+def slide_system(prs):
+    s = new_slide(prs, 'System architecture', ELIAS, (
+        'Everything runs in Docker. The lab package vs_sim is unchanged except for two added '
+        'objects. Our container holds perception, control and evaluation as ROS 2 Jazzy nodes. '
+        'Local VLMs run in llama.cpp on the host, cloud VLMs through their APIs.'))
+    drop_body(s)
+    rows = [['Component', 'Implementation', 'Function'],
+            ['Simulation', 'vs_sim (lab package), Gazebo Harmonic [3]', 'UR5e, wrist camera, '
+             'ros2_control, 6 objects'],
+            ['Perception', 'perception_node (ROS 2 Jazzy)', 'detector registry, SAM 2 / CSRT '
+             '[4] tracking, mask features'],
+            ['Control', 'ibvs_node', 'IBVS, hand-eye transform, damped least squares, '
+             'safety monitor'],
+            ['Model serving', 'llama.cpp (host), cloud APIs', 'local and cloud VLMs'],
+            ['Evaluation', 'campaign runner, Jupyter notebook', 'ground truth from Gazebo, '
+             'metrics, figures']]
+    table(s, LEFT, TOP + 0.1, [1.6, 3.6, 4.2], rows, size=13, row_h=0.42)
+    text(s, LEFT, 3.9, WIDTH, 0.8, 'All components run in Docker containers; source code and '
+         'lab package are mounted as volumes.', size=14)
+
+
+def slide_deployment(prs):
+    s = new_slide(prs, 'Deployment and hardware detection', JIAYI, (
+        'start.sh on Linux, start.bat on Windows. The script detects the GPU, selects the '
+        'matching image, pulls images and model weights on the first start and launches the '
+        'stack. Cloud models are optional.'))
+    bullets(s, [
+        'One command: start.sh (Linux) or start.bat (Windows)',
+        'Detects the GPU vendor and selects the matching container image',
+        'Pulls images and model weights on the first start',
+        'Cloud models are optional; all experiments run with local models',
+    ], h=1.9)
+    rows = [['Hardware', 'Configuration'],
+            ['NVIDIA GPU', 'CUDA image, all local models'],
+            ['AMD GPU', 'ROCm image, same models'],
+            ['No GPU', 'CPU fallback, smaller models'],
+            ['No cloud subscription', 'local models only']]
+    table(s, LEFT, 2.85, [3.0, 4.0], rows, size=13, row_h=0.36)
+
+
+def slide_control(prs):
+    s = new_slide(prs, 'Control law', PHILIP, (
+        'Features from the SAM 2 mask: normalised area for depth, the centroid scaled by it for '
+        'x and y, the principal axis for yaw (only for the box). With these features the '
+        'interaction matrix is nearly constant. The camera twist goes through the hand-eye '
+        'transform to joint velocities by damped least squares.'))
+    text(s, LEFT, TOP, 4.6, 0.5, 'v = −λ L⁺ (s − s*)', size=22, font='Cambria Math')
+    rows = [['Feature', 'Definition (SAM 2 mask)', 'Controls'],
+            ['a_n', 'Z* √(a*/a)', 'v_z'],
+            ['x_n, y_n', 'a_n · centroid', 'v_x, v_y'],
+            ['α', 'principal axis, mod 180°', 'ω_z']]
+    table(s, LEFT, TOP + 0.7, [1.0, 2.4, 1.0], rows, size=13, row_h=0.34)
+    bullets(s, [
+        'Moment-based features: interaction matrix L nearly constant, almost straight camera '
+        'path [2], [5]',
+        'Joint velocities by damped least squares [6]',
+        ('q̇ = Jᵀ(JJᵀ + d²I)⁻¹ v', 1),
+        'Limits: 0.1 m/s, 0.5 rad/s',
+        'Safety monitor: 0.2 s look-ahead; stop on stale features (0.5 s) or lost target',
+    ], x=5.0, w=4.7, size=14)
+
+
+def slide_method(prs):
+    s = new_slide(prs, 'Evaluation protocol', ELIAS, (
+        'Closed loop: as in ViT-VS a run succeeds when it converges and removes more than 90 '
+        'percent of its start error. Offline: Acc@0.5 and mIoU as on RefCOCO; N-acc as in '
+        'gRefCOCO / GREC for prompts naming an absent object. Wilson intervals on all rates.'))
+    drop_body(s)
+    rows = [['Metric', 'Definition', 'Source'],
+            ['Success rate', 'converged and error reduced by > 90 %', 'ViT-VS [7]'],
+            ['End error', 'mean ± sd [mm, deg], ground truth from Gazebo', 'ViT-VS [7]'],
+            ['Length ratio', 'camera path / straight line', 'ViT-VS [7]'],
+            ['Acc@0.5, mIoU', 'box overlap with ground truth (offline)', 'RefCOCO [8]'],
+            ['N-acc', 'rejects prompts of absent objects', 'gRefCOCO [9], GREC [10]'],
+            ['95 % CI', 'Wilson score interval', 'Wilson [11]']]
+    table(s, LEFT, TOP + 0.1, [1.6, 4.9, 2.4], rows, size=13, row_h=0.36)
+    text(s, LEFT, 3.6, WIDTH, 1.2, [
+        'Closed loop: 6 objects, 8 start poses, 3 prompt levels (plain, description, trap)',
+        'Offline benchmark: recorded camera frames, 14 prompts per level and model',
+        'Conditions: light 30-150 %, occlusion 20 % and 40 %, target removed during the run'],
+        size=13)
+
+
 def slide_main_result(prs):
-    s = new_slide(prs, '31 of 32 runs converge, 5.4 mm from the goal', (
-        'Main configuration: Grounding DINO tiny finds the target once, SAM 2 tracks it. Four '
-        'objects, eight start poses each, 32 runs. 31 converge; the median end error is 5.4 mm '
-        'after 10.8 s. Under the success criterion of ViT-VS, error reduced by more than 90 '
-        'percent, 22 of 32 count as successful. The other converged runs end 5 to 7 mm from '
-        'the goal after a small start offset: the controller stops at about 5 mm, which is '
-        'more than a tenth of a small start error. The same runs with the CSRT box tracker: '
-        '23 converge, 12 succeed, because the upright box cannot follow the rotated blue box.'))
-    stats = [('31 / 32', f'converged  ·  95 % CI {wilson(31, 32)}', TEAL),
-             ('22 / 32', f'error reduced > 90 % [7]  ·  CI {wilson(22, 32)}', BLUE),
-             ('5.4 mm', 'median end error, median time 10.8 s', INK2)]
-    for i, (big, small, colour) in enumerate(stats):
-        base.stat_card(s, 0.6, 1.45 + i * 1.72, 4.1, 1.5, big, small, colour)
-    picture(s, FIG / 'all_runs_over_time.png', 5.0, 1.45, w=7.73)
-    text(s, 5.0, 5.15, 7.73, 1.4, [
-        'Not counted as success: converged runs that end 5-7 mm short after a small start '
-        'offset; the controller stops at ~5 mm.',
-        'CSRT box tracker instead of SAM 2: 23/32 converged, 12/32 success.'], size=14)
+    s = new_slide(prs, 'Main configuration: Grounding DINO + SAM 2', ELIAS, (
+        'Four objects, eight start poses each, 32 runs. 31 converge, median end error 5.4 mm '
+        'after 10.8 s. 22 of 32 meet the ViT-VS criterion: converged runs after a small start '
+        'offset end 5 to 7 mm from the goal, which is more than a tenth of the start error. '
+        'With the CSRT box tracker 23 converge and 12 succeed.'))
+    drop_body(s)
+    rows = [['', 'SAM 2 tracker', 'CSRT tracker [4]'],
+            ['Converged', f'31/32  (CI {wilson(31, 32)})', f'23/32  (CI {wilson(23, 32)})'],
+            ['Success, error reduced > 90 % [7]', f'22/32  (CI {wilson(22, 32)})',
+             f'12/32  (CI {wilson(12, 32)})'],
+            ['Median end error / time', '5.4 mm / 10.8 s', '-']]
+    table(s, LEFT, TOP, [3.2, 3.1, 3.1], rows, size=13, row_h=0.32)
+    figure(s, FIG / 'all_runs_over_time.png', LEFT + 0.6, 2.25,
+           'Fig. 2: Feature error and camera speed over time, all 32 runs.', w=8.2)
 
 
 def slide_models(prs):
-    s = new_slide(prs, 'Ten models, three prompt levels', (
+    s = new_slide(prs, 'Model comparison, closed loop', ELIAS, (
         'Every model on the same four objects from the same start pose. Plain: name and colour. '
-        'Description: neither name nor colour, for example "the object with the colour of a ripe '
-        'tomato". Trap: an object that is not there, such as "red box"; correct is to say no '
-        'target. Detectors always return their best match and drive to it. Only the cloud VLMs '
-        'reject all four traps; Qwen and LocateAnything solve every description. Parameters and '
-        'time per call measured on our RTX 3080 Ti laptop GPU; cloud models do not publish '
-        'their size.'))
-    rows = [['Model', 'Parameters', 'Time per call', 'Plain', 'Description', 'Trap: says no']]
-    rows += [[f'{m} [{MODEL_REF[m]}]', p, t, pl, de, (tr, TEAL if tr == '4 / 4' else None)]
-             for m, p, t, pl, de, tr in MODELS]
-    table(s, 0.6, 1.4, [2.6, 2.35, 1.5, 1.0, 1.35, 1.45], rows, size=13, row_h=0.4)
-    text(s, 11.0, 1.4, 1.75, 4.8, ['Plain, description: target reached.',
-                                   'Trap: model answers "no target" instead of driving to a '
-                                   'similar object.',
-                                   '* cloud size not published, estimate.'], size=12)
+        'Description: neither name nor colour. Trap: an object that is not in the scene; '
+        'correct is to report no target. Time per call on an RTX 3080 Ti laptop GPU.'))
+    drop_body(s)
+    rows = [['Model', 'Parameters', 'Time/call', 'Plain', 'Description', 'Trap rejected']]
+    rows += [list(m) for m in MODELS]
+    table(s, LEFT, TOP, [2.6, 2.0, 1.0, 0.9, 1.2, 1.4], rows, size=12, row_h=0.3)
+    text(s, LEFT, 4.2, WIDTH, 0.6, 'Four objects, start pose 1. Time per call: RTX 3080 Ti '
+         'laptop GPU (local), API response time (cloud).', size=11, color=GREY)
 
 
-def slide_robustness(prs):
-    s = new_slide(prs, 'Light, occlusion and a lost target', (
-        'Light from 30 to 150 percent changes nothing. Occlusion is the hard case: a box '
-        'covering 20 percent of the object makes the mask smaller, which the area feature reads '
-        'as farther away, so the arm stops 18 mm short although the image error is zero. With '
-        'the circle feature, fitted to the visible contour, 20 percent occlusion costs nothing. '
-        'At 40 percent the circle helps for the centred occluder only. When the target is '
-        'removed during the run, the arm stands within 0.15 seconds in all 12 runs.'))
-    rows = [['Condition', 'Converged', 'Median end error'],
-            ['Light 30 %  /  150 %', '4/4  ·  4/4', '3.8 mm  ·  5.0 mm'],
-            ['Occlusion 20 %, area feature', '8/8', ('17.6 mm', ORANGE)],
-            ['Occlusion 20 %, circle feature', '8/8', ('5.3  ·  4.8 mm', TEAL)],
-            ['Occlusion 40 %, area feature', '8/8', ('59-85 mm', ORANGE)],
-            ['Occlusion 40 %, circle feature', '8/8', '57 mm side  ·  4.2 mm centre'],
-            ['Target removed during the run', '12/12 stop', ('≤ 0.15 s, drift ≤ 1.6 mm', TEAL)]]
-    table(s, 0.6, 1.45, [3.4, 1.55, 3.15], rows, size=14, row_h=0.55)
-    base.stat_card(s, 9.2, 1.45, 3.53, 1.75, '0.15 s',
-                   'arm stands after the target vanishes, 12 of 12 runs', TEAL)
-    base.stat_card(s, 9.2, 3.4, 3.53, 1.75, '18 mm',
-                   'short at 20 % occlusion: smaller mask reads as farther away', ORANGE)
-    text(s, 0.6, 5.6, 12.1, 0.9, 'A covered object looks smaller, so it looks farther away: '
-         'the image error reaches zero while the camera is still too high.', size=14,
-         italic=True, color=SLATE)
+def slide_yolo(prs):
+    s = new_slide(prs, 'YOLO-World', PHILIP, (
+        'YOLO-World is a real-time open-vocabulary detector: a YOLO detector whose classes come '
+        'from a CLIP text encoder. Fastest model by far, but weak on anything beyond colour and '
+        'name. Its scores are low, so at the threshold most absent objects are rejected, and '
+        'present ones are often missed as well.'))
+    bullets(s, [
+        'Real-time open-vocabulary detector [14]: YOLO backbone, class names via CLIP text '
+        'encoder, ~13 M parameters',
+        'Fastest model: 0.06 s per call in the benchmark',
+        'Text understanding limited to names and colours; descriptions mostly fail',
+        'Low confidence scores: absent objects rejected (N-acc 0.86), but present objects are '
+        'missed as well',
+    ], w=5.0, size=14)
+    rows = [['Metric', 'YOLO-World'],
+            ['Acc@0.5 / mIoU', '0.29 / 0.26'],
+            ['Attribute prompts', '0.43'],
+            ['Descriptions', '0.29'],
+            ['N-acc (absent object)', '0.86'],
+            ['Closed loop: plain', '1/4'],
+            ['Closed loop: description', '0/4'],
+            ['Closed loop: trap rejected', '1/4']]
+    table(s, 5.6, TOP + 0.1, [2.6, 1.5], rows, size=12, row_h=0.32)
+
+
+def slide_owl_florence(prs):
+    s = new_slide(prs, 'OWLv2 and Florence-2', JIAYI, (
+        'OWLv2 scores every image region against the text and can also search by an example '
+        'image. Florence-2 is a sequence-to-sequence vision model that writes the box as text; '
+        'it has no confidence score, so it always returns a box and never rejects a prompt.'))
+    bullets(s, [
+        'OWLv2 [13]: region-text matching, 155 M parameters',
+        ('also searches by an example image: 0.67 correct', 1),
+        ('conservative: rejects absent objects, misses present ones', 1),
+        'Florence-2 [15]: sequence-to-sequence, 230 M parameters',
+        ('writes the box as text, no confidence score', 1),
+        ('always returns a box: never rejects a trap', 1),
+    ], w=4.6, size=14)
+    rows = [['Metric', 'OWLv2', 'Florence-2'],
+            ['Acc@0.5 / mIoU', '0.37 / 0.33', '0.46 / 0.45'],
+            ['Attribute prompts', '0.43', '0.86'],
+            ['Descriptions', '0.29', '0.29'],
+            ['N-acc (absent object)', '0.82', '0.00'],
+            ['Time per call', '0.19 s', '0.36 s'],
+            ['Closed loop: plain', '1/4', '3/4'],
+            ['Closed loop: description', '0/4', '0/4'],
+            ['Closed loop: trap rejected', '1/4', '0/4']]
+    table(s, 5.1, TOP + 0.1, [2.4, 1.1, 1.1], rows, size=12, row_h=0.3)
+
+
+def slide_vlms(prs):
+    s = new_slide(prs, 'Local and cloud VLMs', ELIAS, (
+        'Vision-language models answer the prompt with a box or with an empty list. The local '
+        'Qwen solves every description but drives into the traps; only the cloud models reject '
+        'all traps. The cloud models were measured in the closed loop only.'))
+    bullets(s, [
+        'VLMs return the box as JSON, or an empty list if the object is absent',
+        'Qwen 4 best local model: all descriptions solved, but no trap rejected',
+        'Only the cloud models reject all four traps, at 8-10 s per call',
+        'Too slow for the control loop: one call per target, SAM 2 tracks in between',
+    ], y=3.3, h=1.8, size=14)
+    rows = [['Metric', 'Gemma 4 E4B [17]', 'Qwen 4 35B-A3B [18]', 'Claude Opus 5.5 [19]',
+             'GPT-6.3 Astra [20]'],
+            ['Parameters', '4.7 B', '36 B (3.9 B active)', 'not published', 'not published'],
+            ['Time per call', '3.8 s', '6.0 s', '7.9 s', '9.9 s'],
+            ['Acc@0.5 / N-acc (offline)', '0.52 / 0.25', '0.85 / 0.04', '-', '-'],
+            ['Closed loop: plain', '3/4', '3/4', '4/4', '4/4'],
+            ['Closed loop: description', '2/4', '4/4', '4/4', '4/4'],
+            ['Closed loop: trap rejected', '0/4', '0/4', '4/4', '4/4']]
+    table(s, LEFT, TOP, [2.4, 1.6, 1.9, 1.8, 1.7], rows, size=12, row_h=0.32)
 
 
 def slide_model_errors(prs):
-    s = new_slide(prs, 'New objects: where the models fail, and why', (
-        'Two objects added to the lab world: a transparent water bottle and a shiny metal can. '
-        'These are hard for every model. The pictures show exactly what each model received and '
-        'which box it returned. From above, the bottle is mostly its white cap on a transparent '
-        'body; the metal can looks like a grey sphere. The same happens on the lab objects: '
-        'from above the red can and the green cup are plain discs. Qwen then picks the object '
-        'it sees from the side as a cylinder, Gemma answers with an empty list. The models '
-        'know objects from the side; the wrist camera looks straight down. Errors of the '
-        'model, not of the pipeline: every call is saved with its image and box.'))
-    picture(s, FIG / 'model_errors.png', 0.6, 1.35, w=7.7)
-    rows = [['Model', 'Water bottle', 'Metal can'],
-            ['Grounding DINO tiny', ('other object', ORANGE), ('other object', ORANGE)],
-            ['Qwen 4 35B-A3B', ('red can', ORANGE), ('red can', ORANGE)],
-            ['Gemma 4 E4B', ('nothing', ORANGE), ('nothing', ORANGE)],
-            ['Claude Opus 5.5', ('found', TEAL), ('other can', ORANGE)],
-            ['GPT-6.3 Astra', ('found', TEAL), ('other can', ORANGE)]]
-    table(s, 8.6, 1.35, [2.0, 1.1, 1.03], rows, size=12, row_h=0.38)
-    text(s, 8.6, 3.9, 4.13, 2.7, ['From above, can and cup are discs, the bottle a white cap, '
-                                  'the metal can a grey sphere.',
-                                  'Qwen picks what looks like a can from the side; Gemma finds '
-                                  'nothing.',
-                                  'Every model call is saved with its image and box.'],
-         size=13)
+    s = new_slide(prs, 'Failure cases on new objects', ELIAS, (
+        'Two objects added to the lab world: a transparent water bottle and a metal can. From '
+        'above the bottle is mostly its white cap, the metal can looks like a grey sphere. '
+        'Models know objects from the side; the wrist camera looks straight down. Every call is '
+        'saved with its image and box.'))
+    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 3: Model input and returned box, '
+           'water bottle and metal can.', h=3.95)
+    bullets(s, [
+        'Top view differs from training data: can and cup appear as discs, the bottle as a '
+        'white cap',
+        'Qwen selects the red can, Gemma returns nothing',
+        'Opus and GPT find the bottle, not the metal can',
+        'Model errors, not pipeline errors: each call is logged with image and box',
+    ], x=6.7, w=3.0, size=12)
+
+
+def slide_robustness(prs):
+    s = new_slide(prs, 'Robustness: light, occlusion, lost target', PHILIP, (
+        'Light from 30 to 150 percent changes nothing. Occlusion makes the mask smaller, which '
+        'the area feature reads as farther away: the arm stops 18 mm short although the image '
+        'error is zero. The enclosing-circle feature removes this at 20 percent occlusion. '
+        'When the target is removed, the arm stands within 0.15 s.'))
+    drop_body(s)
+    rows = [['Condition', 'Converged', 'Median end error'],
+            ['Light 30 % / 150 %', '4/4 / 4/4', '3.8 mm / 5.0 mm'],
+            ['Occlusion 20 %, area feature', '8/8', '17.6 mm'],
+            ['Occlusion 20 %, enclosing circle', '8/8', '5.3 mm / 4.8 mm'],
+            ['Occlusion 40 %, area feature', '8/8', '59-85 mm'],
+            ['Occlusion 40 %, enclosing circle', '8/8', '57 mm (side), 4.2 mm (centre)'],
+            ['Target removed during the run', '12/12 stopped', '≤ 0.15 s, drift ≤ 1.6 mm']]
+    table(s, LEFT, TOP, [3.4, 1.8, 3.4], rows, size=13, row_h=0.34)
+    text(s, LEFT, 3.4, WIDTH, 1.4, [
+        'Occlusion reduces the mask area, which the depth feature reads as a larger distance: '
+        'the image error converges while the camera is still too high.',
+        'The enclosing circle of the visible contour is independent of partial occlusion for '
+        'round objects.'], size=14)
 
 
 def slide_demo(prs):
-    s = new_slide(prs, 'Demo', (
-        'The demo app: choose a model, a target and a prompt level, then run. Lichtblick shows '
-        'the camera image with the mask, the features and the robot. In the video: Grounding '
-        'DINO with the plain prompt servos onto the blue box; Claude Opus 5.5 gets a trap and '
-        'answers that the object is not there.'))
-    video = REPO / 'data/demo_video.mp4'
-    poster = REPO / 'data/demo_poster.png'
+    s = new_slide(prs, 'Demo', ELIAS, (
+        'In the video: Grounding DINO with the plain prompt servos onto the blue box; Claude '
+        'Opus 5.5 gets a trap and reports that the object is not in the scene.'))
+    drop_body(s)
+    video, poster = REPO / 'data/demo_video.mp4', REPO / 'data/demo_poster.png'
+    w = 7.5
     if video.exists() and poster.exists():
-        s.shapes.add_movie(str(video), Inches(1.96), Inches(1.3), Inches(9.42), Inches(5.3),
-                           poster_frame_image=str(poster), mime_type='video/mp4')
+        s.shapes.add_movie(str(video), Inches((10 - w) / 2), Inches(TOP), Inches(w),
+                           Inches(w * 9 / 16), poster_frame_image=str(poster),
+                           mime_type='video/mp4')
     else:
-        text(s, 0.6, 1.4, 8, 0.5, 'demo video: data/demo_video.mp4', size=16, color=ORANGE)
+        text(s, LEFT, TOP, WIDTH, 0.5, 'Demo video missing: data/demo_video.mp4', size=14)
 
 
-def slide_difficulties(prs):
-    s = new_slide(prs, 'What was hard, and what we would do next', (
-        'Difficulties: occlusion makes the mask smaller, which reads as farther away, so the arm '
-        'stops short; transparent and shiny objects are hard for every model; detectors never '
-        'say no, they drive to the best match; and the evaluation itself had pitfalls, such as '
-        'slow answers counted as misses. Next steps: depth from the camera instead of the mask '
-        'area, a verifier that lets detectors reject a box, and the step to the real robot.'))
-    hard = [(ORANGE, 'Occlusion biases depth', 'A smaller mask reads as farther away: the arm '
-             'stops ~18 mm short while the image error is zero.'),
-            (ORANGE, 'Detectors never say no', 'They return the best match: "red box" drives to '
-             'the red can. Only VLMs reject traps.'),
-            (ORANGE, 'Transparent and shiny', 'The bottle is nearly invisible from above, the '
-             'metal can is taken for another can.')]
-    nxt = [(TEAL, 'Depth from the camera', 'Use the depth image for Z instead of the mask '
-            'area: occlusion no longer moves the goal.'),
-           (TEAL, 'Let detectors say no', 'A verifier (SigLIP [21]) on the detector box rejects '
-            'objects that are not there.'),
-           (TEAL, 'Real UR5e', 'Same nodes on the lab robot; the safety monitor and the stop on '
-            'a lost target are already in place.')]
-    text(s, 0.6, 1.3, 6.0, 0.45, 'Difficulties', size=18, color=INK, bold=True)
-    text(s, 6.9, 1.3, 6.0, 0.45, 'Next steps', size=18, color=INK, bold=True)
-    for i, (colour, head, body) in enumerate(hard):
-        point_card(s, 0.6, 1.85 + i * 1.65, 5.95, 1.5, i + 1, colour, head, body)
-    for i, (colour, head, body) in enumerate(nxt):
-        point_card(s, 6.78, 1.85 + i * 1.65, 5.95, 1.5, i + 1, colour, head, body)
+def slide_conclusion(prs):
+    s = new_slide(prs, 'Conclusion and outlook', JIAYI, (
+        'A foundation model as a one-shot sensor plus a mask tracker is enough for IBVS from a '
+        'text prompt. Detectors never reject a prompt, VLMs can, at a higher latency. Next: '
+        'depth from the camera, a verifier for detector boxes, the real robot.'))
+    bullets(s, [
+        'Conclusion',
+        ('One model call plus SAM 2 tracking suffices for IBVS from a text prompt: 31/32 '
+         'converged, 5.4 mm median end error', 1),
+        ('Detectors return their best match and cannot reject a prompt; VLMs can, at 4-10 s '
+         'per call', 1),
+        ('Occlusion biases the area-based depth feature; transparent and metallic objects fail '
+         'for all models', 1),
+        'Outlook',
+        ('Depth from the depth camera instead of the mask area', 1),
+        ('Box verifier (SigLIP [21]) so that detectors can reject absent objects', 1),
+        ('Transfer to the real UR5e; safety monitor and stop on target loss exist', 1),
+    ], size=15)
 
 
 def slide_references(prs):
-    s = new_slide(prs, 'References', 'Sources cited in the slides, IEEE style.')
+    s = new_slide(prs, 'References', None, 'Sources cited in the slides, IEEE style.')
+    drop_body(s)
     half = (len(REFERENCES) + 1) // 2
     for col, start in enumerate((0, half)):
-        paras = [[(f'[{i + 1}]  ', INK), (ref, None)]
-                 for i, ref in enumerate(REFERENCES[start:start + half], start)]
-        box = text(s, 0.6 + col * 6.2, 1.3, 5.95, 5.5, paras, size=10)
+        refs = REFERENCES[start:start + half]
+        box = text(s, LEFT + col * 4.75, TOP - 0.1, 4.6, 4.3,
+                   [f'[{i}]  {ref}' for i, ref in enumerate(refs, start + 1)], size=8)
         for p in box.text_frame.paragraphs:
-            p.space_after = Inches(0.06)
+            p.space_after = Pt(3)
+            p.alignment = PP_ALIGN.LEFT
 
 
 def main():
-    base.FOOTER = f'Visual Servoing with Foundation Models  ·  Group C  ·  {TEAM}'
-    prs = base.prepare()
+    prs = prepare()
     slide_title(prs)
     slide_approach(prs)
     slide_system(prs)
+    slide_deployment(prs)
     slide_control(prs)
-    slide_decisions(prs)
     slide_method(prs)
     slide_main_result(prs)
     slide_models(prs)
-    slide_robustness(prs)
+    slide_yolo(prs)
+    slide_owl_florence(prs)
+    slide_vlms(prs)
     slide_model_errors(prs)
+    slide_robustness(prs)
     slide_demo(prs)
-    slide_difficulties(prs)
+    slide_conclusion(prs)
     slide_references(prs)
     prs.save(str(OUT))
     print(f'wrote {OUT}')
