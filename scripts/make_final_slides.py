@@ -715,23 +715,26 @@ def _pareto_figure(rows, front, path):
 def slide_ranking(prs):
     s = new_slide(prs, 'Ranking: correct cases against time', ELIAS, (
         'The same closed-loop runs as on the previous slide, summed: plain, description and trap, '
-        'twelve cases per model. No weights: a model is on the Pareto front when no other model '
-        'is both faster and at least as good. Four models form the front; which one to use '
-        'depends on the time budget. Twelve cases are few, so one case more or less moves a '
+        'twelve cases per model. The table is sorted by correct cases; with the same number, the '
+        'faster model comes first. Blue marks the models no other model beats: none is faster '
+        'with as many correct cases. More correct cases cost time, so the blue line rises like a '
+        'staircase: YOLO-World below 0.1 s, DINO tiny below 1 s, LocateAnything below 3 s, '
+        'Opus without a time limit. Twelve cases are few, so one case more or less moves a '
         'model by a rank.'))
     drop_body(s)
     rows, front = _ranking()
     path = FIG / 'model_pareto.png'
     _pareto_figure(rows, front, path)
-    figure(s, path, LEFT, TOP, 'Fig. 4: Correct cases (plain + description + trap) over '
-           'time per call; Pareto front in blue.', w=5.4)
+    figure(s, path, LEFT, TOP, 'Fig. 4: Correct cases over time per call; blue: best '
+           'trade-off.', w=5.4)
     table_rows = [['#', 'Model', 'Correct', 'Time']]
     for i, (name, t, c, _) in enumerate(rows, 1):
         on = name in front
         table_rows.append([str(i), (name, on), (f'{c}/12', on), (f'{t:g} s', on)])
     table(s, 6.0, TOP, [0.35, 2.05, 0.75, 0.6], table_rows, size=11, row_h=0.27)
-    text(s, 6.0, TOP + 0.27 * 11 + 0.1, 3.75, 0.6, 'Blue: Pareto front, no other model is '
-         'faster and at least as correct. Ties ranked by time.', size=10, color=GREY)
+    text(s, 6.0, TOP + 0.27 * 11 + 0.1, 3.75, 0.8, [
+        'Sorted by correct cases; with the same number, the faster model first.',
+        'Blue: no other model is faster with as many correct cases.'], size=10, color=GREY)
 
 
 def slide_yolo(prs):
