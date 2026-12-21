@@ -623,6 +623,39 @@ def slide_method(prs):
         size=13)
 
 
+def slide_design(prs):
+    s = new_slide(prs, 'Experiment design', ELIAS, (
+        'Every run starts at the reference pose 0.30 m above the object, where the reference '
+        'image is taken, then the arm moves to one of eight start poses and servos back. The '
+        'start poses come from the lab package: translation only, rotations about the optical '
+        'axis up to 170 degrees, which is a known weak point of IBVS, a tilted view, far and '
+        'close. The target is visible from every start pose. The main configuration runs all '
+        'four lab objects from all eight poses, 32 runs; the model comparison uses start pose '
+        'S1 so that only the model changes.'))
+    drop_body(s)
+    # start_configurations in vs_sim/config/targets.yaml: offset from the reference pose
+    rows = [['Start pose', 'dx, dy, dz [cm]', 'roll, pitch, yaw [°]'],
+            ['S1 translation', '5, 3, 8', '0, 0, 0'],
+            ['S2 rotation 30°', '0, 0, 5', '0, 0, 30'],
+            ['S3 combined', '−3, 2, 10', '−4, 3, −35'],
+            ['S4 far', '3, −4, 20', '−5, 5, 20'],
+            ['S5 tilted', '6, 0, 6', '0, −12, 10'],
+            ['S6 rotation 90°', '0, 3, 5', '0, 0, 90'],
+            ['S7 rotation 170°', '0, 0, 5', '0, 0, 170'],
+            ['S8 close', '−2, −2, −5', '4, 4, −15']]
+    table(s, LEFT, TOP, [1.8, 1.6, 1.7], rows, size=12, row_h=0.3)
+    text(s, LEFT, TOP + 2.8, 5.1, 0.5, 'Offset from the reference pose (0.30 m above the '
+         'object); yaw about the optical axis. Lab specification.', size=10, color=GREY)
+    text(s, 5.6, TOP, 4.1, 3.6, [
+        'Main configuration: 4 lab objects (red can, blue box, green cup, yellow ball) '
+        '× 8 start poses = 32 runs',
+        'Model comparison: the same 4 objects from S1, three prompts each (plain, '
+        'description, trap), 10 models',
+        'New objects: water bottle and metal can from S1',
+        'Robustness: light, occlusion and target removal during the run',
+        'Ground truth from Gazebo only for the evaluation'], size=13, gap=6)
+
+
 def slide_main_result(prs):
     s = new_slide(prs, 'Main configuration: Grounding DINO + SAM 2', ELIAS, (
         'Four objects, eight start poses each, 32 runs. 31 converge, median end error 5.4 mm '
@@ -1077,6 +1110,7 @@ def main():
     slide_deployment(prs)
     slide_control(prs)
     slide_method(prs)
+    slide_design(prs)
     slide_main_result(prs)
     slide_precision(prs)
     slide_latency(prs)
