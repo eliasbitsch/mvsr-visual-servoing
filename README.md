@@ -8,43 +8,62 @@ targets, start configurations and ground truth: [docs/LAB_SIM.md](docs/LAB_SIM.m
 
 Group C: Elias Bitsch, Philip Stix, Jiayi Zhou · Track: FM
 
-## Quick start
+## Quick start: one script, everything else is automatic
 
-| | Ubuntu 24.04 | Windows 10/11 |
+**Windows 10/11:** double-click `start.bat`
+
+**Ubuntu 24.04:** open a terminal in this folder and run `bash start.sh`
+
+That is all. There is nothing to configure, and no GPU, account, API key or subscription is
+needed. You need an internet connection, about 25 GB of free disk space and administrator (`sudo`)
+rights, because Docker is installed if it is missing.
+
+The script then does the following on its own:
+
+1. Checks the computer and picks the setup that fits (see the table below).
+2. Builds the Docker images. This happens only on the first start and takes about 30 minutes.
+3. Starts the simulation, the foundation model and the controller.
+4. Opens two pages in the browser: the web GUI with robot, camera and plots, and the demo app.
+5. Runs a short evaluation (red can and blue box) and prints success rate, final error and
+   convergence time. The plots are saved in `data/eval/<date>_quickstart/plots/`.
+
+When the script prints `done`, you can type your own prompt in the demo app and start a run there.
+
+**Only on Windows without WSL2:** `start.bat` installs WSL2 with Ubuntu first. Windows then has to
+be restarted once and asks for a new Linux user name and password. Double-click `start.bat` again
+afterwards.
+
+### Which hardware is used
+
+The script detects this by itself.
+
+| Computer | What happens |
+|---|---|
+| NVIDIA GPU | the models run on the GPU |
+| AMD or Intel GPU | the models run on the CPU; on Ubuntu the GPU renders the simulation |
+| no GPU | everything runs on the CPU: slower, about 5 s or more per detection |
+| no Claude or ChatGPT subscription | no difference: Grounding DINO and SAM 2 run locally |
+| with a local VLM, Claude or GPT | optional extra models, see [Attaching a VLM](#attaching-a-vlm-optional-local-models-claude-gpt) |
+
+### Other commands
+
+| | Windows | Ubuntu |
 |---|---|---|
-| 1. Prerequisite | internet access; `sudo` rights (Docker is installed if missing) | internet access; administrator rights once (WSL2 + Ubuntu are installed if missing) |
-| 2. Start | `./start.sh` in this folder | double-click `start.bat` |
-| 3. Watch | the web GUI opens: <http://localhost:8081/?ds=foxglove-websocket&ds.url=ws://localhost:8766> | same |
-| Stop | `./start.sh stop` | `start.bat stop` |
+| Stop everything | `start.bat stop` | `bash start.sh stop` |
+| Full evaluation, 4 targets x 8 start poses | `start.bat eval` | `bash start.sh eval` |
+| Only check the computer, start nothing | `start.bat check` | `bash start.sh check` |
 
-`start.sh` does everything else on its own: it detects the GPU (NVIDIA, other or none) and picks
-the matching Docker setup, builds the two images on the first start (about 30 min and 15 GB, the
-model weights are downloaded on the first run), starts the simulation headless, perception with
-Grounding DINO and the IBVS controller, and then runs a short evaluation (red can and blue box
-from start configuration 1). At the end it prints success rate, final position / orientation /
-feature error and convergence time, and writes the plots to `data/eval/<date>_quickstart/plots/`.
-`./start.sh eval` (Windows: `start.bat eval`) runs the full evaluation, 4 targets x 8 start
-configurations. `./start.sh check` only lists what is there: Docker, GPU, images, disk space,
-internet, model weights, a VLM endpoint, the Claude / Codex CLIs. Every start runs these checks
-again, so anything installed in between (Ollama, a GPU driver, the NVIDIA container toolkit) is
-picked up on the next start without changing a file.
+### If something does not work
 
-The demo app (<http://localhost:2718>, opens with the web GUI) runs the pipeline step by step with
-buttons. Its section *Models for this computer* checks GPU, RAM and CPU cores, says for every model
-whether it runs here on the GPU, on the CPU or not at all, and names the next smaller option
-(fewer parameters or fewer bits) for those that do not; a switch loads a model on the CPU or the
-GPU.
+- **A page did not open:** the web GUI is at
+  <http://localhost:8081/?ds=foxglove-websocket&ds.url=ws://localhost:8766>, the demo app at
+  <http://localhost:2718>.
+- **The script stopped with an error:** the last lines say what is missing, for example disk space
+  or internet. Run the same command again afterwards; finished steps are skipped.
+- **The GPU causes problems:** use the CPU instead. Ubuntu: `VS_GPU_MODE=none bash start.sh`.
+  Windows, in a command prompt in this folder: `set VS_GPU_MODE=none`, then `start.bat`.
 
-- **No NVIDIA GPU:** works, the models then run on the CPU (Grounding DINO about 5 s per detection,
-  SAM 2 tracks in between with longer loss timeouts) and Gazebo renders in software. The quick
-  start converged in about 10 s on a 20-core CPU instead of about 4 s on our RTX 3080 Ti.
-- **No VLM, no Claude or ChatGPT subscription needed:** the pipeline runs with Grounding DINO,
-  which is downloaded automatically. Local VLMs and the cloud models of our comparison are
-  optional; see *Attaching a VLM* in section 4.
-- **First start after a reboot under Windows:** a new WSL user is asked for once, then run
-  `start.bat` again.
-
-The sections below describe the parts one by one, for running them by hand.
+Nothing below is needed to run the project. The following sections describe the parts one by one.
 
 ## 1. Layout
 

@@ -1,0 +1,11 @@
+MVSR Lab - Visual Servoing with Foundation Models
+Group C: Elias Bitsch, Philip Stix, Jiayi Zhou
+
+GitHub repository:
+https://github.com/eliasbitsch/mvsr-visual-servoing
+
+How to start:
+Windows 10/11: double-click start.bat
+Ubuntu 24.04:  bash start.sh
+
+Details: README.md, section "Quick start"
