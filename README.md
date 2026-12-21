@@ -65,6 +65,15 @@ The script detects this by itself.
 
 Nothing below is needed to run the project. The following sections describe the parts one by one.
 
+## What to find where
+
+| | |
+|---|---|
+| Presentation | `docs/slides/final_presentation.pptx` |
+| Demo video | `demo_video.mp4` (in the submission ZIP), also embedded in the presentation |
+| Results | `data/eval/final_v3_quick/` and `notebooks/figures/` (in the submission ZIP), analysis in `notebooks/evaluation.ipynb` |
+| Our code | `student_ws/src/` |
+
 ## 1. Layout
 
 The repository is the lecturer's template, unchanged, plus our packages and Docker files:
