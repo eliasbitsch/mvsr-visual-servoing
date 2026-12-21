@@ -365,17 +365,24 @@ def slide_approach(prs):
         'prompt into a box once; SAM 2 turns the box into a mask in every frame; the mask gives '
         'the image features; IBVS moves the camera until the features match the reference.'))
     bullets(s, [
-        'Task: move the wrist camera of a UR5e to 0.30 m above a target object that is named '
-        'in natural language',
-        'Pipeline',
-        ('Foundation model: prompt → bounding box, one call per target', 1),
-        ('SAM 2 [1]: box → segmentation mask in every frame (0.06-0.13 s)', 1),
-        ('Mask features → image-based visual servoing (IBVS) [2]', 1),
-        'The model is only the sensor; the control law is classical IBVS',
+        'Task (lab specification): move the wrist camera of a UR5e to 0.30 m above a target '
+        'object that is named in natural language',
+        'The model is only the sensor; the control law is classical IBVS [2]',
         'Ten models behind one detector interface, compared in Gazebo [3]',
-    ], w=5.2)
-    figure(s, DOCS / 'scene_overview.png', 5.7, TOP + 0.1,
-           'Fig. 1: Simulated lab scene, UR5e with wrist camera.', w=4.0)
+    ], w=5.7, h=2.6)
+    figure(s, DOCS / 'scene_overview.png', 6.2, TOP + 0.1,
+           'Fig. 1: Simulated lab scene, UR5e with wrist camera.', w=3.5)
+    y, h, w, gap = 3.95, 0.7, 1.6, 0.35
+    steps = [('Text prompt', 'e.g. "blue box"'),
+             ('Foundation model', 'prompt → box, one call'),
+             ('SAM 2 [1]', 'box → mask, every frame'),
+             ('Mask features', 'area, centroid, axis'),
+             ('IBVS [2]', 'feature error → camera motion')]
+    for i, (title, sub) in enumerate(steps):
+        x = LEFT + i * (w + gap)
+        block(s, x, y, w, h, title, sub)
+        if i:
+            arrow(s, x - gap, y + h / 2, x, y + h / 2)
 
 
 PANEL = RGBColor(0xF2, 0xF2, 0xF2)
