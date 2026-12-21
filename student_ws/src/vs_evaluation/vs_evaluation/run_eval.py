@@ -838,7 +838,7 @@ def main():
         clutter.spawn_all(gz_service, with_hammer=args.clutter_hammer)
         # Gazebo loads meshes and textures after the create call returns and the simulation
         # stands still meanwhile: the first move right after the spawn found no /joint_states
-        # for 5 s, a fixed 5 s wait no /clock (18.12.)
+        # for 5 s, a fixed 5 s wait no /clock
         waited = rec.wait_sim_running(timeout=180.0)
         print(f'clutter scene loaded, simulation running again after {waited:.0f} s', flush=True)
     rec.hold_time = rec.ibvs_param('converged_hold_time', 1.0)
