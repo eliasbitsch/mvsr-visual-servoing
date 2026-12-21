@@ -106,6 +106,76 @@ LINKS = [
     ('Tschannen et al., 2025', 'https://arxiv.org/abs/2502.14786'),
     ('Chen et al., 2023', 'https://arxiv.org/abs/2309.09047'),
 ]
+# Short explanations of the terms on a slide, appended to its speaker notes
+TERMS = {
+    'Task and approach': [
+        'IBVS (image-based visual servoing): the controller compares image features with '
+        'those of a reference image and moves the camera until they match; no 3D pose needed',
+        'Foundation model: large model trained by others on web data; we use it as published, '
+        'without own training',
+        'Open vocabulary: the target can be any text, not a fixed list of classes'],
+    'System architecture': [
+        'SAM 2: Segment Anything 2 (Meta); turns a box into a pixel mask and follows it from '
+        'frame to frame with a memory of past frames',
+        'Mask features: area (distance), centre (x, y), principal axis (rotation)',
+        'Hand-eye transform: fixed pose of the camera on the gripper',
+        'Damped least squares: stable inverse of the robot Jacobian, also near singularities',
+        'Ground truth: true object and camera poses from Gazebo; only for the evaluation'],
+    'Evaluation protocol': [
+        'Converged: feature error below its threshold, the robot stops',
+        'Success (ViT-VS): converged and the error reduced by more than 90 % of the start error',
+        'IoU: overlap of two boxes, intersection divided by union; Acc@0.5: share of boxes '
+        'with IoU of at least 0.5; mIoU: mean IoU',
+        'N-acc: share of prompts for absent objects that the model correctly rejects',
+        'CI: 95 % confidence interval; with few runs the true rate lies in this range with '
+        '95 % probability; Wilson interval because it also works for small n and rates near '
+        '0 or 100 %'],
+    'Main configuration: Grounding DINO + SAM 2': [
+        'CI: 95 % confidence interval (Wilson); 31/32 means the true rate is very likely '
+        'between 84 and 99 %',
+        'CSRT: classic box tracker from OpenCV; follows an image patch, gives only a box, no '
+        'mask; loses the target more often when the view changes',
+        'SAM 2 tracker: follows a pixel mask; area and axis stay exact while the camera moves',
+        'Median: half of the runs are better, half worse; robust against single outliers',
+        'Fig. 2: feature error on a log scale falls almost linearly, i.e. exponentially, as '
+        'IBVS predicts'],
+    'Model latency and the tracker': [
+        'Problem: the model needs 0.3-8 s per call, the control loop runs every 33 ms',
+        'Tracker: the model is called once, SAM 2 then delivers a mask in every frame',
+        'Without tracker: the controller only gets new features when the model answers; '
+        'possible for a fast detector (1 s), not for an 8 s VLM',
+        'Price of the tracker: a few millimetres end error, because the mask follows the '
+        'object less exactly than a fresh detection'],
+    'Inside the models': [
+        'Encoder: turns an image or text into feature vectors',
+        'Fusion: compares image regions with the words of the prompt (cross-attention)',
+        'Box head: returns boxes with a score; the best box above a threshold is the target',
+        'Projector: translates image features into tokens the language model can read',
+        'Language model: writes the answer as text, here the box as JSON',
+        'Memory bank and memory attention: SAM 2 remembers the masks of past frames and finds '
+        'the object again in the new frame',
+        'Cloud models: architecture not published, used through their API'],
+    'Model comparison, closed loop': [
+        'Plain: name and colour, e.g. "blue box"; Description: neither name nor colour; Trap: '
+        'object not in the scene, correct answer is "no target"',
+        'Parameters: size of the model; Time/call: one answer of the model',
+        'Blue: best value per column'],
+    'Ranking: correct cases against time': [
+        'Sorted by correct cases; same number: faster model first',
+        'Blue: no other model is faster with as many correct cases',
+        'Choice depends on the time budget: YOLO-World < 0.1 s, DINO tiny < 1 s, '
+        'LocateAnything < 3 s, Opus without limit'],
+    'Local and cloud VLMs': [
+        'VLM (vision-language model): reads image and prompt, answers in text',
+        'Local: runs on our GPU (llama.cpp, quantised); cloud: through the API',
+        'Active parameters: Qwen is a mixture of experts, only 3.9 B of 36 B work per token'],
+    'Failure cases on new objects': [
+        'Orange box: the box the model returned; empty list: the model found nothing',
+        'Observation only; the cause is not tested'],
+    'Demo': [
+        'Lichtblick: browser view of robot, camera and plots; marimo: notebook with the live '
+        'controls'],
+}
 # Closed loop, four lab objects from start pose 1 (data/eval/final_v3_quick):
 # model [ref], parameters, median time per call, plain, description, trap rejected
 MODELS = [
@@ -209,6 +279,9 @@ def new_slide(prs, title, speaker, notes):
             s.shapes._spTree.append(el)
             if kind == PP_PLACEHOLDER.FOOTER:
                 s.placeholders[ph.placeholder_format.idx].text_frame.text = FOOTER
+    terms = TERMS.get(title)
+    if terms:
+        notes += '\n\nTerms:\n' + '\n'.join('- ' + t for t in terms)
     s.notes_slide.notes_text_frame.text = notes
     return s
 
@@ -555,8 +628,10 @@ def slide_main_result(prs):
                       f'12/32  (CI {wilson(12, 32)})']),
             ['Median end error / time', '5.4 mm / 10.8 s', 'not evaluated']]
     table(s, LEFT, TOP, [3.2, 3.1, 3.1], rows, size=13, row_h=0.32)
-    figure(s, FIG / 'all_runs_over_time.png', LEFT + 1.0, 2.2,
-           'Fig. 2: Feature error and camera speed over time, all 32 runs.', w=7.4)
+    text(s, LEFT, TOP + 1.33, WIDTH, 0.3, 'CI: 95 % confidence interval [11]. CSRT: classic '
+         'box tracker, follows an image patch, no mask.', size=10, color=GREY)
+    figure(s, FIG / 'all_runs_over_time.png', LEFT + 1.3, 2.45,
+           'Fig. 2: Feature error and camera speed over time, all 32 runs.', w=6.8)
 
 
 def slide_precision(prs):
@@ -642,6 +717,58 @@ def slide_literature(prs):
         'A text prompt replaces the reference image of the object, and a VLM can answer that '
         'the object is absent, which neither image-based method can',
         'Different scenes, robots and start poses: orientation, not a benchmark'], size=12, gap=6)
+
+
+def slide_architectures(prs):
+    s = new_slide(prs, 'Inside the models', ELIAS, (
+        'Three kinds of model in the pipeline. Detectors encode image and prompt separately and '
+        'compare image regions with the words; they always return scored boxes. VLMs translate '
+        'the image into tokens and let a language model write the answer, which can also be '
+        '"nothing found". SAM 2 gets the box once and follows the mask with a memory of past '
+        'frames.'))
+    drop_body(s)
+    rows = [
+        ('Open-vocabulary detectors: Grounding DINO [12], OWLv2 [13], YOLO-World [14]',
+         ('Image encoder', 'Swin, ViT or CNN'), ('Text encoder', 'BERT or CLIP'),
+         ('Fusion', 'image regions ↔ words'), None, ('Box head', 'box + score per region'),
+         'boxes with scores; best above threshold, else no target'),
+        ('Vision-language models: Florence-2, LocateAnything, Gemma, Qwen, Opus, GPT',
+         ('Vision encoder', 'ViT'), ('Text prompt', 'tokens'),
+         ('Projector', 'image → tokens'), None, ('Language model', 'reads image + prompt'),
+         'text answer: box as JSON, or [ ] if absent'),
+        ('SAM 2 tracker [1]: box once, then a mask in every frame',
+         ('Image encoder', 'Hiera, every frame'), ('Memory bank', 'past frames + masks'),
+         ('Memory attention', 'frame ↔ memory'), ('Prompt encoder', 'box, once'),
+         ('Mask decoder', 'mask + score'), 'mask in every frame → features for IBVS'),
+    ]
+    lane, full = 0.42, 0.94
+    for i, (label, top_in, low_in, mid_top, mid_low, head, out) in enumerate(rows):
+        y = TOP + i * 1.36
+        text(s, LEFT, y, WIDTH, 0.28, label, size=12)
+        y += 0.32
+        ylow = y + full - lane
+        block(s, 0.3, y, 1.9, lane, *top_in)
+        block(s, 0.3, ylow, 1.9, lane, *low_in)
+        if mid_low:
+            block(s, 2.6, y, 1.6, lane, *mid_top)
+            block(s, 2.6, ylow, 1.6, lane, *mid_low)
+            arrow(s, 2.2, y + lane / 2, 2.6, y + lane / 2)
+            arrow(s, 2.2, ylow + lane / 2, 2.6, y + lane)
+            arrow(s, 4.2, y + lane / 2, 4.6, y + lane / 2)
+            arrow(s, 4.2, ylow + lane / 2, 4.6, ylow + lane / 2)
+        elif i == 0:
+            block(s, 2.6, y, 1.6, full, *mid_top)
+            arrow(s, 2.2, y + lane / 2, 2.6, y + lane / 2)
+            arrow(s, 2.2, ylow + lane / 2, 2.6, ylow + lane / 2)
+            arrow(s, 4.2, y + full / 2, 4.6, y + full / 2)
+        else:
+            block(s, 2.6, y, 1.6, lane, *mid_top)
+            arrow(s, 2.2, y + lane / 2, 2.6, y + lane / 2)
+            arrow(s, 4.2, y + lane / 2, 4.6, y + lane / 2)
+            arrow(s, 2.2, ylow + lane / 2, 4.6, ylow + lane / 2)
+        block(s, 4.6, y, 2.0, full, *head)
+        arrow(s, 6.6, y + full / 2, 7.0, y + full / 2)
+        text(s, 7.05, y + full / 2 - 0.25, 2.65, 0.5, out, size=12)
 
 
 def slide_models(prs):
@@ -946,6 +1073,7 @@ def main():
     slide_main_result(prs)
     slide_precision(prs)
     slide_latency(prs)
+    slide_architectures(prs)
     slide_models(prs)
     slide_ranking(prs)
     slide_yolo(prs)
