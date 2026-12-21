@@ -429,6 +429,16 @@ def figure(slide, path, x, y, caption, w=None, h=None):
     return pic
 
 
+def untitled(path, top):
+    """Copy of a notebook figure without its title rows; the slide caption replaces the title,
+    so the plot itself can be shown larger."""
+    from PIL import Image
+    out = path.with_name(path.stem + '_slide.png')
+    with Image.open(path) as im:
+        im.crop((0, top, im.width, im.height)).save(out)
+    return out
+
+
 def slide_title(prs):
     s = prs.slides.add_slide(prs.slide_layouts[LAYOUT_TITLE])
     s.shapes.title.text = 'Visual Servoing with Foundation Models'
@@ -672,8 +682,9 @@ def slide_main_result(prs):
     table(s, LEFT, TOP, [3.2, 3.1, 3.1], rows, size=13, row_h=0.32)
     text(s, LEFT, TOP + 1.33, WIDTH, 0.3, 'CI: 95 % confidence interval [11]. CSRT: classic '
          'box tracker, follows an image patch, no mask.', size=10, color=GREY)
-    figure(s, FIG / 'all_runs_over_time.png', LEFT + 1.3, 2.45,
-           'Fig. 2: Feature error and camera speed over time, all 32 runs.', w=6.8)
+    figure(s, untitled(FIG / 'all_runs_over_time.png', 40), LEFT + 0.5, 2.42,
+           'Fig. 2: Feature error and camera speed over time, all 32 runs, Grounding DINO tiny '
+           '+ SAM 2.1 tiny.', w=8.1)
 
 
 def slide_precision(prs):
@@ -1015,14 +1026,14 @@ def slide_model_errors(prs):
         'Likely cause, not tested: web images show these objects mostly from the side, the wrist '
         'camera looks straight down. We train nothing; every model is used as published. Every '
         'call is saved with its image and box.'))
-    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 9: Model input and returned box, '
-           'water bottle and metal can.', h=3.75)
+    figure(s, untitled(FIG / 'model_errors.png', 60), LEFT, TOP, 'Fig. 9: Model input and '
+           'returned box (orange), water bottle and metal can.', h=3.95)
     bullets(s, [
         'Top view: can and cup appear as discs, the bottle as a white cap',
         'Qwen selects the red can, Gemma returns nothing',
         'Opus and GPT find the bottle, not the metal can',
         'Model errors, not pipeline errors: each call is logged with image and box',
-    ], x=6.7, w=3.0, size=12)
+    ], x=7.0, w=2.75, size=12)
 
 
 def slide_robustness(prs):
