@@ -79,6 +79,7 @@ REFERENCES = [
     'semantic understanding, localization, and dense features," arXiv:2502.14786, 2025.',
     'A. Chen, H. Yu, Y. Wang, and R. Xiong, "CNS: Correspondence encoded neural image servo '
     'policy," arXiv:2309.09047, 2023.',
+    'Qwen Team, "Qwen3-VL technical report," arXiv:2511.21631, 2025.',
 ]
 # Short form and link of each reference, same order: the source line at the foot of a slide
 LINKS = [
@@ -105,6 +106,7 @@ LINKS = [
     ('Zhai et al., ICCV 2023', 'https://arxiv.org/abs/2303.15343'),
     ('Tschannen et al., 2025', 'https://arxiv.org/abs/2502.14786'),
     ('Chen et al., 2023', 'https://arxiv.org/abs/2309.09047'),
+    ('Qwen Team, Qwen3-VL, 2025', 'https://arxiv.org/abs/2511.21631'),
 ]
 # Short explanations of the terms on a slide, appended to its speaker notes
 TERMS = {
@@ -153,6 +155,15 @@ TERMS = {
         'Decoder: produces the output, boxes, text or a mask',
         'Memory bank: SAM 2 stores the masks of past frames there',
         'Cloud models: architecture not published, used through their API'],
+    'Inside a VLM: Qwen3-VL': [
+        'Patch: small square of the image, e.g. 16 x 16 pixels',
+        'Token: one patch or one word piece as a vector; the language model reads tokens',
+        'Native resolution: the image is not squeezed to a fixed size, large images give more '
+        'tokens',
+        'Mixture of experts (MoE): many small sub-networks, only a few work per token; fast '
+        'like a small model, knowledge like a large one',
+        'DeepStack: image tokens go into several layers of the language model, not only the '
+        'first'],
     'Model comparison, closed loop': [
         'Plain: name and colour, e.g. "blue box"; Description: neither name nor colour; Trap: '
         'object not in the scene, correct answer is "no target"',
@@ -743,6 +754,30 @@ def slide_architectures(prs):
         'SAM 2: box once, a memory of past frames carries the mask'], size=11, gap=6)
 
 
+def slide_vlm_architecture(prs):
+    s = new_slide(prs, 'Inside a VLM: Qwen3-VL', ELIAS, (
+        'Read the figure from the bottom. Images and video go in at their own resolution. The '
+        'vision encoder cuts them into small patches and turns each into a vector; neighbouring '
+        'patches are merged into one token, so the language model gets fewer tokens. Above, the '
+        'language model reads image tokens and text tokens in one row, like one long sentence, '
+        'and writes the answer word by word. For us the answer is the box as JSON, or an empty '
+        'list. DeepStack on the right also feeds image tokens into the first layers of the '
+        'language model, which keeps fine details. Our Qwen 4 is the successor; Gemma 4 has the '
+        'same three parts with a smaller vision encoder.'))
+    drop_body(s)
+    figure(s, DOCS / 'slides/fig_arch_qwen3vl.png', LEFT, TOP,
+           'Fig. 7: Qwen3-VL [24], predecessor of our Qwen 4.', w=5.9)
+    text(s, 6.45, TOP, 3.25, 3.9, [
+        'Vision encoder (SigLIP 2 [22]): image in its own resolution, cut into patches, each '
+        'patch becomes a token',
+        'Merger: four neighbouring patches become one token',
+        'Language model: reads image and text tokens together, writes the answer; for us the '
+        'box as JSON',
+        'DeepStack: image tokens also enter the first layers, for fine details',
+        'Qwen 4 35B-A3B [18]: successor, mixture of experts, 3.9 B of 36 B active',
+        'Gemma 4 E4B [17]: same three parts, 150 M vision encoder'], size=12, gap=6)
+
+
 def slide_models(prs):
     s = new_slide(prs, 'Model comparison, closed loop', ELIAS, (
         'Every model on the same four objects from the same start pose. Plain: name and colour. '
@@ -824,7 +859,7 @@ def slide_ranking(prs):
     rows, front = _ranking()
     path = FIG / 'model_pareto.png'
     _pareto_figure(rows, front, path)
-    figure(s, path, LEFT, TOP, 'Fig. 7: Correct cases over time per call; blue: best '
+    figure(s, path, LEFT, TOP, 'Fig. 8: Correct cases over time per call; blue: best '
            'trade-off.', w=5.4)
     table_rows = [['#', 'Model', 'Correct', 'Time']]
     for i, (name, t, c, _) in enumerate(rows, 1):
@@ -947,7 +982,7 @@ def slide_model_errors(prs):
         'Likely cause, not tested: web images show these objects mostly from the side, the wrist '
         'camera looks straight down. We train nothing; every model is used as published. Every '
         'call is saved with its image and box.'))
-    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 8: Model input and returned box, '
+    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 9: Model input and returned box, '
            'water bottle and metal can.', h=3.75)
     bullets(s, [
         'Top view: can and cup appear as discs, the bottle as a white cap',
@@ -1046,6 +1081,7 @@ def main():
     slide_precision(prs)
     slide_latency(prs)
     slide_architectures(prs)
+    slide_vlm_architecture(prs)
     slide_models(prs)
     slide_ranking(prs)
     slide_yolo(prs)
