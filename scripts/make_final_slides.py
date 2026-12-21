@@ -9,6 +9,7 @@ Result figures come from the evaluation notebook (notebooks/figures), so run the
 """
 import copy
 import math
+import re
 from pathlib import Path
 
 from pptx import Presentation
@@ -23,10 +24,12 @@ TEMPLATE = REPO / 'docs/slides/fhtw_template.pptx'
 OUT = REPO / 'docs/slides/final_presentation.pptx'
 FIG = REPO / 'notebooks/figures'
 DOCS = REPO / 'docs'
-FOOTER = 'Visual Servoing with Foundation Models | Bitsch, Stix, Zhou | 22.12.2026'
+FOOTER = 'Bitsch, Stix, Zhou: Visual Servoing with Foundation Models, MVSR Lab, 22.12.2026'
 ELIAS, PHILIP, JIAYI = 'Elias Bitsch', 'Philip Stix', 'Jiayi Zhou'
 GREY = RGBColor(0x72, 0x77, 0x7A)
 BLACK = RGBColor(0, 0, 0)
+BEST = RGBColor(0x00, 0x64, 0x9C)  # FHTW blue: best value in a table
+CLOUD_SIZE = '~3.5 T (estimate)'
 LAYOUT_TITLE, LAYOUT_CONTENT = 4, 7  # "1_TITELFOLIE Balken Blau", "INHALTSFOLIE 01 Weiss"
 LEFT, WIDTH = 0.3, 9.4               # content area of the template, inches
 TOP = 0.8
@@ -72,6 +75,30 @@ REFERENCES = [
     'X. Zhai, B. Mustafa, A. Kolesnikov, and L. Beyer, "Sigmoid loss for language image '
     'pre-training," in Proc. IEEE/CVF ICCV, 2023.',
 ]
+# Short form and link of each reference, same order: the source line at the foot of a slide
+LINKS = [
+    ('Ravi et al., ICLR 2025', 'https://arxiv.org/abs/2408.00714'),
+    ('Chaumette, Hutchinson, RAM 2006', 'https://doi.org/10.1109/MRA.2006.250573'),
+    ('Koenig, Howard, IROS 2004', 'https://doi.org/10.1109/IROS.2004.1389727'),
+    ('Lukežič et al., CVPR 2017', 'https://arxiv.org/abs/1611.08461'),
+    ('Tahri, Chaumette, T-RO 2005', 'https://doi.org/10.1109/TRO.2005.853500'),
+    ('Wampler, T-SMC 1986', 'https://doi.org/10.1109/TSMC.1986.4308957'),
+    ('Scherl et al., IROS 2025', 'https://arxiv.org/abs/2503.04545'),
+    ('Yu et al., ECCV 2016', 'https://arxiv.org/abs/1608.00272'),
+    ('Liu et al., CVPR 2023', 'https://arxiv.org/abs/2306.00968'),
+    ('He et al., 2023', 'https://arxiv.org/abs/2308.16182'),
+    ('Wilson, JASA 1927', 'https://doi.org/10.1080/01621459.1927.10502953'),
+    ('Liu et al., ECCV 2024', 'https://arxiv.org/abs/2303.05499'),
+    ('Minderer et al., NeurIPS 2023', 'https://arxiv.org/abs/2306.09683'),
+    ('Cheng et al., CVPR 2024', 'https://arxiv.org/abs/2401.17270'),
+    ('Xiao et al., CVPR 2024', 'https://arxiv.org/abs/2311.06242'),
+    ('NVIDIA, LocateAnything-3B', 'https://huggingface.co/nvidia/LocateAnything-3B'),
+    ('Google DeepMind, Gemma 4', 'https://deepmind.google/models/gemma/'),
+    ('Qwen Team, Qwen 4', 'https://qwen.ai'),
+    ('Anthropic, Claude Opus 5.5', 'https://www.anthropic.com/claude'),
+    ('OpenAI, GPT-6.3', 'https://openai.com'),
+    ('Zhai et al., ICCV 2023', 'https://arxiv.org/abs/2303.15343'),
+]
 # Closed loop, four lab objects from start pose 1 (data/eval/final_v3_quick):
 # model [ref], parameters, median time per call, plain, description, trap rejected
 MODELS = [
@@ -83,9 +110,40 @@ MODELS = [
     ('LocateAnything-3B [16]', '3.8 B', '2.4 s', '3/4', '4/4', '2/4'),
     ('Gemma 4 E4B [17]', '4.7 B', '3.8 s', '3/4', '2/4', '0/4'),
     ('Qwen 4 35B-A3B [18]', '36 B (3.9 B active)', '6.0 s', '3/4', '4/4', '0/4'),
-    ('Claude Opus 5.5 [19]', 'not published', '7.9 s', '4/4', '4/4', '4/4'),
-    ('GPT-6.3 Astra [20]', 'not published', '9.9 s', '4/4', '4/4', '4/4'),
+    ('Claude Opus 5.5 [19]', CLOUD_SIZE, '7.9 s', '4/4', '4/4', '4/4'),
+    ('GPT-6.3 Astra [20]', CLOUD_SIZE, '9.9 s', '4/4', '4/4', '4/4'),
 ]
+
+
+def _value(cell):
+    """Leading number of a table value ('0.29 / 0.26' -> 0.29, '3/4' -> 3), None if none."""
+    m = re.match(r'[~≤]?\s*(\d+(?:\.\d+)?)', cell)
+    return float(m.group(1)) if m else None
+
+
+def best(cells, lower=False):
+    """Marks the best of the given values as (value, True); ties all marked, all equal none."""
+    vals = [_value(c) for c in cells]
+    known = [v for v in vals if v is not None]
+    if len(set(known)) < 2:
+        return list(cells)
+    top = min(known) if lower else max(known)
+    return [(c, True) if v == top else c for c, v in zip(cells, vals)]
+
+
+def best_row(row, lower=False):
+    """Row of a comparison table: label, then one value per model."""
+    return [row[0]] + best(row[1:], lower)
+
+
+def best_columns(rows, cols, lower=()):
+    """Marks the best value in each of the given columns (rows[0] is the header)."""
+    out = [list(r) for r in rows]
+    for c in cols:
+        marked = best([r[c] for r in rows[1:]], c in lower)
+        for r, val in zip(out[1:], marked):
+            r[c] = val
+    return out
 
 
 def wilson(k, n, z=1.96):
@@ -127,14 +185,14 @@ def new_slide(prs, title, speaker, notes):
     """Content slide: title with the speaker's name, footer and slide number from the layout."""
     layout = prs.slide_layouts[LAYOUT_CONTENT]
     s = prs.slides.add_slide(layout)
-    p = s.shapes.title.text_frame.paragraphs[0]
-    p.add_run().text = title
-    if speaker:
-        run = p.add_run()
-        run.text = f'  |  {speaker}'
-        run.font.bold, run.font.color.rgb = False, GREY
-    for run in p.runs:
-        run.font.size = Pt(22)
+    head = s.shapes.title
+    x, y, h = head.left, head.top, head.height  # inherited; setting width alone resets them
+    head.left, head.top, head.width, head.height = x, y, Inches(7.0), h
+    run = head.text_frame.paragraphs[0].add_run()
+    run.text, run.font.size = title, Pt(22)
+    if speaker:  # speaker right-aligned in the title row
+        text(s, 7.3, head.top.inches, 2.4, head.height.inches, speaker, size=16, color=GREY,
+             align=PP_ALIGN.RIGHT).text_frame.vertical_anchor = head.text_frame.vertical_anchor
     # python-pptx does not copy footer and slide number: take them over from the layout
     for ph in layout.placeholders:
         kind = ph.placeholder_format.type
@@ -190,7 +248,9 @@ def _rule(cell, side, width):
 
 
 def table(slide, x, y, widths, rows, size=12, row_h=0.3):
-    """Academic table: rule above and below the header and below the last row, no fills."""
+    """Academic table: rule above and below the header and below the last row, no fills.
+    A cell is a string, or (string, True) for the best value, set bold in FHTW blue.
+    """
     shape = slide.shapes.add_table(len(rows), len(widths), Inches(x), Inches(y),
                                    Inches(sum(widths)), Inches(row_h * len(rows)))
     tbl = shape.table
@@ -216,11 +276,41 @@ def table(slide, x, y, widths, rows, size=12, row_h=0.3):
             _rule(cell, 'R', 0)
             _rule(cell, 'T', 1.0 if r == 0 else 0)
             _rule(cell, 'B', 0.75 if r in (0, last) else 0)
+            t, top = val if isinstance(val, tuple) else (val, False)
             run = cell.text_frame.paragraphs[0].add_run()
-            run.text = val
-            run.font.size, run.font.bold = Pt(size), r == 0
-            run.font.color.rgb = BLACK
+            run.text = t
+            run.font.size, run.font.bold = Pt(size), r == 0 or top
+            run.font.color.rgb = BEST if top else BLACK
     return shape
+
+
+def sources(slide):
+    """Line above the footer with every reference cited on the slide, each one a link."""
+    found = []
+    for shape in slide.shapes:
+        if shape.has_table:
+            texts = [c.text for row in shape.table.rows for c in row.cells]
+        elif shape.has_text_frame:
+            texts = [shape.text_frame.text]
+        else:
+            continue
+        for t in texts:
+            found += [int(n) for n in re.findall(r'\[(\d+)\]', t)]
+    if not found:
+        return
+    box = slide.shapes.add_textbox(Inches(LEFT), Inches(4.88), Inches(WIDTH), Inches(0.3))
+    box.text_frame.word_wrap = True
+    p = box.text_frame.paragraphs[0]
+    for i, n in enumerate(sorted(set(found))):
+        short, url = LINKS[n - 1]
+        run = p.add_run()
+        run.text = f'[{n}] {short}'
+        run.hyperlink.address = url
+        run.font.size = Pt(8)
+        if i < len(set(found)) - 1:
+            sep = p.add_run()
+            sep.text = ';  '
+            sep.font.size, sep.font.color.rgb = Pt(8), GREY
 
 
 def figure(slide, path, x, y, caption, w=None, h=None):
@@ -236,7 +326,7 @@ def slide_title(prs):
     s = prs.slides.add_slide(prs.slide_layouts[LAYOUT_TITLE])
     s.shapes.title.text = 'Visual Servoing with Foundation Models'
     body = next(ph for ph in s.placeholders if ph.placeholder_format.type == PP_PLACEHOLDER.BODY)
-    body.text_frame.text = f'{ELIAS}, {PHILIP}, {JIAYI}\nMVSR Lab, Group C  |  22.12.2026'
+    body.text_frame.text = f'{ELIAS}, {PHILIP}, {JIAYI}\nMVSR Lab, Group C, 22.12.2026'
     s.notes_slide.notes_text_frame.text = (
         'Group C: we drive a simulated UR5e with a wrist camera to an object named in natural '
         'language. Elias presents approach, system, evaluation and the VLMs, Philip the control '
@@ -353,13 +443,14 @@ def slide_main_result(prs):
         'With the CSRT box tracker 23 converge and 12 succeed.'))
     drop_body(s)
     rows = [['', 'SAM 2 tracker', 'CSRT tracker [4]'],
-            ['Converged', f'31/32  (CI {wilson(31, 32)})', f'23/32  (CI {wilson(23, 32)})'],
-            ['Success, error reduced > 90 % [7]', f'22/32  (CI {wilson(22, 32)})',
-             f'12/32  (CI {wilson(12, 32)})'],
-            ['Median end error / time', '5.4 mm / 10.8 s', '-']]
+            best_row(['Converged', f'31/32  (CI {wilson(31, 32)})',
+                      f'23/32  (CI {wilson(23, 32)})']),
+            best_row(['Success, error reduced > 90 % [7]', f'22/32  (CI {wilson(22, 32)})',
+                      f'12/32  (CI {wilson(12, 32)})']),
+            ['Median end error / time', '5.4 mm / 10.8 s', 'not evaluated']]
     table(s, LEFT, TOP, [3.2, 3.1, 3.1], rows, size=13, row_h=0.32)
-    figure(s, FIG / 'all_runs_over_time.png', LEFT + 0.6, 2.25,
-           'Fig. 2: Feature error and camera speed over time, all 32 runs.', w=8.2)
+    figure(s, FIG / 'all_runs_over_time.png', LEFT + 1.0, 2.2,
+           'Fig. 2: Feature error and camera speed over time, all 32 runs.', w=7.4)
 
 
 def slide_models(prs):
@@ -370,9 +461,11 @@ def slide_models(prs):
     drop_body(s)
     rows = [['Model', 'Parameters', 'Time/call', 'Plain', 'Description', 'Trap rejected']]
     rows += [list(m) for m in MODELS]
-    table(s, LEFT, TOP, [2.6, 2.0, 1.0, 0.9, 1.2, 1.4], rows, size=12, row_h=0.3)
-    text(s, LEFT, 4.2, WIDTH, 0.6, 'Four objects, start pose 1. Time per call: RTX 3080 Ti '
-         'laptop GPU (local), API response time (cloud).', size=11, color=GREY)
+    rows = best_columns(rows, [2, 3, 4, 5], lower=(2,))
+    table(s, LEFT, TOP, [2.5, 2.1, 1.0, 0.9, 1.2, 1.4], rows, size=12, row_h=0.3)
+    text(s, LEFT, 4.15, WIDTH, 0.6, 'Four objects, start pose 1. Time per call: RTX 3080 Ti '
+         'laptop GPU (local), API response time (cloud). Cloud sizes are not published; '
+         'the values are estimates. Best value per column in blue.', size=10, color=GREY)
 
 
 def slide_yolo(prs):
@@ -388,16 +481,17 @@ def slide_yolo(prs):
         'Text understanding limited to names and colours; descriptions mostly fail',
         'Low confidence scores: absent objects rejected (N-acc 0.86), but present objects are '
         'missed as well',
-    ], w=5.0, size=14)
-    rows = [['Metric', 'YOLO-World'],
-            ['Acc@0.5 / mIoU', '0.29 / 0.26'],
-            ['Attribute prompts', '0.43'],
-            ['Descriptions', '0.29'],
-            ['N-acc (absent object)', '0.86'],
-            ['Closed loop: plain', '1/4'],
-            ['Closed loop: description', '0/4'],
-            ['Closed loop: trap rejected', '1/4']]
-    table(s, 5.6, TOP + 0.1, [2.6, 1.5], rows, size=12, row_h=0.32)
+    ], w=4.5, size=14)
+    rows = [['Metric', 'YOLO-World', 'DINO tiny [12]'],
+            best_row(['Acc@0.5 / mIoU', '0.29 / 0.26', '0.73 / 0.69']),
+            best_row(['Attribute prompts', '0.43', '1.00']),
+            best_row(['Descriptions', '0.29', '0.43']),
+            best_row(['N-acc (absent object)', '0.86', '0.00']),
+            best_row(['Time per call', '0.06 s', '0.23 s'], lower=True),
+            best_row(['Closed loop: plain', '1/4', '4/4']),
+            best_row(['Closed loop: description', '0/4', '3/4']),
+            best_row(['Closed loop: trap rejected', '1/4', '0/4'])]
+    table(s, 5.0, TOP + 0.1, [2.2, 1.25, 1.35], rows, size=12, row_h=0.3)
 
 
 def slide_owl_florence(prs):
@@ -414,14 +508,14 @@ def slide_owl_florence(prs):
         ('always returns a box: never rejects a trap', 1),
     ], w=4.6, size=14)
     rows = [['Metric', 'OWLv2', 'Florence-2'],
-            ['Acc@0.5 / mIoU', '0.37 / 0.33', '0.46 / 0.45'],
-            ['Attribute prompts', '0.43', '0.86'],
-            ['Descriptions', '0.29', '0.29'],
-            ['N-acc (absent object)', '0.82', '0.00'],
-            ['Time per call', '0.19 s', '0.36 s'],
-            ['Closed loop: plain', '1/4', '3/4'],
-            ['Closed loop: description', '0/4', '0/4'],
-            ['Closed loop: trap rejected', '1/4', '0/4']]
+            best_row(['Acc@0.5 / mIoU', '0.37 / 0.33', '0.46 / 0.45']),
+            best_row(['Attribute prompts', '0.43', '0.86']),
+            best_row(['Descriptions', '0.29', '0.29']),
+            best_row(['N-acc (absent object)', '0.82', '0.00']),
+            best_row(['Time per call', '0.19 s', '0.36 s'], lower=True),
+            best_row(['Closed loop: plain', '1/4', '3/4']),
+            best_row(['Closed loop: description', '0/4', '0/4']),
+            best_row(['Closed loop: trap rejected', '1/4', '0/4'])]
     table(s, 5.1, TOP + 0.1, [2.4, 1.1, 1.1], rows, size=12, row_h=0.3)
 
 
@@ -435,15 +529,16 @@ def slide_vlms(prs):
         'Qwen 4 best local model: all descriptions solved, but no trap rejected',
         'Only the cloud models reject all four traps, at 8-10 s per call',
         'Too slow for the control loop: one call per target, SAM 2 tracks in between',
-    ], y=3.3, h=1.8, size=14)
+    ], y=3.45, h=1.4, size=13)
     rows = [['Metric', 'Gemma 4 E4B [17]', 'Qwen 4 35B-A3B [18]', 'Claude Opus 5.5 [19]',
              'GPT-6.3 Astra [20]'],
-            ['Parameters', '4.7 B', '36 B (3.9 B active)', 'not published', 'not published'],
-            ['Time per call', '3.8 s', '6.0 s', '7.9 s', '9.9 s'],
-            ['Acc@0.5 / N-acc (offline)', '0.52 / 0.25', '0.85 / 0.04', '-', '-'],
-            ['Closed loop: plain', '3/4', '3/4', '4/4', '4/4'],
-            ['Closed loop: description', '2/4', '4/4', '4/4', '4/4'],
-            ['Closed loop: trap rejected', '0/4', '0/4', '4/4', '4/4']]
+            ['Parameters', '4.7 B', '36 B (3.9 B active)', CLOUD_SIZE, CLOUD_SIZE],
+            best_row(['Time per call', '3.8 s', '6.0 s', '7.9 s', '9.9 s'], lower=True),
+            best_row(['Acc@0.5 (offline)', '0.52', '0.85', 'not measured', 'not measured']),
+            best_row(['N-acc (offline)', '0.25', '0.04', 'not measured', 'not measured']),
+            best_row(['Closed loop: plain', '3/4', '3/4', '4/4', '4/4']),
+            best_row(['Closed loop: description', '2/4', '4/4', '4/4', '4/4']),
+            best_row(['Closed loop: trap rejected', '0/4', '0/4', '4/4', '4/4'])]
     table(s, LEFT, TOP, [2.4, 1.6, 1.9, 1.8, 1.7], rows, size=12, row_h=0.32)
 
 
@@ -454,7 +549,7 @@ def slide_model_errors(prs):
         'Models know objects from the side; the wrist camera looks straight down. Every call is '
         'saved with its image and box.'))
     figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 3: Model input and returned box, '
-           'water bottle and metal can.', h=3.95)
+           'water bottle and metal can.', h=3.75)
     bullets(s, [
         'Top view differs from training data: can and cup appear as discs, the bottle as a '
         'white cap',
@@ -474,9 +569,9 @@ def slide_robustness(prs):
     rows = [['Condition', 'Converged', 'Median end error'],
             ['Light 30 % / 150 %', '4/4 / 4/4', '3.8 mm / 5.0 mm'],
             ['Occlusion 20 %, area feature', '8/8', '17.6 mm'],
-            ['Occlusion 20 %, enclosing circle', '8/8', '5.3 mm / 4.8 mm'],
+            ['Occlusion 20 %, enclosing circle', '8/8', ('5.3 mm / 4.8 mm', True)],
             ['Occlusion 40 %, area feature', '8/8', '59-85 mm'],
-            ['Occlusion 40 %, enclosing circle', '8/8', '57 mm (side), 4.2 mm (centre)'],
+            ['Occlusion 40 %, enclosing circle', '8/8', ('57 mm (side), 4.2 mm (centre)', True)],
             ['Target removed during the run', '12/12 stopped', '≤ 0.15 s, drift ≤ 1.6 mm']]
     table(s, LEFT, TOP, [3.4, 1.8, 3.4], rows, size=13, row_h=0.34)
     text(s, LEFT, 3.4, WIDTH, 1.4, [
@@ -492,7 +587,7 @@ def slide_demo(prs):
         'Opus 5.5 gets a trap and reports that the object is not in the scene.'))
     drop_body(s)
     video, poster = REPO / 'data/demo_video.mp4', REPO / 'data/demo_poster.png'
-    w = 7.5
+    w = 7.0
     if video.exists() and poster.exists():
         s.shapes.add_movie(str(video), Inches((10 - w) / 2), Inches(TOP), Inches(w),
                            Inches(w * 9 / 16), poster_frame_image=str(poster),
@@ -527,11 +622,14 @@ def slide_references(prs):
     half = (len(REFERENCES) + 1) // 2
     for col, start in enumerate((0, half)):
         refs = REFERENCES[start:start + half]
-        box = text(s, LEFT + col * 4.75, TOP - 0.1, 4.6, 4.3,
-                   [f'[{i}]  {ref}' for i, ref in enumerate(refs, start + 1)], size=8)
-        for p in box.text_frame.paragraphs:
+        box = text(s, LEFT + col * 4.75, TOP - 0.1, 4.6, 4.3, refs, size=8)
+        for i, p in enumerate(box.text_frame.paragraphs, start):
             p.space_after = Pt(3)
-            p.alignment = PP_ALIGN.LEFT
+            num = copy.deepcopy(p.runs[0]._r)  # linked number in front of the entry
+            p.runs[0]._r.addprevious(num)
+            p.runs[0].text = f'[{i + 1}]'
+            p.runs[0].hyperlink.address = LINKS[i][1]
+            p.runs[1].text = '  ' + p.runs[1].text
 
 
 def main():
@@ -551,6 +649,8 @@ def main():
     slide_robustness(prs)
     slide_demo(prs)
     slide_conclusion(prs)
+    for slide in list(prs.slides)[1:]:
+        sources(slide)
     slide_references(prs)
     prs.save(str(OUT))
     print(f'wrote {OUT}')
