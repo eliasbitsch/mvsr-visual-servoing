@@ -647,10 +647,12 @@ def slide_owl_florence(prs):
     bullets(s, [
         'OWLv2 [13]: region-text matching, 155 M parameters',
         ('also searches by an example image: 0.67 correct', 1),
-        ('conservative: rejects absent objects, misses present ones', 1),
+        # wording by Jiayi (SharePoint, 21.12.)
+        ('very conservative: rejects absent objects, but also misses many overhead\u00a0view '
+         'perspectives due to region-text alignment failure', 1),
         'Florence-2 [15]: sequence-to-sequence, 230 M parameters',
         ('writes the box as text, no confidence score', 1),
-        ('always returns a box: never rejects a trap', 1),
+        ('always returns a box: "convergence" less meaningful -> not able to reject traps', 1),
     ], w=4.6, size=14)
     rows = [['Metric', 'OWLv2', 'Florence-2'],
             best_row(['Acc@0.5 / mIoU', '0.37 / 0.33', '0.46 / 0.45']),
