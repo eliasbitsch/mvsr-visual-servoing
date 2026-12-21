@@ -1,9 +1,10 @@
 # /// script
 # dependencies = ["python-pptx", "matplotlib"]
 # ///
-"""Builds docs/slides/final_presentation.pptx, the 10-minute final presentation, on the FHTW
+"""Builds docs/slides/draft_presentation.pptx, the draft of the final presentation, on the FHTW
 template (docs/slides/fhtw_template.pptx). Every content slide names its speaker in the title.
 Result figures come from the evaluation notebook (notebooks/figures), so run the notebook first.
+The team finished final_presentation.pptx by hand in PowerPoint; this script does not touch it.
 
     uv run scripts/make_final_slides.py
 """
@@ -22,7 +23,7 @@ from pptx.util import Inches, Pt
 
 REPO = Path(__file__).resolve().parent.parent
 TEMPLATE = REPO / 'docs/slides/fhtw_template.pptx'
-OUT = REPO / 'docs/slides/final_presentation.pptx'
+OUT = REPO / 'docs/slides/draft_presentation.pptx'
 FIG = REPO / 'notebooks/figures'
 DOCS = REPO / 'docs'
 FOOTER = 'Bitsch, Stix, Zhou: Visual Servoing with Foundation Models, MVSR Lab, 22.12.2026'
