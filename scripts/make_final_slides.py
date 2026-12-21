@@ -147,13 +147,11 @@ TERMS = {
         'Price of the tracker: a few millimetres end error, because the mask follows the '
         'object less exactly than a fresh detection'],
     'Inside the models': [
-        'Encoder: turns an image or text into feature vectors',
-        'Fusion: compares image regions with the words of the prompt (cross-attention)',
-        'Box head: returns boxes with a score; the best box above a threshold is the target',
-        'Projector: translates image features into tokens the language model can read',
-        'Language model: writes the answer as text, here the box as JSON',
-        'Memory bank and memory attention: SAM 2 remembers the masks of past frames and finds '
-        'the object again in the new frame',
+        'Backbone / encoder: network that turns an image or a text into feature vectors',
+        'Token: small piece of the input as a vector, a word piece or an image patch',
+        'Attention: every token weighs which other tokens matter for it',
+        'Decoder: produces the output, boxes, text or a mask',
+        'Memory bank: SAM 2 stores the masks of past frames there',
         'Cloud models: architecture not published, used through their API'],
     'Model comparison, closed loop': [
         'Plain: name and colour, e.g. "blue box"; Description: neither name nor colour; Trap: '
@@ -721,12 +719,18 @@ def slide_literature(prs):
 
 def slide_architectures(prs):
     s = new_slide(prs, 'Inside the models', ELIAS, (
-        'Three kinds of model in the pipeline, shown with the figures of their papers. A '
-        'detector such as Grounding DINO encodes text and image separately, fuses them and '
-        'returns boxes with a score for each phrase. A VLM such as Florence-2 turns the image '
-        'into tokens and lets a transformer write the answer as text, with box coordinates as '
-        'location tokens. SAM 2 gets the box once; its memory of past frames carries the mask '
-        'from frame to frame.'))
+        'Grounding DINO, read bottom up: the text backbone turns the prompt into text features, '
+        'the image backbone turns the image into image features. The feature enhancer lets both '
+        'look at each other; that is attention: every image region checks which words fit it. '
+        'Query selection keeps the regions that fit the text best. The cross-modality decoder '
+        'turns them into boxes with a score per word; we take the best box above a threshold.\n'
+        'Florence-2: the image encoder cuts the image into patches and turns them into tokens, '
+        'like words. The prompt becomes tokens too. A transformer reads both and writes the '
+        'answer token by token; for us that is the box as four location tokens.\n'
+        'SAM 2 works on video. The image encoder runs on every frame. Memory attention compares '
+        'the frame with the memory bank, the masks of earlier frames, so it knows what to look '
+        'for. The prompt encoder gets our box, only once. The mask decoder gives the mask, and '
+        'the memory encoder stores it for the next frame.'))
     drop_body(s)
     figure(s, DOCS / 'slides/fig_arch_grounding_dino.png', LEFT, TOP,
            'Fig. 4: Grounding DINO [12].', h=3.75)
