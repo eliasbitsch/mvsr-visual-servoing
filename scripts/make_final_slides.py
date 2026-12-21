@@ -74,6 +74,8 @@ REFERENCES = [
     'OpenAI, "GPT-6.3 Astra," cloud model, accessed Dec. 2026.',
     'X. Zhai, B. Mustafa, A. Kolesnikov, and L. Beyer, "Sigmoid loss for language image '
     'pre-training," in Proc. IEEE/CVF ICCV, 2023.',
+    'M. Tschannen et al., "SigLIP 2: Multilingual vision-language encoders with improved '
+    'semantic understanding, localization, and dense features," arXiv:2502.14786, 2025.',
 ]
 # Short form and link of each reference, same order: the source line at the foot of a slide
 LINKS = [
@@ -98,6 +100,7 @@ LINKS = [
     ('Anthropic, Claude Opus 5.5', 'https://www.anthropic.com/claude'),
     ('OpenAI, GPT-6.3', 'https://openai.com'),
     ('Zhai et al., ICCV 2023', 'https://arxiv.org/abs/2303.15343'),
+    ('Tschannen et al., 2025', 'https://arxiv.org/abs/2502.14786'),
 ]
 # Closed loop, four lab objects from start pose 1 (data/eval/final_v3_quick):
 # model [ref], parameters, median time per call, plain, description, trap rejected
@@ -494,6 +497,34 @@ def slide_yolo(prs):
     table(s, 5.0, TOP + 0.1, [2.2, 1.25, 1.35], rows, size=12, row_h=0.3)
 
 
+def slide_verifier(prs):
+    s = new_slide(prs, 'Box verifier with SigLIP 2', PHILIP, (
+        'Detectors always return a box, also for objects that are not in the scene. The '
+        'verifier crops each detector box and scores it against the prompt with SigLIP 2. '
+        'The sigmoid loss gives an absolute score per image-text pair, so no list of '
+        'alternatives is needed. Boxes below the threshold are dropped before the tracker is '
+        'seeded. Measured in the November campaign, not part of the final model comparison.'))
+    bullets(s, [
+        'Crop of the detector box (square, 15 % context) scored against "a photo of a '
+        '<prompt>." with SigLIP 2 [22]',
+        'Sigmoid loss [21]: absolute score per image-text pair, no list of alternatives',
+        'Threshold 0.002, calibrated on ground-truth crops',
+        ('kept: 99 % of attribute prompts, 3 % of other objects, 0 % of absent objects', 1),
+        'Limit: bare categories ("can") are kept in only 57 % of the cases',
+    ], w=4.6, size=13)
+    rows = [['Grounding DINO + SAM 2', 'without', 'with verifier'],
+            best_row(['False positives, absent objects', '1.00', '0.00'], lower=True),
+            best_row(['Attribute prompts correct', '1.00', '0.99']),
+            best_row(['Camera travel, absent prompt', '92-95 mm', '0 mm'], lower=True),
+            ['Converged, 4 targets x 8 starts', '32/32', '32/32'],
+            best_row(['Median end error', '4.28 mm', '4.24 mm'], lower=True),
+            ['Extra time per call', '-', '21 ms']]
+    table(s, 5.1, TOP + 0.1, [2.5, 0.9, 1.2], rows, size=12, row_h=0.36)
+    text(s, 5.1, 3.5, 4.6, 0.6, 'Measured in the November campaign (31 benchmark frames, '
+         'closed loop from the red can start pose); not part of the final model comparison.',
+         size=10, color=GREY)
+
+
 def slide_owl_florence(prs):
     s = new_slide(prs, 'OWLv2 and Florence-2', JIAYI, (
         'OWLv2 scores every image region against the text and can also search by an example '
@@ -605,13 +636,13 @@ def slide_conclusion(prs):
         'Conclusion',
         ('One model call plus SAM 2 tracking suffices for IBVS from a text prompt: 31/32 '
          'converged, 5.4 mm median end error', 1),
-        ('Detectors return their best match and cannot reject a prompt; VLMs can, at 4-10 s '
-         'per call', 1),
+        ('Detectors return their best match; the SigLIP 2 verifier lets them reject absent '
+         'objects at 21 ms, VLMs need 4-10 s', 1),
         ('Occlusion biases the area-based depth feature; transparent and metallic objects fail '
          'for all models', 1),
         'Outlook',
         ('Depth from the depth camera instead of the mask area', 1),
-        ('Box verifier (SigLIP [21]) so that detectors can reject absent objects', 1),
+        ('Verifier for descriptive prompts and in the full model comparison', 1),
         ('Transfer to the real UR5e; safety monitor and stop on target loss exist', 1),
     ], size=15)
 
@@ -643,6 +674,7 @@ def main():
     slide_main_result(prs)
     slide_models(prs)
     slide_yolo(prs)
+    slide_verifier(prs)
     slide_owl_florence(prs)
     slide_vlms(prs)
     slide_model_errors(prs)
