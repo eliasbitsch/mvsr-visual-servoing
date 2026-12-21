@@ -78,19 +78,23 @@ const CSS = `
           font: 12px/1.4 ui-monospace, monospace; padding: 6px 8px; border-radius: 6px;
           background: rgba(0,0,0,.2); }
 .mc summary { cursor: pointer; font-size: 12px; opacity: .75; }
-.mc-bar { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+.mc-bar { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px;
           border-top: 1px solid rgba(128,128,128,.3); }
-.mc-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mc-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .mc-row select { max-width: 100%; flex: 1 1 160px; }
 .mc-row .mc-prompt { flex: 3 1 200px; }
-.mc-bar select, .mc-bar .mc-prompt, .mc-bar button { font: inherit; padding: 6px 8px; border-radius: 8px;
-          border: 1px solid rgba(128,128,128,.45); background: rgba(128,128,128,.12); color: inherit; }
+.mc-bar select, .mc-bar .mc-prompt, .mc-bar button { font: inherit; min-height: 36px; padding: 7px 12px;
+          border-radius: 8px; border: 1px solid rgba(128,128,128,.45); background: rgba(128,128,128,.12);
+          color: inherit; box-sizing: border-box; }
 .mc-bar option { background: #fff; color: #111; }
-.mc-bar button { background: #c2410c; color: #fff; border-color: #c2410c; font-weight: 700; cursor: pointer; }
+.mc-bar button { background: #c2410c; color: #fff; border-color: #c2410c; font-weight: 700; cursor: pointer;
+                 padding: 7px 20px; }
 .mc-bar button:disabled { opacity: .5; cursor: wait; }
 .mc-bar .mc-overview { background: #fff; color: #c2410c; }
-.mc-slider { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.mc-slider input { width: 110px; }
+.mc-disturb { gap: 24px; margin-top: 2px; padding-top: 14px; border-top: 1px solid rgba(128,128,128,.2); }
+.mc-slider { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.mc-slider input { width: 130px; }
+.mc-slider span { min-width: 40px; opacity: .8; }
 .mc-state { margin-left: auto; font-size: 12px; opacity: .8; }
 .mc-empty { opacity: .7; font-style: italic; }
 `;
@@ -181,7 +185,7 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
         <button type="submit">Run</button>
         <button type="button" class="mc-overview" title="camera above all objects">Above objects</button>
       </div>
-      <div class="mc-row">
+      <div class="mc-row mc-disturb">
         <label class="mc-slider">occlusion
           <input class="mc-occ" type="range" min="0" max="0.6" step="0.1" value="0" /><span>0 %</span></label>
         <label class="mc-slider">light

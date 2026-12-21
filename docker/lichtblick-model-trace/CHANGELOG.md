@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- Prompt bar with more room: padding, larger gaps and controls, sliders set apart
+
 ## 1.4.0
 
 - *Above objects* button: the arm moves the camera over all six objects

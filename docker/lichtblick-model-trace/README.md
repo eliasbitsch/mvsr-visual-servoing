@@ -27,7 +27,7 @@ Three panels for the visual servoing pipeline:
   kinematics it servos with (Jacobian, joint limits, safety guard), ignores it while servoing and
   stops the arm 0.3 s after the last message.
 
-Install once per browser: drag `vs.model-trace-1.4.0.foxe` into the Lichtblick window (the
+Install once per browser: drag `vs.model-trace-1.4.1.foxe` into the Lichtblick window (the
 lichtblick container installs it by itself). The default layout (`docker/lichtblick-layout.json`)
 already places the panels. Lichtblick names a panel after the extension's `displayName`
 (`VS model trace.Model trace`), so a renamed `displayName` needs the layout changed too.

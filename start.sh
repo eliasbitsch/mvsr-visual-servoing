@@ -43,7 +43,7 @@ fi
 dk() { "${DOCKER[@]}" "$@"; }
 
 stop_all() {
-  dk rm -f vs-marimo vs-fm vs-lab >/dev/null 2>&1 || true
+  dk rm -f vs-marimo vs-demo vs-fm vs-lab >/dev/null 2>&1 || true
   dk compose stop foxglove lichtblick >/dev/null 2>&1 || true
 }
 
@@ -240,6 +240,18 @@ out=$(dk exec vs-fm bash -c "$ros_env && ros2 run vs_evaluation run_eval ${args[
 
 say "metrics and plots"
 dk exec vs-fm bash -c "$ros_env && ros2 run vs_evaluation plot_eval $out"
+
+# --- 8. Live demo backend --------------------------------------------------------------------------
+# Runs, model switches and disturbances for the bar in the web GUI and the demo app alike
+# (vs_evaluation/demo_server.py). Started after the evaluation, which moves the robot itself.
+say "starting the live demo backend (bar in the web GUI, demo app)"
+vlm_env=()
+[ -n "${VS_VLM_URL:-}" ] && vlm_env=(-e "VS_VLM_URL=$VS_VLM_URL")
+dk compose run -d --name vs-demo --no-deps "${fm_env[@]}" "${vlm_env[@]}" "$fm" bash -lc \
+  'source /ws/student/install/setup.bash && exec $VS_PYTHON -u -m vs_evaluation.demo_server' >/dev/null
+for _ in $(seq 60); do dk logs vs-demo 2>&1 | grep -q -E 'demo server ready|Traceback' && break; sleep 2; done
+dk logs vs-demo 2>&1 | grep -q 'demo server ready' ||
+  { dk logs --tail 15 vs-demo; echo "  the live demo backend did not start (above); the results are complete"; }
 
 say "done"
 echo "results:     data/eval/${out##*/}/ (summary.csv, runs/ time series, plots/)"

@@ -235,7 +235,7 @@ def drop_body(slide):
             ph._element.getparent().remove(ph._element)
 
 
-def _rule(cell, side, width):
+def _rule(cell, side, width, colour='000000'):
     """Sets one cell border: width in points, 0 = none."""
     tcPr = cell._tc.get_or_add_tcPr()
     tag = qn(f'a:ln{side}')
@@ -248,14 +248,23 @@ def _rule(cell, side, width):
     ln.set('w', str(int(width * 12700)))
     if width:
         fill = ln.makeelement(qn('a:solidFill'), {})
-        fill.append(fill.makeelement(qn('a:srgbClr'), {'val': '000000'}))
+        fill.append(fill.makeelement(qn('a:srgbClr'), {'val': colour}))
         ln.append(fill)
     else:
         ln.append(ln.makeelement(qn('a:noFill'), {}))
+    # The schema wants the borders (lnL, lnR, lnT, lnB) before the cell fill; PowerPoint ignores
+    # borders that come after it
+    order = [qn(f'a:ln{x}') for x in 'LRTB']
+    borders = sorted((c for c in tcPr if c.tag in order), key=lambda c: order.index(c.tag))
+    for child in borders:
+        tcPr.remove(child)
+    for i, child in enumerate(borders):
+        tcPr.insert(i, child)
 
 
 def table(slide, x, y, widths, rows, size=12, row_h=0.3):
-    """Academic table: rule above and below the header and below the last row, no fills.
+    """Academic table: rule above and below the header and below the last row, thin grey rules
+    between the body rows for reading across, no fills.
     A cell is a string, or (string, True) for the best value, set bold in FHTW blue.
     """
     shape = slide.shapes.add_table(len(rows), len(widths), Inches(x), Inches(y),
@@ -281,8 +290,16 @@ def table(slide, x, y, widths, rows, size=12, row_h=0.3):
             cell.margin_top = cell.margin_bottom = Inches(0.03)
             _rule(cell, 'L', 0)
             _rule(cell, 'R', 0)
-            _rule(cell, 'T', 1.0 if r == 0 else 0)
-            _rule(cell, 'B', 0.75 if r in (0, last) else 0)
+            if r == 0:
+                _rule(cell, 'T', 1.0)
+            elif r == 1:
+                _rule(cell, 'T', 0.75)
+            else:
+                _rule(cell, 'T', 0.5, 'BFBFBF')
+            if r in (0, last):
+                _rule(cell, 'B', 0.75)
+            else:
+                _rule(cell, 'B', 0.5, 'BFBFBF')
             t, top = val if isinstance(val, tuple) else (val, False)
             run = cell.text_frame.paragraphs[0].add_run()
             run.text = t
