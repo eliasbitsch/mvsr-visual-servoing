@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["python-pptx"]
+# dependencies = ["python-pptx", "matplotlib"]
 # ///
 """Builds docs/slides/final_presentation.pptx, the 10-minute final presentation, on the FHTW
 template (docs/slides/fhtw_template.pptx). Every content slide names its speaker in the title.
@@ -659,6 +659,81 @@ def slide_models(prs):
          'the values are estimates. Best value per column in blue.', size=10, color=GREY)
 
 
+def _ranking():
+    """Models ranked by correct cases of 12 (plain + description + trap), ties by time per
+    call; Pareto-optimal: no other model is both at least as fast and at least as correct."""
+    rows = []
+    for m in MODELS:
+        name = re.sub(r' \[\d+\]$', '', m[0])
+        t = float(m[2].split()[0])
+        correct = sum(int(c.split('/')[0]) for c in m[3:6])
+        rows.append((name, t, correct, m[0]))
+    rows.sort(key=lambda r: (-r[2], r[1]))
+    front = {r[0] for r in rows
+             if not any((o[1] <= r[1] and o[2] >= r[2]) and (o[1] < r[1] or o[2] > r[2])
+                        for o in rows)}
+    return rows, front
+
+
+def _pareto_figure(rows, front, path):
+    """Scatter of correct cases over time per call (log), Pareto front as a step line."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({'font.family': 'Arial', 'font.size': 11})
+    blue, grey = '#00649C', '#72777A'
+    fig, ax = plt.subplots(figsize=(5.4, 3.5), dpi=200)
+    pts = sorted((r for r in rows if r[0] in front), key=lambda r: r[1])
+    xs, ys = [pts[0][1]], [pts[0][2]]
+    for r in pts[1:]:
+        xs += [r[1], r[1]]
+        ys += [ys[-1], r[2]]
+    ax.plot(xs, ys, color=blue, lw=1.2, zorder=1)
+    offsets = {'Grounding DINO base': (6, -12), 'OWLv2': (6, 4), 'YOLO-World v2 S': (6, -12),
+               'Qwen 4 35B-A3B': (-8, -14), 'GPT-6.3 Astra': (-22, -4),
+               'Claude Opus 5.5': (-8, 8), 'LocateAnything-3B': (-6, 6)}
+    for name, t, c, _ in rows:
+        on = name in front
+        ax.scatter(t, c, s=36, color=blue if on else grey, zorder=2)
+        dx, dy = offsets.get(name, (6, 4))
+        ax.annotate(name, (t, c), xytext=(dx, dy), textcoords='offset points', fontsize=9,
+                    color=blue if on else grey, fontweight='bold' if on else 'normal',
+                    ha='right' if dx < 0 else 'left')
+    ax.set_xscale('log')
+    ax.set_xlim(0.025, 20)
+    ax.set_ylim(0, 13)
+    ax.set_xlabel('time per call [s], log scale')
+    ax.set_ylabel('correct cases of 12')
+    ax.grid(color='#dddddd', lw=0.6)
+    for side in ('top', 'right'):
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def slide_ranking(prs):
+    s = new_slide(prs, 'Ranking: correct cases against time', ELIAS, (
+        'The same closed-loop runs as on the previous slide, summed: plain, description and trap, '
+        'twelve cases per model. No weights: a model is on the Pareto front when no other model '
+        'is both faster and at least as good. Four models form the front; which one to use '
+        'depends on the time budget. Twelve cases are few, so one case more or less moves a '
+        'model by a rank.'))
+    drop_body(s)
+    rows, front = _ranking()
+    path = FIG / 'model_pareto.png'
+    _pareto_figure(rows, front, path)
+    figure(s, path, LEFT, TOP, 'Fig. 4: Correct cases (plain + description + trap) over '
+           'time per call; Pareto front in blue.', w=5.4)
+    table_rows = [['#', 'Model', 'Correct', 'Time']]
+    for i, (name, t, c, _) in enumerate(rows, 1):
+        on = name in front
+        table_rows.append([str(i), (name, on), (f'{c}/12', on), (f'{t:g} s', on)])
+    table(s, 6.0, TOP, [0.35, 2.05, 0.75, 0.6], table_rows, size=11, row_h=0.27)
+    text(s, 6.0, TOP + 0.27 * 11 + 0.1, 3.75, 0.6, 'Blue: Pareto front, no other model is '
+         'faster and at least as correct. Ties ranked by time.', size=10, color=GREY)
+
+
 def slide_yolo(prs):
     s = new_slide(prs, 'YOLO-World', PHILIP, (
         'YOLO-World is a real-time open-vocabulary detector: a YOLO detector whose classes come '
@@ -767,13 +842,13 @@ def slide_model_errors(prs):
     s = new_slide(prs, 'Failure cases on new objects', ELIAS, (
         'Two objects added to the lab world: a transparent water bottle and a metal can. From '
         'above the bottle is mostly its white cap, the metal can looks like a grey sphere. '
-        'Models know objects from the side; the wrist camera looks straight down. Every call is '
-        'saved with its image and box.'))
-    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 4: Model input and returned box, '
+        'Likely cause, not tested: web images show these objects mostly from the side, the wrist '
+        'camera looks straight down. We train nothing; every model is used as published. Every '
+        'call is saved with its image and box.'))
+    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 5: Model input and returned box, '
            'water bottle and metal can.', h=3.75)
     bullets(s, [
-        'Top view differs from training data: can and cup appear as discs, the bottle as a '
-        'white cap',
+        'Top view: can and cup appear as discs, the bottle as a white cap',
         'Qwen selects the red can, Gemma returns nothing',
         'Opus and GPT find the bottle, not the metal can',
         'Model errors, not pipeline errors: each call is logged with image and box',
@@ -869,6 +944,7 @@ def main():
     slide_precision(prs)
     slide_latency(prs)
     slide_models(prs)
+    slide_ranking(prs)
     slide_yolo(prs)
     slide_verifier(prs)
     slide_owl_florence(prs)
