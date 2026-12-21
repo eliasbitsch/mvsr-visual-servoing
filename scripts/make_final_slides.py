@@ -578,7 +578,7 @@ def slide_deployment(prs):
     ], h=1.9)
     rows = [['Hardware', 'Configuration'],
             ['NVIDIA GPU', 'CUDA image, all local models'],
-            ['AMD GPU', 'ROCm image, same models'],
+            ['AMD GPU', 'models on the CPU'],
             ['No GPU', 'CPU fallback, smaller models'],
             ['No cloud subscription', 'local models only']]
     table(s, LEFT, 2.85, [3.0, 4.0], rows, size=13, row_h=0.36)
