@@ -8,9 +8,11 @@ Three panels for the visual servoing pipeline:
   (detectors), the raw answer and what the pipeline does with it. Calls in a row with the same
   answer raise a counter on one bubble, so a detector called every second does not flood the chat.
   At the bottom the live-demo controls: model list (`/vs/model_menu` from `viz_relay.py`: name,
-  parameters, time per call on our RTX 3080 Ti; VLMs only while their server runs), target (all
-  six objects), kind of prompt (plain, description, trap, own words), the prompt, *Run*, and
-  sliders for occlusion and light, and *Above objects* (camera over all six objects). They send requests to the demo server
+  parameters, time per call on our RTX 3080 Ti; VLMs only while their server runs) and one of
+  two modes: *lab object* (object and kind of prompt: plain, description, trap) or *free text*
+  (no object, the model searches all objects for the typed text); *Run*, *Above objects*
+  (camera over all six objects) and sliders for occlusion and light. They send requests to the
+  demo server
   (`vs_evaluation/demo_server.py`, `/vs/demo_request`) and show its state (`/vs/demo_status`);
   *Run* finds the target, captures the reference, moves to a start pose and servos back. The
   notebook's live demo drives the same server. Reads `/vs/detector_trace` (std_msgs/String,

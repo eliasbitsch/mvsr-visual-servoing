@@ -4,7 +4,8 @@
 
 - *Above objects* button: the arm moves the camera over all six objects
 - Target and model lists filled as soon as the browser connects; no request without a target
-- Own words: no target, the text field appears and the model searches all objects
+- Two modes: lab object (object and kind of prompt from the catalogue) and free text (no
+  object, the model searches all objects for the text)
 
 ## 1.3.0
 

@@ -68,18 +68,20 @@ def _(TARGETS, by_key, menu, menu_label, mo, served):
     simple_occlusion = mo.ui.slider(0, 0.6, step=0.1, value=0, label='occlusion of the target',
                                     show_value=True)
     simple_light = mo.ui.slider(0.1, 1.5, step=0.1, value=1.0, label='light', show_value=True)
+    # Two modes: a lab object with a catalogue prompt, or free text without an object
+    simple_mode = mo.ui.radio(options={'lab object': 'lab', 'free text': 'free'},
+                              value='lab object', label='**2. Mode**')
     simple_kind = mo.ui.radio(options={
         'plain: name and colour': 'plain',
         'description: neither name nor colour': 'description',
         'trap: an object that is not there': 'trap',
-        'custom: your own wording': 'custom',
-    }, value='plain: name and colour', label='**2. Prompt**')
+    }, value='plain: name and colour', label='prompt')
     simple_custom = mo.ui.text(placeholder='e.g. the thing you could drink from',
-                               label='own prompt', full_width=True)
+                               label='describe anything', full_width=True)
     btn_run = mo.ui.run_button(label='3. Run: find the target, then servo', kind='success')
     btn_overview = mo.ui.run_button(label='Above objects: camera over all six')
-    return (btn_overview, btn_run, simple_custom, simple_kind, simple_light, simple_model,
-            simple_occlusion, simple_target)
+    return (btn_overview, btn_run, simple_custom, simple_kind, simple_light, simple_mode,
+            simple_model, simple_occlusion, simple_target)
 
 
 @app.cell
@@ -103,10 +105,10 @@ def _(server, set_tick, simple_light, simple_occlusion, simple_target):
 
 
 @app.cell
-def _(HARD_PROMPTS, TARGETS, simple_custom, simple_kind, simple_target):
+def _(HARD_PROMPTS, TARGETS, simple_custom, simple_kind, simple_mode, simple_target):
     _t, _kind = simple_target.value, simple_kind.value
-    if _kind == 'custom':  # empty field: fall back to the plain name
-        run_prompt = simple_custom.value.strip() or TARGETS[_t][0]
+    if simple_mode.value == 'free':
+        run_prompt = simple_custom.value.strip()
     elif _kind == 'plain':
         run_prompt = TARGETS[_t][0]
     else:
@@ -116,25 +118,26 @@ def _(HARD_PROMPTS, TARGETS, simple_custom, simple_kind, simple_target):
 
 @app.cell
 def _(btn_overview, btn_run, mo, run_prompt, simple_custom, simple_kind, simple_light,
-      simple_model, simple_occlusion, simple_target):
+      simple_mode, simple_model, simple_occlusion, simple_target):
+    _free = simple_mode.value == 'free'
     _expect = {
         'plain': 'the model finds the target, SAM 2 tracks it, IBVS servos the arm onto it',
         'description': 'only a model that understands the description finds the target',
         'trap': ('right answer: nothing found, the robot does not move. A detector tends to '
                  'return the closest match instead'),
-        'custom': ('no target: the arm goes above all objects and the model searches them for '
-                   'your words, then the arm servos onto what it found. On one of the six '
-                   'objects the ground-truth error is shown, elsewhere (e.g. the ArUco marker) '
-                   'only the feature error'),
-    }[simple_kind.value]
-    _controls = ([simple_kind, simple_custom] if simple_kind.value == 'custom'
-                 else [simple_target, simple_kind])
+        'free': ('no object chosen: the arm goes above all objects and the model searches '
+                 'them for your words, then the arm servos onto what it found. On one of the six '
+                 'objects the ground-truth error is shown, elsewhere (e.g. the ArUco marker) '
+                 'only the feature error'),
+    }['free' if _free else simple_kind.value]
+    _controls = [simple_mode] + ([simple_custom] if _free else [simple_target, simple_kind])
     mo.vstack([
         mo.md('## Live demo'),
         mo.hstack([simple_model, mo.vstack(_controls),
                    mo.vstack([mo.md('**Disturbance**'), simple_occlusion, simple_light])],
                   justify='start', gap=4),
-        mo.md(f'Prompt sent to the model: **"{run_prompt}"**  \n*Expected:* {_expect}.'),
+        mo.md((f'Prompt sent to the model: **"{run_prompt}"**  \n' if run_prompt else '')
+              + f'*Expected:* {_expect}.'),
         mo.hstack([btn_run, btn_overview], justify='start'),
         mo.md('*Run = drive to the reference view, let the model find the target, capture that '
               'view as the reference, move to start S2 (5 cm, 30 deg off), servo back. '
@@ -144,16 +147,17 @@ def _(btn_overview, btn_run, mo, run_prompt, simple_custom, simple_kind, simple_
 
 
 @app.cell
-def _(btn_run, mo, run_prompt, server, set_tick, simple_kind, simple_target):
-    mo.stop(not btn_run.value)
+def _(btn_run, mo, run_prompt, server, set_tick, simple_kind, simple_mode, simple_target):
+    mo.stop(not btn_run.value or not run_prompt)
     with mo.status.spinner(title=f'"{run_prompt}": model, reference, start, servo ...'):
-        if simple_kind.value == 'custom':  # no target: the model searches all objects
+        if simple_mode.value == 'free':  # no object: the model searches all objects
             _kind, _text = server.request('run', prompt=run_prompt)
         else:
             _kind, _text = server.request('run', target=simple_target.value, prompt=run_prompt,
                                           trap=simple_kind.value == 'trap')
     set_tick(lambda t: t + 1)
-    _style = {'servo': 'success', 'none': 'success' if simple_kind.value == 'trap' else 'warn',
+    _trap = simple_mode.value == 'lab' and simple_kind.value == 'trap'
+    _style = {'servo': 'success', 'none': 'success' if _trap else 'warn',
               'trap': 'danger', 'error': 'danger'}
     mo.callout(mo.md(f'**{_text}**'), kind=_style.get(_kind, 'info'))
     return

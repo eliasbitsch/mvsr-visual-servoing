@@ -45,7 +45,6 @@ const KINDS: [string, string][] = [
   ["plain", "plain: name and colour"],
   ["description", "description: neither name nor colour"],
   ["trap", "trap: an object that is not there"],
-  ["custom", "own words"],
 ];
 const NODE = "/perception_node";
 const KEEP = 40;
@@ -169,12 +168,16 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
     <form class="mc-bar">
       <div class="mc-row">
         <select class="mc-model" title="model: parameters and time per call on our RTX 3080 Ti"></select>
-        <select class="mc-target" title="the object the arm looks at"></select>
-        <select class="mc-kind" title="how the target is named">
-          ${KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+        <select class="mc-mode" title="lab object: prompt from the catalogue; free text: your own words">
+          <option value="lab">lab object</option><option value="free">free text</option></select>
       </div>
       <div class="mc-row">
-        <input class="mc-prompt" placeholder="your words: the model searches all objects" />
+        <select class="mc-target" title="the object the arm looks at"></select>
+        <select class="mc-kind" title="how the object is named">
+          ${KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+        <input class="mc-prompt" placeholder="describe anything: the model searches all objects" />
+      </div>
+      <div class="mc-row">
         <button type="submit">Run</button>
         <button type="button" class="mc-overview" title="camera above all objects">Above objects</button>
       </div>
@@ -195,6 +198,7 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
   const select = form.querySelector<HTMLSelectElement>(".mc-model")!;
   const targetSel = form.querySelector<HTMLSelectElement>(".mc-target")!;
   const kindSel = form.querySelector<HTMLSelectElement>(".mc-kind")!;
+  const modeSel = form.querySelector<HTMLSelectElement>(".mc-mode")!;
   const input = form.querySelector<HTMLInputElement>(".mc-prompt")!;
   const runBtn = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
   const overviewBtn = form.querySelector<HTMLButtonElement>(".mc-overview")!;
@@ -269,11 +273,11 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
     draw();
   };
 
-  // Plain, description and trap prompts come with the target; "own words" has no target: the
-  // text field appears and the model searches all objects for what is typed
+  // Two modes. Lab object: object and kind of prompt, the prompt comes from the catalogue.
+  // Free text: no object, only the text field; the model searches all objects for it
   const fillPrompt = () => {
-    const own = kindSel.value === "custom";
-    targetSel.style.display = own ? "none" : "";
+    const own = modeSel.value === "free";
+    targetSel.style.display = kindSel.style.display = own ? "none" : "";
     input.style.display = own ? "" : "none";
     const t = status?.targets[targetSel.value];
     if (own) {
@@ -292,6 +296,7 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
   };
   targetSel.onchange = fillPrompt;
   kindSel.onchange = fillPrompt;
+  modeSel.onchange = fillPrompt;
   fillPrompt();
 
   select.onchange = () => {
@@ -322,7 +327,7 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
     if (!text) {
       return;
     }
-    const own = kindSel.value === "custom";
+    const own = modeSel.value === "free";
     if (!canPublish || !status || (!own && !targetSel.value)) {
       // No demo server: the prompt still starts a fresh detection in the current view
       context.setParameter?.(`${NODE}.prompt`, text);
