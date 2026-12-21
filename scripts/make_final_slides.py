@@ -721,54 +721,22 @@ def slide_literature(prs):
 
 def slide_architectures(prs):
     s = new_slide(prs, 'Inside the models', ELIAS, (
-        'Three kinds of model in the pipeline. Detectors encode image and prompt separately and '
-        'compare image regions with the words; they always return scored boxes. VLMs translate '
-        'the image into tokens and let a language model write the answer, which can also be '
-        '"nothing found". SAM 2 gets the box once and follows the mask with a memory of past '
-        'frames.'))
+        'Three kinds of model in the pipeline, shown with the figures of their papers. A '
+        'detector such as Grounding DINO encodes text and image separately, fuses them and '
+        'returns boxes with a score for each phrase. A VLM such as Florence-2 turns the image '
+        'into tokens and lets a transformer write the answer as text, with box coordinates as '
+        'location tokens. SAM 2 gets the box once; its memory of past frames carries the mask '
+        'from frame to frame.'))
     drop_body(s)
-    rows = [
-        ('Open-vocabulary detectors: Grounding DINO [12], OWLv2 [13], YOLO-World [14]',
-         ('Image encoder', 'Swin, ViT or CNN'), ('Text encoder', 'BERT or CLIP'),
-         ('Fusion', 'image regions ↔ words'), None, ('Box head', 'box + score per region'),
-         'boxes with scores; best above threshold, else no target'),
-        ('Vision-language models: Florence-2, LocateAnything, Gemma, Qwen, Opus, GPT',
-         ('Vision encoder', 'ViT'), ('Text prompt', 'tokens'),
-         ('Projector', 'image → tokens'), None, ('Language model', 'reads image + prompt'),
-         'text answer: box as JSON, or [ ] if absent'),
-        ('SAM 2 tracker [1]: box once, then a mask in every frame',
-         ('Image encoder', 'Hiera, every frame'), ('Memory bank', 'past frames + masks'),
-         ('Memory attention', 'frame ↔ memory'), ('Prompt encoder', 'box, once'),
-         ('Mask decoder', 'mask + score'), 'mask in every frame → features for IBVS'),
-    ]
-    lane, full = 0.42, 0.94
-    for i, (label, top_in, low_in, mid_top, mid_low, head, out) in enumerate(rows):
-        y = TOP + i * 1.36
-        text(s, LEFT, y, WIDTH, 0.28, label, size=12)
-        y += 0.32
-        ylow = y + full - lane
-        block(s, 0.3, y, 1.9, lane, *top_in)
-        block(s, 0.3, ylow, 1.9, lane, *low_in)
-        if mid_low:
-            block(s, 2.6, y, 1.6, lane, *mid_top)
-            block(s, 2.6, ylow, 1.6, lane, *mid_low)
-            arrow(s, 2.2, y + lane / 2, 2.6, y + lane / 2)
-            arrow(s, 2.2, ylow + lane / 2, 2.6, y + lane)
-            arrow(s, 4.2, y + lane / 2, 4.6, y + lane / 2)
-            arrow(s, 4.2, ylow + lane / 2, 4.6, ylow + lane / 2)
-        elif i == 0:
-            block(s, 2.6, y, 1.6, full, *mid_top)
-            arrow(s, 2.2, y + lane / 2, 2.6, y + lane / 2)
-            arrow(s, 2.2, ylow + lane / 2, 2.6, ylow + lane / 2)
-            arrow(s, 4.2, y + full / 2, 4.6, y + full / 2)
-        else:
-            block(s, 2.6, y, 1.6, lane, *mid_top)
-            arrow(s, 2.2, y + lane / 2, 2.6, y + lane / 2)
-            arrow(s, 4.2, y + lane / 2, 4.6, y + lane / 2)
-            arrow(s, 2.2, ylow + lane / 2, 4.6, ylow + lane / 2)
-        block(s, 4.6, y, 2.0, full, *head)
-        arrow(s, 6.6, y + full / 2, 7.0, y + full / 2)
-        text(s, 7.05, y + full / 2 - 0.25, 2.65, 0.5, out, size=12)
+    figure(s, DOCS / 'slides/fig_arch_grounding_dino.png', LEFT, TOP,
+           'Fig. 4: Grounding DINO [12].', h=3.75)
+    figure(s, DOCS / 'slides/fig_arch_florence2.png', 3.4, TOP, 'Fig. 5: Florence-2 [15], '
+           'a VLM.', w=3.6)
+    figure(s, DOCS / 'slides/fig_arch_sam2.png', 3.4, 3.1, 'Fig. 6: SAM 2 [1].', w=5.8)
+    text(s, 7.25, TOP, 2.45, 2.2, [
+        'Detector: text and image encoded separately, fused, boxes with scores',
+        'VLM: image as tokens, answer as text with box coordinates',
+        'SAM 2: box once, a memory of past frames carries the mask'], size=11, gap=6)
 
 
 def slide_models(prs):
@@ -852,7 +820,7 @@ def slide_ranking(prs):
     rows, front = _ranking()
     path = FIG / 'model_pareto.png'
     _pareto_figure(rows, front, path)
-    figure(s, path, LEFT, TOP, 'Fig. 4: Correct cases over time per call; blue: best '
+    figure(s, path, LEFT, TOP, 'Fig. 7: Correct cases over time per call; blue: best '
            'trade-off.', w=5.4)
     table_rows = [['#', 'Model', 'Correct', 'Time']]
     for i, (name, t, c, _) in enumerate(rows, 1):
@@ -975,7 +943,7 @@ def slide_model_errors(prs):
         'Likely cause, not tested: web images show these objects mostly from the side, the wrist '
         'camera looks straight down. We train nothing; every model is used as published. Every '
         'call is saved with its image and box.'))
-    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 5: Model input and returned box, '
+    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 8: Model input and returned box, '
            'water bottle and metal can.', h=3.75)
     bullets(s, [
         'Top view: can and cup appear as discs, the bottle as a white cap',
