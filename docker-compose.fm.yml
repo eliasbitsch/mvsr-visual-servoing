@@ -87,6 +87,9 @@ services:
       - VS_VLM_URL=${VS_VLM_URL:-http://localhost:11435/v1}
     volumes:
       - ./student_ws:/ws/student
+      # viz_relay builds the 3D scene from the current world, including the added objects
+      - ./vs_sim/models:/ws/install/vs_sim/share/vs_sim/models:ro
+      - ./vs_sim/worlds:/ws/install/vs_sim/share/vs_sim/worlds:ro
     command:
       - bash
       - -lc

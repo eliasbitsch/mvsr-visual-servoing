@@ -2,6 +2,8 @@
 
 Requests on /vs/demo_request (std_msgs/String, JSON):
   {"id": "...", "action": "run", "target": "blue_box", "prompt": "blue box", "trap": false}
+  {"id": "...", "action": "run", "prompt": "the april tag"}  (own words: no target, the model
+                                                              searches the overview)
   {"id": "...", "action": "model", "detector": "vlm", "model": "claude-opus-5-5"}
   {"id": "...", "action": "disturb", "target": "blue_box", "occlusion": 0.3, "light": 1.0}
   {"id": "...", "action": "overview"}  (camera above all objects)
@@ -15,6 +17,7 @@ session's servo runs.
     ros2 run vs_evaluation demo_server
 """
 import json
+import math
 import time
 import traceback
 
@@ -49,8 +52,22 @@ def checked(target):
     return target
 
 
+def _plain(obj):
+    """JSON-safe copy: numpy scalars as Python numbers, NaN (no ground truth) as null, because
+    the browser's JSON.parse rejects NaN."""
+    if isinstance(obj, dict):
+        return {k: _plain(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_plain(v) for v in obj]
+    if hasattr(obj, 'item'):
+        obj = obj.item()
+    if isinstance(obj, float) and math.isnan(obj):
+        return None
+    return obj
+
+
 def _json(obj):
-    return json.dumps(obj, default=lambda o: o.item() if hasattr(o, 'item') else str(o))
+    return json.dumps(_plain(obj), default=str)
 
 
 class DemoServer:
@@ -98,6 +115,8 @@ class DemoServer:
 
     def handle(self, req):
         action = req.get('action')
+        if action == 'run' and not req.get('target'):  # own words: the model picks the object
+            return self.demo.run_free(req['prompt'])
         if action == 'run':
             return self.demo.run(checked(req.get('target')), req['prompt'],
                                  trap=bool(req.get('trap')))

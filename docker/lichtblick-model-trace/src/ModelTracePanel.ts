@@ -174,7 +174,7 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
           ${KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
       </div>
       <div class="mc-row">
-        <input class="mc-prompt" placeholder="what should the robot look for?" />
+        <input class="mc-prompt" placeholder="your words: the model searches all objects" />
         <button type="submit">Run</button>
         <button type="button" class="mc-overview" title="camera above all objects">Above objects</button>
       </div>
@@ -269,10 +269,14 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
     draw();
   };
 
-  // The prompt follows target and kind; "own words" leaves the field to the user
+  // Plain, description and trap prompts come with the target; "own words" has no target: the
+  // text field appears and the model searches all objects for what is typed
   const fillPrompt = () => {
+    const own = kindSel.value === "custom";
+    targetSel.style.display = own ? "none" : "";
+    input.style.display = own ? "" : "none";
     const t = status?.targets[targetSel.value];
-    if (kindSel.value === "custom") {
+    if (own) {
       input.value = "";
       input.focus();
     } else if (t) {
@@ -288,6 +292,7 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
   };
   targetSel.onchange = fillPrompt;
   kindSel.onchange = fillPrompt;
+  fillPrompt();
 
   select.onchange = () => {
     const m = menu[Number(select.value)];
@@ -317,12 +322,13 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
     if (!text) {
       return;
     }
-    if (!canPublish || !status || !targetSel.value) {
+    const own = kindSel.value === "custom";
+    if (!canPublish || !status || (!own && !targetSel.value)) {
       // No demo server: the prompt still starts a fresh detection in the current view
       context.setParameter?.(`${NODE}.prompt`, text);
       say("demo server not running: detection only, the arm does not move");
     } else {
-      send("run", { target: targetSel.value, prompt: text, trap: kindSel.value === "trap" });
+      send("run", own ? { prompt: text } : { target: targetSel.value, prompt: text, trap: kindSel.value === "trap" });
     }
     push({ kind: "user", text, time: Date.now() / 1000 });
     lastPrompt = text;

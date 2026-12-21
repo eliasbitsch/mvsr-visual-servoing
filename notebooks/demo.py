@@ -122,14 +122,13 @@ def _(btn_overview, btn_run, mo, run_prompt, simple_custom, simple_kind, simple_
         'description': 'only a model that understands the description finds the target',
         'trap': ('right answer: nothing found, the robot does not move. A detector tends to '
                  'return the closest match instead'),
-        'custom': ('the arm looks at the chosen target; the model gets your words. Describe '
-                   'it, or name something that is not there and see if the model refuses. The '
-                   'ground-truth error is measured to the chosen target, so it shows when the '
-                   'model picked a different object'),
+        'custom': ('no target: the arm goes above all objects and the model searches them for '
+                   'your words, then the arm servos onto what it found. On one of the six '
+                   'objects the ground-truth error is shown, elsewhere (e.g. the ArUco marker) '
+                   'only the feature error'),
     }[simple_kind.value]
-    _controls = [simple_target, simple_kind]
-    if simple_kind.value == 'custom':
-        _controls.append(simple_custom)
+    _controls = ([simple_kind, simple_custom] if simple_kind.value == 'custom'
+                 else [simple_target, simple_kind])
     mo.vstack([
         mo.md('## Live demo'),
         mo.hstack([simple_model, mo.vstack(_controls),
@@ -148,8 +147,11 @@ def _(btn_overview, btn_run, mo, run_prompt, simple_custom, simple_kind, simple_
 def _(btn_run, mo, run_prompt, server, set_tick, simple_kind, simple_target):
     mo.stop(not btn_run.value)
     with mo.status.spinner(title=f'"{run_prompt}": model, reference, start, servo ...'):
-        _kind, _text = server.request('run', target=simple_target.value, prompt=run_prompt,
-                                      trap=simple_kind.value == 'trap')
+        if simple_kind.value == 'custom':  # no target: the model searches all objects
+            _kind, _text = server.request('run', prompt=run_prompt)
+        else:
+            _kind, _text = server.request('run', target=simple_target.value, prompt=run_prompt,
+                                          trap=simple_kind.value == 'trap')
     set_tick(lambda t: t + 1)
     _style = {'servo': 'success', 'none': 'success' if simple_kind.value == 'trap' else 'warn',
               'trap': 'danger', 'error': 'danger'}

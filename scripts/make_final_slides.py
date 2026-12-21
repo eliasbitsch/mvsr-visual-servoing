@@ -425,18 +425,25 @@ def slide_control(prs):
 def slide_method(prs):
     s = new_slide(prs, 'Evaluation protocol', ELIAS, (
         'Closed loop: as in ViT-VS a run succeeds when it converges and removes more than 90 '
-        'percent of its start error. Offline: Acc@0.5 and mIoU as on RefCOCO; N-acc as in '
+        'percent of its start error. The reference pose 0.30 m above the object is only where '
+        'the reference image is taken; the controller never sees it and servos on the image '
+        'alone. Gazebo gives the pose afterwards as ground truth, so the end error is a camera '
+        'pose error in millimetres and degrees, as in ViT-VS and CNS. An image-only error is '
+        'weaker: under occlusion the image error is zero while the camera is 18 mm too high. '
+        'Offline: Acc@0.5 and mIoU as on RefCOCO; N-acc as in '
         'gRefCOCO / GREC for prompts naming an absent object. Wilson intervals on all rates.'))
     drop_body(s)
     rows = [['Metric', 'Definition', 'Source'],
             ['Success rate', 'converged and error reduced by > 90 %', 'ViT-VS [7]'],
-            ['End error', 'mean ± sd [mm, deg], ground truth from Gazebo', 'ViT-VS [7]'],
+            ['End error', 'camera pose to reference pose, mean ± sd [mm, deg]', 'ViT-VS [7]'],
             ['Length ratio', 'camera path / straight line', 'ViT-VS [7]'],
             ['Acc@0.5, mIoU', 'box overlap with ground truth (offline)', 'RefCOCO [8]'],
             ['N-acc', 'rejects prompts of absent objects', 'gRefCOCO [9], GREC [10]'],
             ['95 % CI', 'Wilson score interval', 'Wilson [11]']]
     table(s, LEFT, TOP + 0.1, [1.6, 4.9, 2.4], rows, size=13, row_h=0.36)
     text(s, LEFT, 3.6, WIDTH, 1.2, [
+        'Reference pose: where the reference image is taken. The controller only sees the '
+        'image; Gazebo measures the pose error afterwards',
         'Closed loop: 6 objects, 8 start poses, 3 prompt levels (plain, description, trap)',
         'Offline benchmark: recorded camera frames, 14 prompts per level and model',
         'Conditions: light 30-150 %, occlusion 20 % and 40 %, target removed during the run'],

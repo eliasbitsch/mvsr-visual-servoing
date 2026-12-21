@@ -464,22 +464,75 @@ class Demo(Recorder):
         return 'servo', (f'{row["outcome"]}, end error {row["pos error [mm]"]} mm'
                          f'{", success" if row["success"] else ""}')
 
-    def overview(self, above=0.15):
+    def overview(self, above=0.22):
         """Camera over the middle of all six objects, `above` higher than the reference distance
-        (about 0.55 m over the table), turned 90 deg so that the long side of the image runs
+        (about 0.6 m over the table), turned 90 deg so that the long side of the image runs
         along the row of objects: every object is in view."""
         self.call('stop')
         centre = np.mean([self.mover.target_in_world(t)[:3, 3] for t in ALL_TARGETS], axis=0)
         T_world_centre = np.eye(4)
         T_world_centre[:3, 3] = centre
-        goal = tg.camera_goal_in_world(self.mover.cfg, T_world_centre, [0, 0, above, 0, 0, 90])
-        q, ok = self.mover.chain.ik(goal, Q_HOME, max_iter=3000)
-        if not ok:
-            raise RuntimeError('no joint solution for the overview pose')
-        self.mover.trajectory_mode()
-        self.mover.move_joints(q)
+        self.view = tg.camera_goal_in_world(self.mover.cfg, T_world_centre,
+                                            [0, 0, above, 0, 0, 90])
+        self._move_camera(self.view)
         self.target = None
         return 'overview', 'camera above all objects'
+
+    def _move_camera(self, T_world_camera, velocity=False):
+        q, ok = self.mover.chain.ik(T_world_camera, Q_HOME, max_iter=3000)
+        if not ok:
+            raise RuntimeError('no joint solution for this camera pose')
+        self.mover.trajectory_mode()
+        self.mover.move_joints(q)
+        if velocity:  # the servo loop needs the velocity controller
+            self.mover.sleep(0.5)
+            self.mover.velocity_mode()
+
+    def _table_point(self, u, v):
+        """World point seen at pixel (u, v) from the overview, on the plane of the object tops."""
+        K = np.array(self.K).reshape(3, 3)
+        R, t = self.view[:3, :3], self.view[:3, 3]
+        ray = R @ np.linalg.solve(K, [u, v, 1.0])
+        z = np.mean([self.mover.target_in_world(n)[2, 3] for n in ALL_TARGETS])
+        return t + (z - t[2]) / ray[2] * ray
+
+    def run_free(self, prompt):
+        """Own words, no target chosen: the model searches the overview, the arm servos onto
+        what it found. On one of the six objects this is a normal run with ground truth;
+        anywhere else (e.g. the ArUco marker) it servos without a ground-truth error."""
+        self.overview()
+        self.text = prompt
+        self.set_param('prompt', prompt)
+        local = self.loaded_detector() in LOCAL_VLMS
+        if not self.wait_target(prompt, 90.0 if local else 30.0):
+            return 'none', 'Nothing found in the overview, the robot stays.'
+        f = None
+        while not (f and f.valid and f.prompt == prompt):  # wait_target consumed the last one
+            self.feat = None
+            self.spin_for(0.1)
+            f = self.feat
+        p = self._table_point(f.u, f.v)
+        near = min(ALL_TARGETS, key=lambda n: np.linalg.norm(
+            self.mover.target_in_world(n)[:2, 3] - p[:2]))
+        if np.linalg.norm(self.mover.target_in_world(near)[:2, 3] - p[:2]) < 0.05:
+            kind, text = self.run(near, prompt)
+            return kind, f'found the {ALL_TARGETS[near][0]}: {text}'
+        T_world_found = np.eye(4)
+        T_world_found[:3, 3] = p
+        cfg = self.mover.cfg
+        self._move_camera(tg.camera_goal_in_world(cfg, T_world_found))
+        if not self.wait_target(prompt, 30.0):
+            return 'none', 'Lost it in the closer view, the robot stays.'
+        self.capture_reference()
+        start = tg.start_offsets(cfg)[1]
+        self._move_camera(tg.camera_goal_in_world(cfg, T_world_found, start['offset']),
+                          velocity=True)
+        self.start_name = start['name']
+        if not self.wait_target(prompt, 40.0):
+            return 'none', 'Lost it at the start pose, the robot stays.'
+        row = self.servo()
+        return 'servo', (f'not one of the six objects; {row["outcome"]}, feature error '
+                         f'{row["feature error"]} (no ground truth for this object)')
 
     def select_model(self, name, model=''):
         """Load a model unless it is loaded already; anything but a local VLM frees llama-server
@@ -618,11 +671,15 @@ class Demo(Recorder):
 
     def _summary(self, outcome, conv):
         df, g = self.last, getattr(self, 'gt_final', None) or self.gt or [math.nan] * 8
-        rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], ALL_TARGETS[self.target][1]))
+        if self.target is None:  # own words, not one of the six objects: no ground truth
+            g = [math.nan] * 8
+            rot, ok = math.nan, conv is not None
+        else:
+            rot = math.degrees(symmetric_rot_err(g[3], g[4], g[5], ALL_TARGETS[self.target][1]))
+            ok = series_success(df, conv is not None, self.target)
         last = df.iloc[-1]
         feat_err = math.sqrt(sum(last[c] ** 2 for c in ['e_x', 'e_y', 'e_area', 'e_angle']
                                  if not math.isnan(last[c])))
-        ok = series_success(df, conv is not None, self.target)
         cam = df[['cam_x', 'cam_y', 'cam_z']].dropna().values
         path = float(np.linalg.norm(np.diff(cam, axis=0), axis=1).sum()) if len(cam) > 1 else 0.0
         v_max = float(np.linalg.norm(df[['v_x', 'v_y', 'v_z']].fillna(0).values, axis=1).max())
