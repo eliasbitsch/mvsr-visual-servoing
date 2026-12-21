@@ -34,6 +34,7 @@ CLOCK_RATE = 15.0
 TF_RATE = 15.0
 POSE_RATE = 15.0
 MENU_PERIOD_S = 30.0  # a VLM server started later shows up in the list after this long
+MENU_REPEAT_S = 3.0   # the bridge does not replay latched messages to a browser that joins later
 MENU_KEYS = ['dino_tiny', 'dino_base', 'owlv2', 'florence2', 'yolo_world', 'locate_anything',
              'gemma4_e4b', 'qwen4_35b', 'opus55', 'astra63', 'sol62', 'astra62']
 
@@ -122,18 +123,20 @@ def main():
     # Model list of the Lichtblick prompt bar: the same catalog and labels as the demo app
     # (name, parameters, time per call on our RTX 3080 Ti); VLMs only while their server runs
     menu_pub = node.create_publisher(String, '/vs/model_menu', latched)
-    menu_state = {'last': None}
+    menu_state = {'text': '[]'}
 
-    def publish_menu():
+    def check_menu():
         items = [{'label': label, 'detector': det, 'model': model}
                  for label, (det, model) in menu(MENU_KEYS, served_models(timeout=1.0)).items()]
-        text = json.dumps(items)
-        if text != menu_state['last']:
-            menu_pub.publish(String(data=text))
-            menu_state['last'] = text
+        menu_state['text'] = json.dumps(items)
+        send_menu()
 
-    publish_menu()
-    node.create_timer(MENU_PERIOD_S, publish_menu)
+    def send_menu():
+        menu_pub.publish(String(data=menu_state['text']))
+
+    check_menu()
+    node.create_timer(MENU_PERIOD_S, check_menu)
+    node.create_timer(MENU_REPEAT_S, send_menu)
 
     pose_pub = node.create_publisher(Float64MultiArray, '/vs/pose_error_viz', 10)
     pose = {}

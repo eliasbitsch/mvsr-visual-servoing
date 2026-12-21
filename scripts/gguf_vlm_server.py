@@ -46,7 +46,7 @@ def main():
     cmd = [LLAMA_SERVER, '-m', str(GGUF_DIR / weights), '--mmproj', str(GGUF_DIR / mmproj),
            '--device', args.device, '-ngl', '999', '-fa', 'on', '--jinja',
            '-c', str(args.ctx), '-np', '1', *extra,
-           '--host', '127.0.0.1', '--port', str(PORT), '--alias', args.model]
+           '--host', '::1', '--port', str(PORT), '--alias', args.model]
     raise SystemExit(subprocess.call(cmd))
 
 

@@ -17,6 +17,8 @@ import rclpy
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, CompressedImage
 from std_msgs.msg import String
+from vs_sim import targets as tg
+from vs_sim.check_start_configs import Q_HOME
 from vs_sim.motion import RobotMover
 
 from vs_evaluation.error_metrics import REDUCTION, series_success
@@ -27,6 +29,7 @@ from vs_evaluation.run_eval import (ALL_TARGETS, SERIES_FIELDS, Recorder, move_m
 # Perception frames per second (SAM 2 only as often as needed): the controller runs at 30 Hz on
 # the newest features, 5 Hz were enough to converge; standing still needs even less
 IDLE_RATE, SERVO_RATE = 2.0, 5.0
+LOCAL_VLMS = ('gemma-4-e4b', 'qwen4-35b-a3b')
 
 
 # Page for Demo.serve_trace: fetches the model trace every second, redraws only when it changed
@@ -144,10 +147,10 @@ def _outcome(t, esc):
 
 class Demo(Recorder):
 
-    def __init__(self):
+    def __init__(self, name='vs_demo'):
         if not rclpy.ok():
             rclpy.init()
-        super().__init__()
+        super().__init__(name)
         self.debug_jpeg = None
         # The perception node encodes this only while someone subscribes
         self.create_subscription(CompressedImage, '/vs/debug_image/compressed',
@@ -166,7 +169,7 @@ class Demo(Recorder):
         self.create_subscription(String, '/vs/detector_trace', self._on_trace, latched)
         self.create_subscription(CompressedImage, '/vs/detector_input/compressed',
                                  self._on_trace_image, latched)
-        self.mover = RobotMover(name='vs_demo_mover')
+        self.mover = RobotMover(name=f'{name}_mover')
         self.mover.ready()
         self.check_sim_clock()
         self.target = None
@@ -438,6 +441,71 @@ class Demo(Recorder):
         self.show()
         return found
 
+    def run(self, target, prompt, trap=False):
+        """One live-demo run: reference view + detection, capture, start S2, servo back.
+
+        Returns (kind, text): kind 'servo' after a servo run, 'none' when the model found
+        nothing, 'trap' when it returned a box for an object that is not there.
+        """
+        found = self.reference(target, prompt=prompt)
+        if not found and self.loaded_detector() in LOCAL_VLMS:
+            # local VLMs: loading plus the first call can take longer than the 30 s above
+            found = self.wait_target(prompt, 60.0)
+        if not found:
+            msg = ('Correct: this object is not in the scene.' if trap
+                   else 'The model missed the target.')
+            return 'none', f'Nothing found, the robot stays. {msg}'
+        if trap:
+            return 'trap', ('The model returned a box for an object that is not there. The '
+                            'robot would servo onto the wrong object, so the run stops here.')
+        self.capture_reference()
+        self.go_start(2)
+        row = self.servo()
+        return 'servo', (f'{row["outcome"]}, end error {row["pos error [mm]"]} mm'
+                         f'{", success" if row["success"] else ""}')
+
+    def overview(self, above=0.15):
+        """Camera over the middle of all six objects, `above` higher than the reference distance
+        (about 0.55 m over the table), turned 90 deg so that the long side of the image runs
+        along the row of objects: every object is in view."""
+        self.call('stop')
+        centre = np.mean([self.mover.target_in_world(t)[:3, 3] for t in ALL_TARGETS], axis=0)
+        T_world_centre = np.eye(4)
+        T_world_centre[:3, 3] = centre
+        goal = tg.camera_goal_in_world(self.mover.cfg, T_world_centre, [0, 0, above, 0, 0, 90])
+        q, ok = self.mover.chain.ik(goal, Q_HOME, max_iter=3000)
+        if not ok:
+            raise RuntimeError('no joint solution for the overview pose')
+        self.mover.trajectory_mode()
+        self.mover.move_joints(q)
+        self.target = None
+        return 'overview', 'camera above all objects'
+
+    def select_model(self, name, model=''):
+        """Load a model unless it is loaded already; anything but a local VLM frees llama-server
+        (VRAM). Returns False if the model could not be loaded."""
+        ok = True
+        if self.loaded_detector() != (model or name):
+            ok = self.set_detector(name, model)
+        else:
+            self.params['detector'] = model or name
+        if model not in LOCAL_VLMS:
+            self.unload_vlm()
+        return ok
+
+    def disturb(self, target, occlusion=0.0, light=1.0):
+        """Occluder over `target` covering `occlusion` of it, lights at `light`; 0 / 1 = none."""
+        remove_occluder()
+        set_light(light)
+        parts = []
+        if occlusion > 0:
+            spawn_occluder(self.mover.cfg['targets'][target], occlusion)
+            parts.append(f'occlusion {occlusion:.0%}')
+        if light != 1.0:
+            parts.append(f'light {light:.0%}')
+        self.disturbance = ', '.join(parts) or 'none'
+        return self.disturbance
+
     def capture_reference(self):
         """Store the current features as the desired ones (the reference image)."""
         res = self.call('capture_reference')
@@ -649,12 +717,16 @@ class Demo(Recorder):
         def done(state):  # detector_loaded = name|model|device
             want = f'{name}|{model}|'
             return state.startswith(want) and (device in (None, 'auto') or state.endswith(device))
-        t0, state = time.monotonic(), ''
+        t0, state, started = time.monotonic(), '', False
         while time.monotonic() - t0 < timeout:
             fut = self.get_cli.call_async(GetParameters.Request(names=['detector_loaded']))
             rclpy.spin_until_future_complete(self, fut, timeout_sec=5.0)
             state = fut.result().values[0].string_value if fut.result() else ''
-            if done(state) or state.startswith('failed'):
+            started = started or state.startswith('loading')
+            # A 'failed' from an earlier switch stays until the node starts this one: before
+            # 21.12. one failed cloud switch made every later switch fail at once
+            failed = state.startswith('failed') and (started or time.monotonic() - t0 > 15.0)
+            if done(state) or failed:
                 break
             self.spin_for(1.0)
         if not done(state):
@@ -678,6 +750,8 @@ class Demo(Recorder):
         fut = self.get_cli.call_async(GetParameters.Request(names=['detector_loaded']))
         rclpy.spin_until_future_complete(self, fut, timeout_sec=5.0)
         state = fut.result().values[0].string_value if fut.result() else ''
+        if state.startswith(('loading', 'failed')):
+            return ''
         name, model = (state.split('|') + ['', ''])[:2]
         return model or name
 

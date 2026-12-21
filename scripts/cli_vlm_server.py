@@ -3,11 +3,9 @@
 detector:=vlm.
 
 claude-* models go to the Claude Code CLI, gpt-* models to the Codex CLI (both logged in with
-the subscription). Runs on the host (where the CLIs are logged in), not in the container. With
-WSL mirrored networking the container reaches it on localhost:
+the subscription). Runs on the host (where the CLIs are logged in), not in the container, and
+listens on [::1] only; scripts/vlm_gateway.py starts it and forwards the container's calls:
     python scripts/cli_vlm_server.py            # port 11436
-    ros2 launch vs_bringup servo.launch.py detector:=vlm  (VS_VLM_URL=http://localhost:11436/v1,
-                                                           VS_VLM_MODEL=claude-opus-5-5)
 Each request is one non-interactive CLI call (several seconds, counts against the subscription),
 so only use it with a long detector_period.
 """
@@ -17,6 +15,7 @@ import json
 import subprocess
 import os
 import shutil
+import socket
 import tempfile
 import threading
 import time
@@ -145,8 +144,10 @@ def main():
                 time.sleep(10)
             os._exit(0)
         threading.Thread(target=watchdog, daemon=True).start()
-    # Single-threaded on purpose: parallel CLI calls only burn quota
-    HTTPServer(('127.0.0.1', args.port), Handler).serve_forever()
+    # Single-threaded on purpose: parallel CLI calls only burn quota. IPv6 loopback: with WSL
+    # mirrored networking and Docker running, Windows refuses connections to 127.0.0.1
+    HTTPServer.address_family = socket.AF_INET6
+    HTTPServer(('::1', args.port), Handler).serve_forever()
 
 
 if __name__ == '__main__':

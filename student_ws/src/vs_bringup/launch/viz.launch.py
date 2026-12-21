@@ -25,7 +25,9 @@ def generate_launch_description():
                               # tracking status panel (text, ~10 Hz)
                               '^/vs/track_status$',
                               # chat panel: model list of the prompt bar
-                              '^/vs/model_menu$']}],
+                              '^/vs/model_menu$',
+                              # live-demo controls: state of the demo server
+                              '^/vs/demo_status$']}],
              remappings=[('/clock', '/vs/clock_viz')]),
         Node(package='vs_bringup', executable='viz_relay.py', output='screen'),
     ])

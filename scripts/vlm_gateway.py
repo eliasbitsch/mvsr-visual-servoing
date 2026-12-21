@@ -18,6 +18,7 @@ Gemma 4 gets thinking switched on unless the request says otherwise (chat_templa
 import argparse
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -32,8 +33,10 @@ sys.path.insert(0, str(SCRIPTS))
 import cli_vlm_server  # noqa: E402
 import gguf_vlm_server  # noqa: E402
 
-GGUF_URL = f'http://127.0.0.1:{gguf_vlm_server.PORT}'
-CLI_URL = 'http://127.0.0.1:11436'
+# The local servers listen on IPv6 loopback: with WSL mirrored networking and Docker running,
+# Windows refuses connections to 127.0.0.1 (WSAEACCES)
+GGUF_URL = f'http://[::1]:{gguf_vlm_server.PORT}'
+CLI_URL = 'http://[::1]:11436'
 OLLAMA_URL = 'http://127.0.0.1:11434'
 THINKING_DEFAULT = {'gemma-4-e4b'}
 OWNER = 'vs-gateway'  # vlm.py calls /v1/load only on servers that list models with this owner
@@ -117,7 +120,23 @@ def all_models():
     return list(gguf_vlm_server.MODELS) + list(cli_vlm_server.MODELS)
 
 
+def own_addresses():
+    """Addresses of this computer. WSL (mirrored networking) reaches the gateway reliably only
+    through the host's LAN address, so it listens on all interfaces; requests from other
+    computers are refused, they would run the CLI models on this user's account."""
+    infos = socket.getaddrinfo(socket.gethostname(), None)
+    return {'127.0.0.1', '::1'} | {i[4][0] for i in infos}
+
+
 class Handler(BaseHTTPRequestHandler):
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if self.client_address[0] not in own_addresses():
+            self.send_error(403, 'only requests from this computer')
+            return False
+        return True
+
     def _send(self, code, obj):
         data = json.dumps(obj).encode()
         self.send_response(code)

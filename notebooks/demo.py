@@ -10,7 +10,10 @@ def _():
     import pandas as pd
     from vs_evaluation.bench_detectors import PROMPTS
     from vs_evaluation.demo import Demo
-    from vs_evaluation.run_eval import HARD_PROMPTS, TARGETS
+    # All six objects of the world: the four lab targets and the two added ones (water bottle,
+    # metal can), with their description and trap prompts
+    from vs_evaluation.run_eval import ALL_HARD_PROMPTS as HARD_PROMPTS
+    from vs_evaluation.run_eval import ALL_TARGETS as TARGETS
     return Demo, HARD_PROMPTS, PROMPTS, TARGETS, mo, pd
 
 
@@ -30,10 +33,15 @@ def _(mo):
 
 @app.cell
 def _(Demo, mo):
-    demo = Demo()
+    from vs_evaluation.demo_server import DemoClient
+    demo = Demo('vs_demo_notebook')
+    # The live demo runs in the demo server (vs-demo container), the same backend the Lichtblick
+    # panel drives; this notebook only sends requests to it. The Advanced part below uses its
+    # own Demo for single steps and plots
+    server = DemoClient(demo)
     # Bumped after every action, so status card and session table refresh
     get_tick, set_tick = mo.state(0)
-    return demo, get_tick, set_tick
+    return demo, get_tick, server, set_tick
 
 
 @app.cell
@@ -47,15 +55,19 @@ def _():
 
 
 @app.cell
-def _(by_key, menu, menu_label, mo, served):
+def _(TARGETS, by_key, menu, menu_label, mo, served):
     # The live demo in three choices; everything else is under "Advanced" further down
     simple_model = mo.ui.radio(
         options=menu(['dino_tiny', 'gemma4_e4b', 'qwen4_35b', 'opus55', 'astra63'], served),
         value=menu_label(by_key('dino_tiny')), label='**1. Model**')
     simple_target = mo.ui.dropdown(
-        options={'blue box': 'blue_box', 'red can': 'red_can', 'green cup': 'green_cup',
-                 'yellow ball': 'yellow_ball'},
+        options={('water bottle (transparent)' if _t == 'water_bottle' else _p): _t
+                 for _t, (_p, _) in TARGETS.items()},
         value='blue box', label='target')
+    # Disturbances, applied as soon as a slider is released (as in the evaluation)
+    simple_occlusion = mo.ui.slider(0, 0.6, step=0.1, value=0, label='occlusion of the target',
+                                    show_value=True)
+    simple_light = mo.ui.slider(0.1, 1.5, step=0.1, value=1.0, label='light', show_value=True)
     simple_kind = mo.ui.radio(options={
         'plain: name and colour': 'plain',
         'description: neither name nor colour': 'description',
@@ -65,21 +77,28 @@ def _(by_key, menu, menu_label, mo, served):
     simple_custom = mo.ui.text(placeholder='e.g. the thing you could drink from',
                                label='own prompt', full_width=True)
     btn_run = mo.ui.run_button(label='3. Run: find the target, then servo', kind='success')
-    return btn_run, simple_custom, simple_kind, simple_model, simple_target
+    btn_overview = mo.ui.run_button(label='Above objects: camera over all six')
+    return (btn_overview, btn_run, simple_custom, simple_kind, simple_light, simple_model,
+            simple_occlusion, simple_target)
 
 
 @app.cell
-def _(demo, mo, set_tick, simple_model):
-    # Choosing a model loads it; anything but a local VLM frees the local VLM (VRAM) again
+def _(mo, server, set_tick, simple_model):
+    # Choosing a model loads it in the demo server; anything but a local VLM frees the local VLM
     _name, _model = simple_model.value
-    if demo.loaded_detector() != (_model or _name):
-        with mo.status.spinner(title=f'loading {_model or _name} ...'):
-            demo.set_detector(_name, _model)
-    else:  # already loaded, maybe switched elsewhere: the status card follows the node
-        demo.params['detector'] = _model or _name
+    with mo.status.spinner(title=f'loading {_model or _name} ...'):
+        _kind, _text = server.request('model', detector=_name, model=_model)
     set_tick(lambda t: t + 1)
-    if _model not in ('gemma-4-e4b', 'qwen4-35b-a3b'):
-        demo.unload_vlm()
+    mo.stop(_kind == 'error', mo.callout(mo.md(f'**{_text}**'), kind='warn'))
+    return
+
+
+@app.cell
+def _(server, set_tick, simple_light, simple_occlusion, simple_target):
+    # Occluder over the chosen target and light level; both stay until changed here
+    server.request('disturb', target=simple_target.value, occlusion=simple_occlusion.value,
+                   light=simple_light.value)
+    set_tick(lambda t: t + 1)
     return
 
 
@@ -96,7 +115,8 @@ def _(HARD_PROMPTS, TARGETS, simple_custom, simple_kind, simple_target):
 
 
 @app.cell
-def _(btn_run, mo, run_prompt, simple_custom, simple_kind, simple_model, simple_target):
+def _(btn_overview, btn_run, mo, run_prompt, simple_custom, simple_kind, simple_light,
+      simple_model, simple_occlusion, simple_target):
     _expect = {
         'plain': 'the model finds the target, SAM 2 tracks it, IBVS servos the arm onto it',
         'description': 'only a model that understands the description finds the target',
@@ -112,61 +132,69 @@ def _(btn_run, mo, run_prompt, simple_custom, simple_kind, simple_model, simple_
         _controls.append(simple_custom)
     mo.vstack([
         mo.md('## Live demo'),
-        mo.hstack([simple_model, mo.vstack(_controls)],
+        mo.hstack([simple_model, mo.vstack(_controls),
+                   mo.vstack([mo.md('**Disturbance**'), simple_occlusion, simple_light])],
                   justify='start', gap=4),
         mo.md(f'Prompt sent to the model: **"{run_prompt}"**  \n*Expected:* {_expect}.'),
-        btn_run,
+        mo.hstack([btn_run, btn_overview], justify='start'),
         mo.md('*Run = drive to the reference view, let the model find the target, capture that '
               'view as the reference, move to start S2 (5 cm, 30 deg off), servo back. '
-              'Robot and camera live in Lichtblick, the model\'s answer below.*'),
+              'The same controls are in the Lichtblick panel; both drive the demo server.*'),
     ])
     return
 
 
 @app.cell
-def _(btn_run, demo, mo, run_prompt, set_tick, simple_kind, simple_model, simple_target):
+def _(btn_run, mo, run_prompt, server, set_tick, simple_kind, simple_target):
     mo.stop(not btn_run.value)
-    _trap = simple_kind.value == 'trap'
-    _found = demo.reference(simple_target.value, prompt=run_prompt)
-    if not _found and simple_model.value[1] in ('gemma-4-e4b', 'qwen4-35b-a3b'):
-        # local VLMs: loading plus the first call can take longer than the 30 s above
-        _found = demo.wait_target(run_prompt, 60.0)
+    with mo.status.spinner(title=f'"{run_prompt}": model, reference, start, servo ...'):
+        _kind, _text = server.request('run', target=simple_target.value, prompt=run_prompt,
+                                      trap=simple_kind.value == 'trap')
     set_tick(lambda t: t + 1)
-    if not _found:
-        _why = ('Correct: this object is not in the scene.' if _trap
-                else 'The model missed the target.')
-        mo.stop(True, mo.callout(mo.md('**Nothing found, the robot stays.** ' + _why),
-                                 kind='success' if _trap else 'warn'))
-    if _trap:
-        mo.stop(True, mo.callout(mo.md(
-            '**The model returned a box for an object that is not there.** The robot would servo '
-            'onto the wrong object, so the run stops here.'), kind='danger'))
-    demo.capture_reference()
-    demo.go_start(2)
-    demo.servo()
-    set_tick(lambda t: t + 1)
+    _style = {'servo': 'success', 'none': 'success' if simple_kind.value == 'trap' else 'warn',
+              'trap': 'danger', 'error': 'danger'}
+    mo.callout(mo.md(f'**{_text}**'), kind=_style.get(_kind, 'info'))
     return
 
 
 @app.cell
-def _(demo, get_tick, mo):
+def _(btn_overview, mo, server, set_tick):
+    mo.stop(not btn_overview.value)
+    with mo.status.spinner(title='moving above all objects ...'):
+        _kind, _text = server.request('overview')
+    set_tick(lambda t: t + 1)
+    mo.callout(mo.md(f'**{_text}**'), kind='danger' if _kind == 'error' else 'info')
+    return
+
+
+@app.cell
+def _(mo):
+    # The demo server's state, also when the run was started from Lichtblick
+    status_refresh = mo.ui.refresh(options=['1s', '2s'], default_interval='2s', label='status')
+    return (status_refresh,)
+
+
+@app.cell
+def _(get_tick, mo, server, status_refresh):
     get_tick()
-    _last = demo.history[-1] if demo.history else None
+    status_refresh
+    _s = server.poll(0.05)
+    _hist = _s.get('history') or []
+    _last = _hist[-1] if _hist else None
     _result = ('-' if _last is None else
                f'{"✅" if _last["success"] else "❌"} {_last["pos error [mm]"]} mm')
     mo.vstack([
-        mo.md('## Status'),
+        mo.hstack([mo.md('## Status'), status_refresh], justify='space-between'),
         mo.hstack([
-            mo.stat(demo.params['detector'], label='foundation model', bordered=True),
-            mo.stat(demo.params['tracker'], label='tracker', bordered=True),
-            mo.stat(f'"{demo.text}"' if demo.text else '-', label='prompt in use', bordered=True),
-            mo.stat(demo.target or '-', label='target', bordered=True),
+            mo.stat(_s.get('model') or '-', label='foundation model', bordered=True),
+            mo.stat(_s.get('target') or '-', label='target', bordered=True),
+            mo.stat(_s.get('disturbance') or '-', label='disturbance', bordered=True),
         ], widths='equal'),
         mo.hstack([
-            mo.stat(demo.start_name or '-', label='start configuration', bordered=True),
-            mo.stat(demo.disturbance, label='disturbance', bordered=True),
+            mo.stat('running' if _s.get('busy') else (_s.get('text') or 'no demo server'),
+                    label='demo server', bordered=True),
             mo.stat(_result, label='last servo run', bordered=True),
-            mo.stat(f'{sum(r["success"] for r in demo.history)}/{len(demo.history)}',
+            mo.stat(f'{sum(bool(r["success"]) for r in _hist)}/{len(_hist)}',
                     label='successful runs', bordered=True),
         ], widths='equal'),
     ])
@@ -459,12 +487,14 @@ def _(btn_clear, btn_light, btn_occlude, demo, light, mo, occlusion, set_tick):
 
 
 @app.cell
-def _(demo, get_tick, mo, pd):
+def _(demo, get_tick, mo, pd, server):
     get_tick()
-    mo.stop(not demo.history)
-    _h = pd.DataFrame(demo.history)
+    # Live runs (demo server, also those from Lichtblick) and single steps from Advanced
+    _rows = (server.status.get('history') or []) + demo.history
+    mo.stop(not _rows)
+    _h = pd.DataFrame(_rows)
     mo.vstack([
-        mo.md(f'## Servoing quality, this session: {int(_h.success.sum())}/{len(_h)} with the '
+        mo.md(f'## Servoing quality: {int(_h.success.sum())}/{len(_h)} with the '
               f'error reduced by more than 90 %'),
         _h,
     ])

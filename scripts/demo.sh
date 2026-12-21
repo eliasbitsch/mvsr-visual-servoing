@@ -7,27 +7,42 @@ set -e
 cd "$(dirname "$0")/.."
 export COMPOSE_FILE=${COMPOSE_FILE:-docker-compose.yml:docker-compose.fm.yml:docker-compose.wsl.yml}
 # All VLMs go through scripts/vlm_gateway.py on the Windows host (Qwen/Gemma: llama-server,
-# Opus/Astra: CLI shim); it starts and swaps them when the app's model dropdown asks for one
-GATEWAY=http://localhost:8010/v1
+# Opus/Astra: CLI shim); it starts and swaps them when the app's model dropdown asks for one.
+# Under WSL mirrored networking 127.0.0.1 reaches the host only intermittently once Docker runs
+# (21.12.), the host's own LAN address reliably; so the first address that answers is used
+gateway_url() {
+  local src
+  src=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+  for host in $src 127.0.0.1; do
+    if curl -s -m 2 -o /dev/null "http://$host:8010/v1/models"; then
+      echo "http://$host:8010/v1"
+      return 0
+    fi
+  done
+  return 1
+}
 
 if [ "${1:-}" = stop ]; then
-  docker stop -t 15 vs-marimo vs-fm vs-lab >/dev/null 2>&1 || true
+  docker stop -t 15 vs-marimo vs-demo vs-fm vs-lab >/dev/null 2>&1 || true
   docker compose stop foxglove lichtblick
-  curl -s -m 10 -X POST "$GATEWAY/shutdown" >/dev/null || true
+  GATEWAY=$(gateway_url) && curl -s -m 10 -X POST "$GATEWAY/shutdown" >/dev/null || true
   exit 0
 fi
-if ! curl -s -m 2 -o /dev/null "$GATEWAY/models" && command -v python.exe >/dev/null; then
+if ! GATEWAY=$(gateway_url) && command -v python.exe >/dev/null; then
   echo "starting the VLM gateway on the host ..."
   # Start-Process detaches it from this WSL session, which would otherwise take it along
   powershell.exe -NoProfile -Command "Start-Process python.exe -ArgumentList '$(wslpath -w scripts/vlm_gateway.py)' -WindowStyle Hidden" </dev/null
+  for _ in 1 2 3 4 5 6 7 8 9 10; do GATEWAY=$(gateway_url) && break; sleep 1; done
 fi
+GATEWAY=${GATEWAY:-http://localhost:8010/v1}
+echo "VLM gateway: $GATEWAY"
 detector=${1:-grounding_dino}
 tracker=${2:-sam2}
 # 10 Hz instead of the evaluation's 15: on a laptop GPU, rendering under WSL (d3d12) plus SAM 2
 # on every frame ran into thermal throttling and features arrived with gaps
 camera_rate=${CAMERA_RATE:-10}
 
-docker rm -f vs-marimo vs-fm vs-lab >/dev/null 2>&1 || true
+docker rm -f vs-marimo vs-demo vs-fm vs-lab >/dev/null 2>&1 || true
 echo "starting the simulation ..."
 docker compose run -d --name vs-lab sim bash -lc \
   "ros2 launch vs_sim vs_sim.launch.py target:=red_can gazebo_gui:=false image_view:=false camera_rate:=$camera_rate > /tmp/launch.log 2>&1" >/dev/null
@@ -51,7 +66,14 @@ docker compose run -d --name vs-fm -e VS_VLM_URL=$GATEWAY fm bash -lc \
 until docker logs vs-fm 2>&1 | grep -q -E 'models ready|process has died'; do sleep 3; done
 docker logs vs-fm 2>&1 | grep -q 'models ready' || { docker logs --tail 30 vs-fm; exit 1; }
 
-docker compose up -d foxglove lichtblick
+# The live-demo backend: runs, model switches and disturbances, driven by the Lichtblick panel
+# and the notebook alike (vs_evaluation/demo_server.py)
+docker compose run -d --name vs-demo --no-deps -e VS_VLM_URL=$GATEWAY fm bash -lc \
+  'source /ws/student/install/setup.bash && exec $VS_PYTHON -u -m vs_evaluation.demo_server' >/dev/null
+until docker logs vs-demo 2>&1 | grep -q -E 'demo server ready|Traceback'; do sleep 2; done
+docker logs vs-demo 2>&1 | grep -q 'demo server ready' || { docker logs --tail 30 vs-demo; exit 1; }
+
+VS_VLM_URL=$GATEWAY docker compose up -d foxglove lichtblick
 # Only on localhost, so no token
 # Display access (as the sim service) for the optional Gazebo GUI window started from the app
 docker compose run -d --name vs-marimo --no-deps -v "$PWD/notebooks:/ws/notebooks" -e VS_VLM_URL=$GATEWAY \

@@ -76,6 +76,8 @@ REFERENCES = [
     'pre-training," in Proc. IEEE/CVF ICCV, 2023.',
     'M. Tschannen et al., "SigLIP 2: Multilingual vision-language encoders with improved '
     'semantic understanding, localization, and dense features," arXiv:2502.14786, 2025.',
+    'A. Chen, H. Yu, Y. Wang, and R. Xiong, "CNS: Correspondence encoded neural image servo '
+    'policy," arXiv:2309.09047, 2023.',
 ]
 # Short form and link of each reference, same order: the source line at the foot of a slide
 LINKS = [
@@ -101,6 +103,7 @@ LINKS = [
     ('OpenAI, GPT-6.3', 'https://openai.com'),
     ('Zhai et al., ICCV 2023', 'https://arxiv.org/abs/2303.15343'),
     ('Tschannen et al., 2025', 'https://arxiv.org/abs/2502.14786'),
+    ('Chen et al., 2023', 'https://arxiv.org/abs/2309.09047'),
 ]
 # Closed loop, four lab objects from start pose 1 (data/eval/final_v3_quick):
 # model [ref], parameters, median time per call, plain, description, trap rejected
@@ -167,8 +170,8 @@ def prepare():
     return prs
 
 
-def text(slide, x, y, w, h, paras, size=14, color=BLACK, align=None, font=None):
-    """Plain text box; paras is a string or a list of paragraphs."""
+def text(slide, x, y, w, h, paras, size=14, color=BLACK, align=None, font=None, gap=0):
+    """Plain text box; paras is a string or a list of paragraphs, gap: points after each."""
     box = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = box.text_frame
     tf.word_wrap = True
@@ -176,6 +179,7 @@ def text(slide, x, y, w, h, paras, size=14, color=BLACK, align=None, font=None):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         if align:
             p.alignment = align
+        p.space_after = Pt(gap)
         run = p.add_run()
         run.text = para
         run.font.size, run.font.color.rgb = Pt(size), color
@@ -333,7 +337,8 @@ def slide_title(prs):
     s.notes_slide.notes_text_frame.text = (
         'Group C: we drive a simulated UR5e with a wrist camera to an object named in natural '
         'language. Elias presents approach, system, evaluation and the VLMs, Philip the control '
-        'law, YOLO-World and robustness, Jiayi deployment, OWLv2, Florence-2 and the conclusion.')
+        'law, precision, YOLO-World and robustness, Jiayi deployment, OWLv2, Florence-2, the '
+        'comparison with published work and the conclusion.')
 
 
 def slide_approach(prs):
@@ -454,6 +459,91 @@ def slide_main_result(prs):
     table(s, LEFT, TOP, [3.2, 3.1, 3.1], rows, size=13, row_h=0.32)
     figure(s, FIG / 'all_runs_over_time.png', LEFT + 1.0, 2.2,
            'Fig. 2: Feature error and camera speed over time, all 32 runs.', w=7.4)
+
+
+def slide_precision(prs):
+    s = new_slide(prs, 'Precision: stop criterion, gain, latency', PHILIP, (
+        'The 5 mm end error of the main configuration is not a limit of the perception. The '
+        'controller stops when the feature error falls below its threshold, which corresponds '
+        'to a few millimetres. With a higher gain and a feed-forward of the 0.1 s pipeline '
+        'latency every run gets below 2 mm in under 3 s, without overshoot. A length ratio of '
+        '1.03 confirms the nearly straight camera path that moment features promise.'))
+    drop_body(s)
+    rows = [['Gain λ, latency compensation', 'Conv. time (box / can)', 'Overshoot',
+             'Error < 2 mm'],
+            ['0.6, none (main configuration)', '18.4 s / 6.4 s', '≤ 3.1 mm', '0.16'],
+            ['1.5, 0.1 s', ('2.9 s / 2.6 s', True), ('0 mm', True), ('1.00', True)],
+            ['2.5, none', '2.7 s / 2.7 s', '1.2-1.4 mm', ('1.00', True)],
+            ['2.5, 0.1 s', '2.8 s / 2.0 s', '< 0.1 mm', ('1.00', True)]]
+    table(s, LEFT, TOP, [3.0, 2.2, 1.3, 1.2], rows, size=12, row_h=0.3)
+    figure(s, FIG / 'gain_study.png', LEFT, 2.45, 'Fig. 3: Convergence time and overshoot '
+           'over the gain, one start pose per target.', w=5.3)
+    text(s, 5.8, 2.45, 3.9, 2.3, [
+        'Main configuration: 0.97 of the runs end within 10 mm, 0.31 within 5 mm, 0.16 '
+        'within 2 mm: the stop threshold sets the end error',
+        'Without compensation a high gain overshoots by about 1.3 mm; the latency feed-forward '
+        'removes it',
+        'Length ratio 1.03 ± 0.05: almost straight path, as predicted for moment features [5]'],
+        size=12, gap=6)
+
+
+def slide_latency(prs):
+    s = new_slide(prs, 'Model latency and the tracker', ELIAS, (
+        'SAM 2 decouples the slow model from the control loop. The model is called once per '
+        'target; between calls the tracker delivers a mask every frame. A detector called only '
+        'every 5 s with an additional second of delay still converges in every run. The control '
+        'period stays at 33 ms for every model, including the 8 s cloud VLM.'))
+    drop_body(s)
+    rows = [['Detector period', 'Converged', 'Conv. time', 'End error'],
+            ['Main configuration (one call)', '31/32', '10.8 s', '5.40 mm'],
+            ['0.2 s', '4/4', '7.0 s', '4.29 mm'],
+            ['1 s', '4/4', '6.9 s', '3.87 mm'],
+            ['5 s', '4/4', '8.6 s', '4.36 mm'],
+            ['5 s + 1 s delay', '4/4', '7.8 s', '4.70 mm'],
+            ['1 s, no tracker', '4/4', ('5.9 s', True), ('0.70 mm', True)]]
+    table(s, LEFT, TOP, [2.5, 1.0, 1.0, 1.0], rows, size=12, row_h=0.3)
+    rows = [['Stage', 'DINO [12]', 'Opus 5.5 [19]'],
+            best_row(['Model call', '0.45 s', '7.9 s'], lower=True),
+            ['Control period', '33-34 ms', '33-34 ms']]
+    table(s, 6.0, TOP, [1.35, 1.0, 1.3], rows, size=12, row_h=0.3)
+    text(s, LEFT, 3.05, WIDTH, 1.5, [
+        'The control loop never waits for the model: its period is the same for a 0.45 s '
+        'detector and an 8 s VLM',
+        'Even a detection every 5 s with 1 s delay converges in all runs: latency costs time, '
+        'not success',
+        'Without the tracker the end error falls to 0.7 mm: part of the 4-5 mm comes from the '
+        'SAM 2 mask, which follows the object less exactly than a fresh detection'],
+        size=12, gap=6)
+    text(s, LEFT, 4.5, WIDTH, 0.3, 'One start pose per target, four targets per row.', size=10,
+         color=GREY)
+
+
+def slide_literature(prs):
+    s = new_slide(prs, 'Comparison with published results', JIAYI, (
+        'ViT-VS, also training-free, reports full convergence in unperturbed scenes and up to '
+        '31 percent better than classical IBVS under perturbation. CNS is trained and reaches '
+        'sub-millimetre accuracy. Our accuracy is in the millimetre range, set by the stop '
+        'threshold; our contribution is selecting the target by text. The setups differ, so '
+        'this is an orientation, not a benchmark.'))
+    drop_body(s)
+    rows = [['', 'ViT-VS [7]', 'CNS [23]', 'This work'],
+            ['Target given by', 'reference image, same category', 'reference image',
+             ('text prompt', True)],
+            ['Training', ('none', True), 'trained policy', ('none', True)],
+            ['Features', 'DINOv2 correspondences', 'learned correspondences',
+             'SAM 2 mask moments'],
+            ['Convergence', ('full, unperturbed', True), '-', '31/32 (0.97)'],
+            ['End error', '-', ('< 0.3°, sub-mm', True), '4.96 ± 1.93 mm, 0.10°'],
+            ['Rejects absent targets', 'not part of the method', 'not part of the method',
+             ('cloud VLMs, 4/4', True)]]
+    table(s, LEFT, TOP, [2.0, 2.5, 2.2, 2.7], rows, size=12, row_h=0.34)
+    text(s, LEFT, 3.35, WIDTH, 1.4, [
+        'Convergence comparable to the training-free ViT-VS; the end error is an order of '
+        'magnitude '
+        'above the trained CNS and set by our stop threshold (slide Precision)',
+        'A text prompt replaces the reference image of the object, and a VLM can answer that '
+        'the object is absent, which neither image-based method can',
+        'Different scenes, robots and start poses: orientation, not a benchmark'], size=12, gap=6)
 
 
 def slide_models(prs):
@@ -579,7 +669,7 @@ def slide_model_errors(prs):
         'above the bottle is mostly its white cap, the metal can looks like a grey sphere. '
         'Models know objects from the side; the wrist camera looks straight down. Every call is '
         'saved with its image and box.'))
-    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 3: Model input and returned box, '
+    figure(s, FIG / 'model_errors.png', LEFT, TOP, 'Fig. 4: Model input and returned box, '
            'water bottle and metal can.', h=3.75)
     bullets(s, [
         'Top view differs from training data: can and cup appear as discs, the bottle as a '
@@ -629,22 +719,26 @@ def slide_demo(prs):
 
 def slide_conclusion(prs):
     s = new_slide(prs, 'Conclusion and outlook', JIAYI, (
-        'A foundation model as a one-shot sensor plus a mask tracker is enough for IBVS from a '
-        'text prompt. Detectors never reject a prompt, VLMs can, at a higher latency. Next: '
-        'depth from the camera, a verifier for detector boxes, the real robot.'))
+        'Each statement rests on a measurement from the previous slides. One model call plus '
+        'SAM 2 is enough for IBVS from a text prompt. The precision is set by the controller, '
+        'the model latency only costs time. Which model to use depends on whether the prompt '
+        'needs understanding or the system must refuse absent objects.'))
     bullets(s, [
         'Conclusion',
         ('One model call plus SAM 2 tracking suffices for IBVS from a text prompt: 31/32 '
-         'converged, 5.4 mm median end error', 1),
-        ('Detectors return their best match; the SigLIP 2 verifier lets them reject absent '
-         'objects at 21 ms, VLMs need 4-10 s', 1),
-        ('Occlusion biases the area-based depth feature; transparent and metallic objects fail '
-         'for all models', 1),
+         'converged, 4.96 ± 1.93 mm, length ratio 1.03', 1),
+        ('Precision is set by the controller, not the model: gain 1.5 with latency '
+         'compensation reaches < 2 mm in every run, in under 3 s', 1),
+        ('Model latency costs time, not success: one detection every 5 s still converges; the '
+         'control period is 33 ms for every model', 1),
+        ('Detectors are fast but return their best match; only the cloud VLMs reject all '
+         'traps, at 8-10 s per call', 1),
+        ('Limits: occlusion biases the area-based depth (17.6 mm at 20 %); transparent and '
+         'metal objects seen from above fail for all models', 1),
         'Outlook',
         ('Depth from the depth camera instead of the mask area', 1),
-        ('Verifier for descriptive prompts and in the full model comparison', 1),
-        ('Transfer to the real UR5e; safety monitor and stop on target loss exist', 1),
-    ], size=15)
+        ('SigLIP 2 verifier in the full model comparison; transfer to the real UR5e', 1),
+    ], size=14)
 
 
 def slide_references(prs):
@@ -672,6 +766,8 @@ def main():
     slide_control(prs)
     slide_method(prs)
     slide_main_result(prs)
+    slide_precision(prs)
+    slide_latency(prs)
     slide_models(prs)
     slide_yolo(prs)
     slide_verifier(prs)
@@ -679,6 +775,7 @@ def main():
     slide_vlms(prs)
     slide_model_errors(prs)
     slide_robustness(prs)
+    slide_literature(prs)
     slide_demo(prs)
     slide_conclusion(prs)
     for slide in list(prs.slides)[1:]:

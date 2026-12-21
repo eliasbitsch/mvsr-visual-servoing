@@ -278,8 +278,8 @@ def timeout_decision(answers):
 class Recorder(Node):
     """Keeps the latest value of every topic; samples one row at 20 Hz while recording."""
 
-    def __init__(self):
-        super().__init__('vs_eval_recorder')
+    def __init__(self, name='vs_eval_recorder'):
+        super().__init__(name)
         self.feat = self.gt = self.cam = self.twist = self.err = self.image = self.K = None
         self.feat_time = 0.0
         self.target_pose = None

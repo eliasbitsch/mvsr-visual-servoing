@@ -3,7 +3,7 @@
   "displayName": "VS model trace",
   "description": "Latest foundation-model call of the visual servoing pipeline with a history of distinct answers (topic /vs/detector_trace), a tracking status panel for the camera view (topic /vs/track_status) and a remote control for the arm (topic /vs/jog, service /ibvs_node/home)",
   "publisher": "vs",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "license": "MIT",
   "main": "./dist/extension.js",
   "keywords": [],

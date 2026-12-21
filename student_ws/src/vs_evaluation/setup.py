@@ -17,5 +17,6 @@ setup(
     description='Automated evaluation runs over targets and start configurations.',
     license='Apache-2.0',
     entry_points={'console_scripts': ['run_eval = vs_evaluation.run_eval:main',
-                                      'plot_eval = vs_evaluation.plot_eval:main']},
+                                      'plot_eval = vs_evaluation.plot_eval:main',
+                                      'demo_server = vs_evaluation.demo_server:main']},
 )

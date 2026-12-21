@@ -70,9 +70,6 @@ class PerceptionNode(Node):
             'verifier_loaded': '',
             # Set by the node itself: "<detector>|<model>|<device>" once that detector is loaded
             'detector_loaded': '',
-            # "<detector>|<model>": detector and weights in one change, so a switch loads once
-            # (the Lichtblick prompt bar sets one parameter per call)
-            'detector_select': '',
             # How the mask becomes features (features.SHAPES): 'moments' (centroid, area,
             # principal axis) or 'circle' (smallest enclosing circle, for round targets: stays
             # right under partial occlusion). The evaluation sets it per target
@@ -212,6 +209,9 @@ class PerceptionNode(Node):
         self.reload_detector.clear()
         t0 = time.monotonic()
         self.get_logger().info(f'switching detector to "{self.det_name}" {self.det_model}')
+        # Replaces an old 'failed|...' at once, so a client never reads it as this switch's result
+        self.set_parameters([Parameter('detector_loaded', Parameter.Type.STRING,
+                                       f'loading|{self.det_name}|{self.det_model}')])
         old, self.detector = self.detector, None
         del old
         try:
@@ -282,9 +282,6 @@ class PerceptionNode(Node):
                 # next track starts there too
                 self.device = resolve_device(c.value)
                 self.tracker_args['device'] = self.device
-                self.reload_detector.set()
-            elif c.name == 'detector_select' and c.value and hasattr(self, 'reload_detector'):
-                self.det_name, _, self.det_model = c.value.partition('|')
                 self.reload_detector.set()
             elif c.name in ('detector', 'detector_model') and hasattr(self, 'reload_detector'):
                 # mark_loaded writes the loaded names back: the same value is no switch

@@ -3,7 +3,7 @@ import { PanelExtensionContext } from "@foxglove/extension";
 // The foundation model as a chat. Top: the live camera image with the pipeline's annotation
 // (mask, box), updated in place. Middle: what was asked and what the model answered, as text
 // only; calls in a row with the same answer raise a counter on one bubble instead of adding new
-// ones (a detector runs every second). Bottom: prompt bar with the model list.
+// ones (a detector runs every second). Bottom: the live-demo controls (demo_server.py).
 
 // One message per model call, published by vs_perception/perception_node.py (publish_trace)
 type Trace = {
@@ -30,6 +30,23 @@ type Entry =
 const TRACE_TOPIC = "/vs/detector_trace";
 const IMAGE_TOPIC = "/vs/debug_image/compressed";
 const MENU_TOPIC = "/vs/model_menu";
+// The live-demo backend (vs_evaluation/demo_server.py), shared with the notebook
+const REQUEST_TOPIC = "/vs/demo_request";
+const STATUS_TOPIC = "/vs/demo_status";
+type Status = {
+  busy: boolean;
+  id: string | null;
+  action: string;
+  kind: string;
+  text: string;
+  targets: Record<string, Record<string, string>>;
+};
+const KINDS: [string, string][] = [
+  ["plain", "plain: name and colour"],
+  ["description", "description: neither name nor colour"],
+  ["trap", "trap: an object that is not there"],
+  ["custom", "own words"],
+];
 const NODE = "/perception_node";
 const KEEP = 40;
 const SAME_BOX_PX = 25;
@@ -62,13 +79,20 @@ const CSS = `
           font: 12px/1.4 ui-monospace, monospace; padding: 6px 8px; border-radius: 6px;
           background: rgba(0,0,0,.2); }
 .mc summary { cursor: pointer; font-size: 12px; opacity: .75; }
-.mc-bar { flex: none; display: flex; gap: 6px; padding: 8px; border-top: 1px solid rgba(128,128,128,.3);
-          flex-wrap: wrap; }
-.mc-bar select { max-width: 100%; flex: 1 1 220px; }
-.mc-bar input { flex: 3 1 200px; }
-.mc-bar select, .mc-bar input, .mc-bar button { font: inherit; padding: 6px 8px; border-radius: 8px;
+.mc-bar { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+          border-top: 1px solid rgba(128,128,128,.3); }
+.mc-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.mc-row select { max-width: 100%; flex: 1 1 160px; }
+.mc-row .mc-prompt { flex: 3 1 200px; }
+.mc-bar select, .mc-bar .mc-prompt, .mc-bar button { font: inherit; padding: 6px 8px; border-radius: 8px;
           border: 1px solid rgba(128,128,128,.45); background: rgba(128,128,128,.12); color: inherit; }
+.mc-bar option { background: #fff; color: #111; }
 .mc-bar button { background: #c2410c; color: #fff; border-color: #c2410c; font-weight: 700; cursor: pointer; }
+.mc-bar button:disabled { opacity: .5; cursor: wait; }
+.mc-bar .mc-overview { background: #fff; color: #c2410c; }
+.mc-slider { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.mc-slider input { width: 110px; }
+.mc-state { margin-left: auto; font-size: 12px; opacity: .8; }
 .mc-empty { opacity: .7; font-style: italic; }
 `;
 
@@ -143,9 +167,24 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
     <div class="mc-chat"><div class="mc-empty">No model call yet. Type what to look for below, or
       start a run in the demo app.</div></div>
     <form class="mc-bar">
-      <select title="model: parameters and time per call on our RTX 3080 Ti"></select>
-      <input placeholder="what should the robot look for? e.g. blue box" />
-      <button type="submit">Send</button>
+      <div class="mc-row">
+        <select class="mc-model" title="model: parameters and time per call on our RTX 3080 Ti"></select>
+        <select class="mc-target" title="the object the arm looks at"></select>
+        <select class="mc-kind" title="how the target is named">
+          ${KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+      </div>
+      <div class="mc-row">
+        <input class="mc-prompt" placeholder="what should the robot look for?" />
+        <button type="submit">Run</button>
+        <button type="button" class="mc-overview" title="camera above all objects">Above objects</button>
+      </div>
+      <div class="mc-row">
+        <label class="mc-slider">occlusion
+          <input class="mc-occ" type="range" min="0" max="0.6" step="0.1" value="0" /><span>0 %</span></label>
+        <label class="mc-slider">light
+          <input class="mc-light" type="range" min="0.1" max="1.5" step="0.1" value="1" /><span>100 %</span></label>
+        <span class="mc-state">waiting for the demo server</span>
+      </div>
     </form>`;
   context.panelElement.appendChild(style);
   context.panelElement.appendChild(root);
@@ -153,11 +192,21 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
   const cam = root.querySelector<HTMLDivElement>(".mc-cam")!;
   const chat = root.querySelector<HTMLDivElement>(".mc-chat")!;
   const form = root.querySelector<HTMLFormElement>(".mc-bar")!;
-  const select = form.querySelector<HTMLSelectElement>("select")!;
-  const input = form.querySelector<HTMLInputElement>("input")!;
+  const select = form.querySelector<HTMLSelectElement>(".mc-model")!;
+  const targetSel = form.querySelector<HTMLSelectElement>(".mc-target")!;
+  const kindSel = form.querySelector<HTMLSelectElement>(".mc-kind")!;
+  const input = form.querySelector<HTMLInputElement>(".mc-prompt")!;
+  const runBtn = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+  const overviewBtn = form.querySelector<HTMLButtonElement>(".mc-overview")!;
+  const occ = form.querySelector<HTMLInputElement>(".mc-occ")!;
+  const light = form.querySelector<HTMLInputElement>(".mc-light")!;
+  const stateEl = form.querySelector<HTMLSpanElement>(".mc-state")!;
+  let status: Status | undefined;
+  let lastAnswer = "";
 
   const entries: Entry[] = [];
   let menu: MenuItem[] = [];
+  let menuText = "";
   let lastPrompt = "";
   let lastModel = "";
   let loaded = "";
@@ -209,29 +258,98 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
       .join("");
   };
 
-  form.onsubmit = (ev) => {
-    ev.preventDefault();
-    const now = Date.now() / 1000;
-    if (!context.setParameter) {
-      push({ kind: "system", text: "this connection cannot set parameters", time: now });
-      draw();
+  const canPublish = Boolean(context.advertise && context.publish);
+  context.advertise?.(REQUEST_TOPIC, "std_msgs/msg/String");
+  const send = (action: string, fields: Record<string, unknown>) => {
+    const id = `lb-${Date.now()}`;
+    context.publish?.(REQUEST_TOPIC, { data: JSON.stringify({ id, action, ...fields }) });
+  };
+  const say = (text: string) => {
+    push({ kind: "system", text, time: Date.now() / 1000 });
+    draw();
+  };
+
+  // The prompt follows target and kind; "own words" leaves the field to the user
+  const fillPrompt = () => {
+    const t = status?.targets[targetSel.value];
+    if (kindSel.value === "custom") {
+      input.value = "";
+      input.focus();
+    } else if (t) {
+      input.value = t[kindSel.value] ?? "";
+    }
+  };
+  const fillTargets = () => {
+    const keep = targetSel.value || "blue_box";
+    targetSel.innerHTML = Object.entries(status?.targets ?? {})
+      .map(([k, t]) => `<option value="${k}"${k === keep ? " selected" : ""}>${esc(t.label ?? k)}</option>`)
+      .join("");
+    fillPrompt();
+  };
+  targetSel.onchange = fillPrompt;
+  kindSel.onchange = fillPrompt;
+
+  select.onchange = () => {
+    const m = menu[Number(select.value)];
+    if (m) {
+      send("model", { detector: m.detector, model: m.model });
+      say(`loading ${m.label.split(" · ")[0]} ...`);
+    }
+  };
+  const sliderText = () => {
+    occ.nextElementSibling!.textContent = `${Math.round(Number(occ.value) * 100)} %`;
+    light.nextElementSibling!.textContent = `${Math.round(Number(light.value) * 100)} %`;
+  };
+  occ.oninput = sliderText;
+  light.oninput = sliderText;
+  // Applied when the slider is released, also in the middle of a run
+  occ.onchange = light.onchange = () => {
+    if (!targetSel.value) {
+      say("no target list from the demo server yet");
       return;
     }
-    const m = menu[Number(select.value)];
-    const current = loaded.split("|");
-    if (m && (m.detector !== current[0] || m.model !== (current[1] ?? ""))) {
-      context.setParameter(`${NODE}.detector_select`, `${m.detector}|${m.model}`);
-      push({ kind: "system", text: `loading ${m.label.split(" · ")[0]} ...`, time: now });
-    }
+    send("disturb", { target: targetSel.value, occlusion: Number(occ.value), light: Number(light.value) });
+  };
+
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
     const text = input.value.trim();
-    if (text) {
-      // Setting the prompt starts a fresh detection in the current view
-      context.setParameter(`${NODE}.prompt`, text);
-      push({ kind: "user", text, time: now });
-      lastPrompt = text;
-      input.value = "";
+    if (!text) {
+      return;
     }
+    if (!canPublish || !status || !targetSel.value) {
+      // No demo server: the prompt still starts a fresh detection in the current view
+      context.setParameter?.(`${NODE}.prompt`, text);
+      say("demo server not running: detection only, the arm does not move");
+    } else {
+      send("run", { target: targetSel.value, prompt: text, trap: kindSel.value === "trap" });
+    }
+    push({ kind: "user", text, time: Date.now() / 1000 });
+    lastPrompt = text;
     draw();
+  };
+
+  overviewBtn.onclick = () => {
+    if (canPublish && status) {
+      send("overview", {});
+      say("moving above all objects ...");
+    } else {
+      say("demo server not running: the arm cannot move");
+    }
+  };
+
+  const onStatus = (s: Status) => {
+    status = s;
+    if (targetSel.options.length === 0) {
+      fillTargets();
+    }
+    runBtn.disabled = overviewBtn.disabled = s.busy;
+    stateEl.textContent = s.busy ? `running: ${s.text}` : `ready · last: ${s.text}`;
+    const answer = `${s.id}|${s.kind}`;
+    if (s.id && !s.busy && s.kind !== "working" && answer !== lastAnswer) {
+      lastAnswer = answer;
+      say(s.text);
+    }
   };
 
   context.onRender = (renderState, done) => {
@@ -244,9 +362,21 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
         } catch {
           // not a trace message
         }
+      } else if (event.topic === STATUS_TOPIC) {
+        try {
+          onStatus(JSON.parse((event.message as { data: string }).data) as Status);
+        } catch {
+          // not a status message
+        }
       } else if (event.topic === MENU_TOPIC) {
         try {
-          menu = JSON.parse((event.message as { data: string }).data) as MenuItem[];
+          // Repeated every few seconds: rebuild only on a change, an open list stays open
+          const data = (event.message as { data: string }).data;
+          if (data === menuText) {
+            continue;
+          }
+          menuText = data;
+          menu = JSON.parse(data) as MenuItem[];
           fillMenu();
         } catch {
           // not a menu message
@@ -268,7 +398,7 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
       }
     }
     const state = renderState.parameters?.get(`${NODE}.detector_loaded`);
-    if (typeof state === "string" && state !== loaded) {
+    if (typeof state === "string" && state !== loaded && !state.startsWith("loading")) {
       if (loaded && state.startsWith("failed")) {
         push({ kind: "system", text: `model switch failed: ${state.slice(7)}`, time: Date.now() / 1000 });
         changed = true;
@@ -287,9 +417,11 @@ export function initModelTracePanel(context: PanelExtensionContext): () => void 
   };
   context.watch("currentFrame");
   context.watch("parameters");
-  context.subscribe([{ topic: TRACE_TOPIC }, { topic: IMAGE_TOPIC }, { topic: MENU_TOPIC }]);
+  context.subscribe([{ topic: TRACE_TOPIC }, { topic: IMAGE_TOPIC }, { topic: MENU_TOPIC },
+    { topic: STATUS_TOPIC }]);
 
   return () => {
+    context.unadvertise?.(REQUEST_TOPIC);
     if (camUrl) {
       URL.revokeObjectURL(camUrl);
     }
